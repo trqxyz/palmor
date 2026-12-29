@@ -624,6 +624,12 @@ impl<'doc, Handler: EventHandler> EventDriver<'doc, Handler> {
         event: &mut DomEvent,
         initial_event_state: EventState,
     ) -> EventState {
+        // A listener of a previous event (e.g. the pointer event that this mouse event
+        // belongs to) may have removed the target
+        if self.doc.inner().get_node(event.target).is_none() {
+            return initial_event_state;
+        }
+
         let chain = if event.bubbles {
             let doc = self.doc.inner();
             doc.node_chain(event.target)

@@ -2,7 +2,9 @@
 
 use blitz_dom::{Document, EventDriver, EventHandler, NodeId, local_name};
 use blitz_test_harness::Harness;
-use blitz_traits::events::{DomEvent, DomEventData, EventDispatchSource, EventState};
+use blitz_traits::events::{
+    DomEvent, DomEventData, EventDispatchSource, EventState, UiEvent, UiEventData,
+};
 use blitz_traits::time::Timestamp;
 
 struct Recorder {
@@ -104,4 +106,37 @@ fn label_clicks_its_control() {
 fn clicking_a_checked_radio_changes_nothing() {
     let mut harness = Harness::from_html("<input id=a type=radio name=r checked>");
     assert_eq!(click(&mut harness, "#a", false), ["click a true"]);
+}
+
+#[test]
+fn listener_may_remove_the_target() {
+    struct Remover;
+    impl EventHandler for Remover {
+        fn handle_event(
+            &mut self,
+            _: &[NodeId],
+            event: &mut DomEvent,
+            doc: &mut dyn Document,
+            _: &mut EventState,
+        ) {
+            if let DomEventData::PointerDown(_) | DomEventData::Click(_) = event.data {
+                doc.inner_mut().mutate().remove_and_drop_node(event.target);
+            }
+        }
+    }
+    for selector in ["#c", "#b"] {
+        let mut harness = Harness::from_html(
+            "<input id=c type=checkbox><button id=b style='width:50px;height:20px'></button>",
+        );
+        let (x, y) = harness.center_of(selector);
+        let event = blitz_test_harness::mouse_pointer_event(x, y);
+        let mut doc = harness.base_mut();
+        let mut driver = EventDriver::new(&mut *doc, Remover);
+        for data in [
+            UiEventData::PointerDown(event.clone()),
+            UiEventData::PointerUp(event),
+        ] {
+            driver.handle_ui_event(UiEvent::untimed(data));
+        }
+    }
 }

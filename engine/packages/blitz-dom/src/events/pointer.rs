@@ -13,7 +13,6 @@ use blitz_traits::{
 };
 use markup5ever::local_name;
 use style::values::computed::{Overflow, TouchAction, UserSelect};
-use style_dom::ElementState;
 use taffy::AbsoluteAxis;
 
 use crate::{
@@ -677,7 +676,7 @@ impl ClickActivation {
             });
             doc.toggle_radio(group, input);
         } else {
-            Self::set_checked(doc, input, is_radio || !was_checked);
+            doc.set_checked(input, is_radio || !was_checked);
         }
         Some(Self {
             input,
@@ -697,9 +696,9 @@ impl ClickActivation {
         };
         let is_radio = el.attr(local_name!("type")) == Some("radio");
         if default_prevented {
-            Self::set_checked(doc, self.input, self.was_checked);
+            doc.set_checked(self.input, self.was_checked);
             if let Some(previous) = self.previous.filter(|id| doc.get_node(*id).is_some()) {
-                Self::set_checked(doc, previous, true);
+                doc.set_checked(previous, true);
             }
         } else if !(is_radio && self.was_checked) {
             let value = el.checkbox_input_checked().unwrap_or(false).to_string();
@@ -710,15 +709,6 @@ impl ClickActivation {
             let change = BlitzInputEvent { value };
             doc.queue_ua_event(self.input, DomEventData::Change(change), timestamp);
         }
-    }
-
-    fn set_checked(doc: &mut BaseDocument, id: NodeId, checked: bool) {
-        doc.snapshot_node_and(id, ElementState::CHECKED, |node| {
-            if let Some(el) = node.element_data_mut() {
-                el.set_checkbox_input_checked(checked);
-            }
-            node.mark_ancestors_dirty();
-        });
     }
 }
 

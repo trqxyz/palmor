@@ -160,6 +160,11 @@ pub(crate) fn handle_dom_event(
     event: &mut DomEvent,
     default_prevented: bool,
 ) {
+    // A listener may have removed the target
+    if doc.get_node(event.target).is_none() {
+        return;
+    }
+
     // `dragleave` can't be cancelled
     let default_prevented = default_prevented && !matches!(event.data, DomEventData::DragLeave(_));
 
