@@ -365,6 +365,8 @@ pub struct BaseDocument {
     pub(crate) click_count: u16,
     /// Whether we're currently in a text selection drag (moved 2px+ from mousedown)
     pub(crate) drag_mode: DragMode,
+    /// The `<select>` whose list is open
+    pub(crate) open_select: Option<crate::controls::OpenSelect>,
     /// The scrollbar thumb currently under the pointer, if any
     pub(crate) hovered_scrollbar: Option<crate::node::ScrollbarRef>,
     /// The fade-out state of each scroll container whose overlay scrollbars are
@@ -643,6 +645,7 @@ impl BaseDocument {
             mousedown_position: taffy::Point::ZERO,
             click_count: 0,
             drag_mode: DragMode::None,
+            open_select: None,
             pointer_captures: SmallVec::new(),
             hovered_scrollbar: None,
             scrollbar_activity: HashMap::new(),
@@ -1462,6 +1465,7 @@ impl BaseDocument {
         }
 
         self.reset_ime_composition(node_id);
+        self.forget_open_select(node_id);
         if self.hover_node_id == Some(node_id) {
             self.hover_node_id = self.nearest_surviving_element_ancestor(node_id);
             self.hover_node_is_text = false;
@@ -1512,6 +1516,7 @@ impl BaseDocument {
         let drag_references_node = match &self.drag_mode {
             DragMode::Panning(state) => state.target == node_id,
             DragMode::ScrollbarDrag(state) => state.scrollbar.node_id == node_id,
+            DragMode::Range { node_id: id, .. } => *id == node_id,
             DragMode::PendingSelection { .. }
             | DragMode::Selecting
             | DragMode::SelectionCancelled

@@ -68,6 +68,12 @@ pub(crate) fn handle_key_or_input_event(
             }
         }
 
+        if let Some(node_id) = doc.focus_node_id
+            && doc.handle_control_key(node_id, event, timestamp)
+        {
+            return;
+        }
+
         // Text insertion is the default action of the `keypress` event
         if event.generates_keypress() {
             doc.queue_ua_event(target, DomEventData::KeyPress(event.clone()), timestamp);

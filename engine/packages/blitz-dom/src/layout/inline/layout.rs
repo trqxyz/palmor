@@ -652,6 +652,15 @@ impl LayoutPassState<'_> {
                     } else {
                         output.baselines.first.or(output.baselines.last)
                     };
+                    // Checkboxes and radio buttons stand on the baseline, without their margin
+                    let is_checkbox = self.nodes[NodeId::from_u64(ibox.id)]
+                        .element_data()
+                        .is_some_and(|element| element.checkbox_input_checked().is_some());
+                    let baseline = if is_checkbox {
+                        Some(output.size.height)
+                    } else {
+                        baseline
+                    };
                     baseline.map(|baseline| {
                         let baseline = if is_scroll_container {
                             baseline.clamp(0.0, output.size.height)

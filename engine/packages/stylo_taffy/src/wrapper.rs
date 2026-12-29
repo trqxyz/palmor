@@ -17,11 +17,15 @@ use style::values::{
     specified::position::NamedArea,
 };
 
+/// The space before and after the text of a `<select>` with the native look. The arrow is in
+/// the latter.
+pub const SELECT_MENU_SPACE: (f32, f32) = (4.0, 16.0);
+
 bitflags! {
     /// Flags for style information that Taffy needs but which is not part of the
     /// stylo [`ComputedValues`]
     #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
-    pub struct StyleFlags: u8 {
+    pub struct StyleFlags: u16 {
         /// Whether the node is a replaced element (e.g. an image or form control)
         const IS_REPLACED = 1 << 0;
         /// Whether an inline span laid out by the node (an inline root) is a containing block
@@ -38,6 +42,13 @@ bitflags! {
         const IS_FIELDSET = 1 << 5;
         /// Whether the node is the anonymous fieldset-content box of an HTML `<fieldset>`
         const IS_FIELDSET_CONTENT = 1 << 6;
+        /// Whether the node is a `<select>` that shows one option
+        const IS_SELECT_MENU = 1 << 7;
+        /// Whether the node is the `<legend>` in the border of a `<fieldset>`, whose style is
+        /// [`TaffyStyloStyle::fieldset_style`]
+        const IS_LEGEND = 1 << 8;
+        /// Whether a block container keeps the floats and margins of its content inside
+        const IS_FLOW_ROOT = 1 << 9;
     }
 }
 
@@ -73,7 +84,10 @@ impl<T: Deref<Target = ComputedValues>> TaffyStyloStyle<T> {
     /// fieldset-content box, or `self.style` otherwise.
     #[inline]
     pub fn container_style(&self) -> &ComputedValues {
-        self.fieldset_style.as_deref().unwrap_or(&self.style)
+        match self.fieldset_style.as_deref() {
+            Some(style) if self.flags.contains(StyleFlags::IS_FIELDSET_CONTENT) => style,
+            _ => &self.style,
+        }
     }
 
     /// The display used for contents layout, including button-input and fieldset fixups.
@@ -85,6 +99,8 @@ impl<T: Deref<Target = ComputedValues>> TaffyStyloStyle<T> {
         let display = self.style.clone_display();
         if self.flags.contains(StyleFlags::IS_BUTTON_INPUT) {
             convert::button_input_display(display)
+        } else if self.flags.contains(StyleFlags::IS_SELECT_MENU) {
+            convert::select_menu_display(display)
         } else if self.flags.contains(StyleFlags::IS_FIELDSET) {
             convert::fieldset_outer_display(display)
         } else {
@@ -206,10 +222,9 @@ impl<T: Deref<Target = ComputedValues>> taffy::CoreStyle for TaffyStyloStyle<T> 
     #[inline]
     fn is_block(&self) -> bool {
         // Button inputs and `<fieldset>` always establish an independent formatting context.
-        !self
-            .flags
-            .intersects(StyleFlags::IS_BUTTON_INPUT | StyleFlags::IS_FIELDSET)
-            && convert::is_block(self.effective_display())
+        !self.flags.intersects(
+            StyleFlags::IS_BUTTON_INPUT | StyleFlags::IS_FIELDSET | StyleFlags::IS_FLOW_ROOT,
+        ) && convert::is_block(self.effective_display())
     }
 
     #[inline]
@@ -280,8 +295,13 @@ impl<T: Deref<Target = ComputedValues>> taffy::CoreStyle for TaffyStyloStyle<T> 
     #[inline]
     fn size(&self) -> taffy::Size<taffy::Dimension> {
         let position_styles = self.style.get_position();
+        let mut width = convert::dimension(&position_styles.width);
+        // The legend in the border of a fieldset is as wide as its content
+        if self.flags.contains(StyleFlags::IS_LEGEND) && width.is_auto() {
+            width = convert::dimension(&stylo::Size::FitContent);
+        }
         self.size(taffy::Size {
-            width: convert::dimension(&position_styles.width),
+            width,
             height: convert::dimension(&position_styles.height),
         })
     }
@@ -316,10 +336,46 @@ impl<T: Deref<Target = ComputedValues>> taffy::CoreStyle for TaffyStyloStyle<T> 
             return taffy::style_helpers::zero();
         }
         let margin_styles = self.style.get_margin();
+        let (mut left, mut right, mut top) = (
+            convert::margin(&margin_styles.margin_left),
+            convert::margin(&margin_styles.margin_right),
+            convert::margin(&margin_styles.margin_top),
+        );
+        // A legend covers the top border, and starts where the padding of the fieldset ends
+        if let Some(fieldset) = self.fieldset_style.as_deref()
+            && self.flags.contains(StyleFlags::IS_LEGEND)
+        {
+            let add = |margin: &stylo::MarginVal, space: f32| match margin {
+                stylo::MarginVal::LengthPercentage(value) => taffy::LengthPercentageAuto::length(
+                    value
+                        .resolve(style::values::computed::Length::new(0.0))
+                        .px()
+                        + space,
+                ),
+                _ => convert::margin(margin),
+            };
+            let zero = style::values::computed::Length::new(0.0);
+            let padding = fieldset.get_padding();
+            left = add(
+                &margin_styles.margin_left,
+                padding.padding_left.0.resolve(zero).px(),
+            );
+            right = add(
+                &margin_styles.margin_right,
+                padding.padding_right.0.resolve(zero).px(),
+            );
+            let border = fieldset.get_border();
+            if !border.border_top_style.none_or_hidden() {
+                top = add(
+                    &margin_styles.margin_top,
+                    -border.border_top_width.0.to_f32_px(),
+                );
+            }
+        }
         self.rect(taffy::Rect {
-            left: convert::margin(&margin_styles.margin_left),
-            right: convert::margin(&margin_styles.margin_right),
-            top: convert::margin(&margin_styles.margin_top),
+            left,
+            right,
+            top,
             bottom: convert::margin(&margin_styles.margin_bottom),
         })
     }
@@ -342,6 +398,24 @@ impl<T: Deref<Target = ComputedValues>> taffy::CoreStyle for TaffyStyloStyle<T> 
                 right: resolve(&padding_styles.padding_right.0),
                 top: resolve(&padding_styles.padding_top.0),
                 bottom: resolve(&padding_styles.padding_bottom.0),
+            });
+        }
+        // A menu with the native look has some space around its text, on top of its padding
+        if self.flags.contains(StyleFlags::IS_SELECT_MENU)
+            && self.style.get_box().appearance != style::values::computed::Appearance::None
+        {
+            let add = |value: &stylo::LengthPercentage, space: f32| {
+                let length = value.to_length().map_or(0.0, |length| length.px());
+                taffy::LengthPercentage::length(length + space)
+            };
+            let (start, end) = (SELECT_MENU_SPACE.0, SELECT_MENU_SPACE.1);
+            let is_rtl = self.style.clone_direction() == stylo::Direction::Rtl;
+            let (left, right) = if is_rtl { (end, start) } else { (start, end) };
+            return self.rect(taffy::Rect {
+                left: add(&padding_styles.padding_left.0, left),
+                right: add(&padding_styles.padding_right.0, right),
+                top: add(&padding_styles.padding_top.0, 1.0),
+                bottom: add(&padding_styles.padding_bottom.0, 1.0),
             });
         }
         self.rect(taffy::Rect {

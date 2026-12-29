@@ -138,6 +138,10 @@ impl<'a> ImageLayerStyles<'a> {
 
 impl ElementCx<'_, '_> {
     pub(super) fn draw_background(&self, scene: &mut impl PaintScene) {
+        if self.has_native_frame() {
+            self.draw_native_frame(scene);
+            return;
+        }
         let bg_styles = self.style.get_background();
         let blend = bg_styles
             .background_blend_mode

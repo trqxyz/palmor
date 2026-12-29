@@ -387,6 +387,9 @@ pub enum SpecialElementData {
     TextInput(TextInputData),
     /// Checkbox checked state
     CheckboxInput(bool),
+    /// An `<option>` whose `selected` attribute has been taken over. Whether it is selected now
+    /// is in its [`ElementState::CHECKED`].
+    Option,
     /// Selected files
     #[cfg(feature = "file-input")]
     FileInput(FileData),
@@ -407,6 +410,7 @@ impl Clone for SpecialElementData {
             Self::TableRoot(data) => Self::TableRoot(data.clone()),
             Self::TextInput(data) => Self::TextInput(data.clone()),
             Self::CheckboxInput(data) => Self::CheckboxInput(*data),
+            Self::Option => Self::Option,
             #[cfg(feature = "file-input")]
             Self::FileInput(data) => Self::FileInput(data.clone()),
             Self::None => Self::None,
@@ -923,7 +927,7 @@ impl ElementData {
         self.name.local == local_name!("button") || self.is_button_input()
     }
 
-    pub(crate) fn is_button_input(&self) -> bool {
+    pub fn is_button_input(&self) -> bool {
         self.name.local == local_name!("input")
             && (matches!(self.attr(local_name!("type")), Some("button" | "submit"))
                 || self.is_reset_button())
@@ -1031,6 +1035,7 @@ impl std::fmt::Debug for SpecialElementData {
             SpecialElementData::TableRoot(_) => f.write_str("NodeSpecificData::TableRoot"),
             SpecialElementData::TextInput(_) => f.write_str("NodeSpecificData::TextInput"),
             SpecialElementData::CheckboxInput(_) => f.write_str("NodeSpecificData::CheckboxInput"),
+            SpecialElementData::Option => f.write_str("NodeSpecificData::Option"),
             #[cfg(feature = "file-input")]
             SpecialElementData::FileInput(_) => f.write_str("NodeSpecificData::FileInput"),
             SpecialElementData::None => f.write_str("NodeSpecificData::None"),

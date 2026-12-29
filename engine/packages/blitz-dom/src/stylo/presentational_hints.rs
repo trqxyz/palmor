@@ -329,6 +329,18 @@ fn compute_presentational_hints(node: &Node, elem: &ElementData) -> Presentation
     #[cfg(feature = "svg")]
     let mut svg_hint = style::properties::SourcePropertyDeclaration::default();
 
+    // A list box shows as many rows as its `size`. The height of a row is that of an option in
+    // the default style sheet.
+    if *tag == local_name!("select") && !elem.is_select_menu() {
+        let rows = elem
+            .attr(local_name!("size"))
+            .and_then(parse_pixels)
+            .filter(|size| *size > 0)
+            .unwrap_or(4);
+        let height = format!("calc({rows} * (1.2em + 1px) + 2px)");
+        hints.extend(parse_declaration("height", &height));
+    }
+
     for attr in elem.attrs() {
         let name = &attr.name.local;
         let value = attr.value.as_str();

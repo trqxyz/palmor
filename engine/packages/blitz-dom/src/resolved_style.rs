@@ -569,6 +569,20 @@ impl BaseDocument {
                 // Used value: the padding resolved by layout (percentages
                 // resolved to lengths)
                 let layout = self.physical_unrounded_geometry(node_id).1;
+                // The space that a menu has around its text is not a part of its style
+                if node
+                    .element_data()
+                    .is_some_and(|element| element.is_select_menu())
+                {
+                    let padding = styles.get_padding();
+                    let value = match property_name {
+                        "padding-top" => &padding.padding_top,
+                        "padding-right" => &padding.padding_right,
+                        "padding-bottom" => &padding.padding_bottom,
+                        _ => &padding.padding_left,
+                    };
+                    return format_used_px(value.0.resolve(CSSPixelLength::new(0.0)).px());
+                }
                 let padding = match property_name {
                     "padding-top" => layout.padding.top,
                     "padding-right" => layout.padding.right,

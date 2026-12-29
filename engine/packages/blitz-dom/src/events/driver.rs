@@ -224,6 +224,16 @@ impl<'doc, Handler: EventHandler> EventDriver<'doc, Handler> {
     }
 
     fn dispatch_ui_event(&mut self, event: UiEventData, timestamp: Timestamp) {
+        // The list of an open `<select>` lies above the page
+        if self
+            .doc
+            .inner_mut()
+            .handle_select_list_event(&event, timestamp)
+        {
+            self.flush_pending_events();
+            return;
+        }
+
         if matches!(event, UiEventData::WindowFocus | UiEventData::WindowBlur) {
             self.doc
                 .inner_mut()

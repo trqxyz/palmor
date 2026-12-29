@@ -147,6 +147,9 @@ impl BaseDocument {
                     self.clamp_text_input_scroll(id);
                     changed = true;
                 }
+            } else if element.name.local == local_name!("select") {
+                self.reset_select(id);
+                changed = true;
             } else if let Some(checked) = element.checkbox_input_checked() {
                 let default_checked = element.has_attr(local_name!("checked"));
                 if checked != default_checked {
@@ -407,11 +410,15 @@ fn construct_entry_list(doc: &BaseDocument, form_id: NodeId, submitter_id: NodeI
             continue;
         };
 
-        // TODO: If the field element is a select element,
-        //  then for each option element in the select element's
-        //  list of options whose selectedness is true and that is not disabled,
-        //  create an entry with name and the value of the option element,
-        //  and append it to entry list.
+        // If the field element is a select element, then for each option element in the select
+        // element's list of options whose selectedness is true and that is not disabled, create an
+        // entry with name and the value of the option element, and append it to entry list.
+        if element.name.local == local_name!("select") {
+            for value in doc.select_values(node.id) {
+                create_entry(name, value.as_str().into());
+            }
+            continue;
+        }
 
         // Otherwise, if the field element is an input element whose type attribute is in the Checkbox state or the Radio Button state, then:
         if element.name.local == local_name!("input")

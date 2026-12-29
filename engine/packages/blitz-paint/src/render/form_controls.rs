@@ -1,166 +1,324 @@
+//! The native look of form controls, with the shapes and colors of Chromium's.
+
 use super::ElementCx;
 use crate::color::{Color, ToColorColor as _};
 use anyrender::{AntiAliasing, PaintScene};
-use blitz_dom::CopyStyleGetters;
-use blitz_dom::local_name;
-use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, RoundedRect, Stroke, Vec2};
+use blitz_dom::{CopyStyleGetters, RANGE_THUMB_SIZE, RangeState, local_name, ns};
+use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, Rect, Shape, Stroke};
 use peniko::Fill;
+use style::computed_values::direction::T as Direction;
+use style::values::computed::Appearance;
+
+const ACCENT: Color = Color::from_rgb8(0, 117, 255);
+const BORDER: Color = Color::from_rgb8(118, 118, 118);
+const TRACK: Color = Color::from_rgb8(239, 239, 239);
+const TRACK_BORDER: Color = Color::from_rgb8(178, 178, 178);
+const DISABLED: Color = Color::from_rgb8(203, 203, 203);
+const TRACK_HEIGHT: f64 = 8.0;
 
 impl ElementCx<'_, '_> {
-    pub(super) fn draw_input(&self, scene: &mut impl PaintScene) {
-        if self.element.name.local != local_name!("input") {
+    fn has_native_look(&self) -> bool {
+        self.style.get_box().appearance != Appearance::None && self.element.name.ns == ns!(html)
+    }
+
+    pub(super) fn draw_control(&self, scene: &mut impl PaintScene) {
+        let local = &self.element.name.local;
+        if *local == local_name!("input") {
+            self.draw_input(scene);
+        } else if self.element.name.ns != ns!(html) {
+        } else if *local == local_name!("select") && self.element.is_select_menu() {
+            if self.has_native_look() {
+                self.draw_select_arrow(scene);
+            }
+        } else if *local == local_name!("progress") {
+            self.draw_progress(scene);
+        } else if *local == local_name!("meter") {
+            self.draw_meter(scene);
+        }
+    }
+
+    fn fill(&self, scene: &mut impl PaintScene, color: Color, shape: &impl Shape) {
+        let transform = self.transform;
+        let aa = AntiAliasing::Enabled;
+        scene.fill(Fill::NonZero, transform, color, None, shape, aa);
+    }
+
+    fn stroke(&self, scene: &mut impl PaintScene, width: f64, color: Color, shape: &impl Shape) {
+        let style = Stroke::new(width)
+            .with_caps(Cap::Butt)
+            .with_join(Join::Miter);
+        let aa = AntiAliasing::Enabled;
+        scene.stroke(&style, self.transform, color, None, shape, aa);
+    }
+
+    /// Fill a shape and draw a border of one pixel inside of its edge.
+    fn draw_box(
+        &self,
+        scene: &mut impl PaintScene,
+        rect: Rect,
+        radius: f64,
+        fill: Color,
+        border: Color,
+    ) {
+        self.fill(scene, fill, &rect.to_rounded_rect(radius));
+        let half = self.scale / 2.0;
+        let inner = rect.inset(-half).to_rounded_rect((radius - half).max(0.0));
+        self.stroke(scene, self.scale, border, &inner);
+    }
+
+    fn draw_input(&self, scene: &mut impl PaintScene) {
+        if let Some(range) = RangeState::of(self.element) {
+            self.draw_range(scene, range);
+            return;
+        }
+        let kind = self.element.attr(local_name!("type")).unwrap_or_default();
+        if kind.eq_ignore_ascii_case("color") {
+            self.draw_color_input(scene);
             return;
         }
         let Some(checked) = self.element.checkbox_input_checked() else {
             return;
         };
+        if !self.has_native_look() {
+            return;
+        }
+        let is_disabled = self.element.is_disabled();
+        let size = self.frame.border_box.size().min_side();
+        let rect = Rect::from_center_size(self.frame.border_box.center(), (size, size));
+        let accent = if is_disabled { DISABLED } else { ACCENT };
+        if kind.eq_ignore_ascii_case("radio") {
+            let border = if checked || is_disabled {
+                accent
+            } else {
+                BORDER
+            };
+            self.draw_box(scene, rect, size / 2.0, Color::WHITE, border);
+            if checked {
+                self.fill(scene, accent, &Circle::new(rect.center(), size * 0.3));
+            }
+            return;
+        }
+        let radius = 2.0 * self.scale;
+        if !checked {
+            let border = if is_disabled { accent } else { BORDER };
+            self.draw_box(scene, rect, radius, Color::WHITE, border);
+            return;
+        }
+        self.fill(scene, accent, &rect.to_rounded_rect(radius));
+        let mut tick = BezPath::new();
+        tick.move_to((0.2, 0.5));
+        tick.line_to((0.4, 0.7));
+        tick.line_to((0.8, 0.3));
+        tick.apply_affine(Affine::translate(rect.origin().to_vec2()) * Affine::scale(size));
+        self.stroke(scene, size * 0.16, Color::WHITE, &tick);
+    }
 
-        let type_attr = self.node.attr(local_name!("type"));
-        let disabled = self.node.attr(local_name!("disabled")).is_some();
+    fn is_rtl(&self) -> bool {
+        self.style.clone_direction() == Direction::Rtl
+    }
 
-        // TODO this should be coming from css accent-color, but I couldn't find how to retrieve it
-        let accent_color = if disabled {
-            Color::from_rgba8(209, 209, 209, 255)
+    /// The part of a bar that is filled up to `fraction`
+    fn filled_part(&self, bar: Rect, fraction: f64) -> Rect {
+        let width = bar.width() * fraction.clamp(0.0, 1.0);
+        if self.is_rtl() {
+            Rect::new(bar.x1 - width, bar.y0, bar.x1, bar.y1)
         } else {
-            self.style.clone_color().as_srgb_color()
-        };
-
-        let width = self.frame.border_box.width();
-        let height = self.frame.border_box.height();
-        let min_dimension = width.min(height);
-        let scale = (min_dimension - 4.0).max(0.0) / 16.0;
-
-        let frame = self.frame.border_box.to_rounded_rect(scale * 2.0);
-
-        match type_attr {
-            Some("checkbox") => {
-                draw_checkbox(scene, checked, frame, self.transform, accent_color, scale);
-            }
-            Some("radio") => {
-                let center = frame.center();
-                draw_radio_button(scene, checked, center, self.transform, accent_color, scale);
-            }
-            _ => {}
+            Rect::new(bar.x0, bar.y0, bar.x0 + width, bar.y1)
         }
     }
-}
 
-fn draw_checkbox(
-    scene: &mut impl PaintScene,
-    checked: bool,
-    frame: RoundedRect,
-    transform: Affine,
-    accent_color: Color,
-    scale: f64,
-) {
-    if checked {
-        scene.fill(
-            Fill::NonZero,
-            transform,
-            accent_color,
-            None,
-            &frame,
-            AntiAliasing::Enabled,
-        );
-        //Tick code derived from masonry
-        let mut path = BezPath::new();
-        path.move_to((2.0, 9.0));
-        path.line_to((6.0, 13.0));
-        path.line_to((14.0, 2.0));
-
-        path.apply_affine(Affine::translate(Vec2 { x: 2.0, y: 1.0 }).then_scale(scale));
-
-        let style = Stroke {
-            width: 2.0 * scale,
-            join: Join::Round,
-            miter_limit: 10.0,
-            start_cap: Cap::Round,
-            end_cap: Cap::Round,
-            dash_pattern: Default::default(),
-            dash_offset: 0.0,
-        };
-
-        scene.stroke(
-            &style,
-            transform,
-            Color::WHITE,
-            None,
-            &path,
-            AntiAliasing::Enabled,
-        );
-    } else {
-        scene.fill(
-            Fill::NonZero,
-            transform,
-            Color::WHITE,
-            None,
-            &frame,
-            AntiAliasing::Enabled,
-        );
-        scene.stroke(
-            &Stroke::default(),
-            transform,
-            accent_color,
-            None,
-            &frame,
-            AntiAliasing::Enabled,
-        );
+    fn track(&self) -> Rect {
+        let content = self.frame.content_box();
+        let height = (TRACK_HEIGHT * self.scale).min(content.height());
+        let y = (content.center().y - height / 2.0).round();
+        Rect::new(content.x0, y, content.x1, y + height)
     }
-}
 
-fn draw_radio_button(
-    scene: &mut impl PaintScene,
-    checked: bool,
-    center: Point,
-    transform: Affine,
-    accent_color: Color,
-    scale: f64,
-) {
-    let outer_ring = Circle::new(center, 8.0 * scale);
-    let gap = Circle::new(center, 6.0 * scale);
-    let inner_circle = Circle::new(center, 4.0 * scale);
-    if checked {
-        scene.fill(
-            Fill::NonZero,
-            transform,
-            accent_color,
-            None,
-            &outer_ring,
-            AntiAliasing::Enabled,
+    /// Draw a rounded track with its first part in another color.
+    fn draw_track(&self, scene: &mut impl PaintScene, track: Rect, filled: Rect, color: Color) {
+        let radius = track.height() / 2.0;
+        self.draw_box(scene, track, radius, TRACK, TRACK_BORDER);
+        if filled.width() > 0.0 {
+            let shape = track.to_rounded_rect(radius);
+            scene.push_clip_layer(Fill::NonZero, self.transform, &shape);
+            self.fill(scene, color, &filled);
+            scene.pop_layer();
+        }
+    }
+
+    fn draw_range(&self, scene: &mut impl PaintScene, range: RangeState) {
+        let is_disabled = self.element.is_disabled();
+        let color = if is_disabled { DISABLED } else { ACCENT };
+        let content = self.frame.content_box();
+        let thumb = (RANGE_THUMB_SIZE * self.scale).min(content.width());
+        let fraction = if self.is_rtl() {
+            1.0 - range.fraction()
+        } else {
+            range.fraction()
+        };
+        let center = Point::new(
+            content.x0 + thumb / 2.0 + (content.width() - thumb) * fraction,
+            content.center().y,
         );
-        scene.fill(
+        // Without the native look, the page draws the track itself
+        if self.has_native_look() {
+            let track = self.track();
+            let mut filled = track;
+            if self.is_rtl() {
+                filled.x0 = center.x;
+            } else {
+                filled.x1 = center.x;
+            }
+            self.draw_track(scene, track, filled, color);
+        }
+        self.fill(scene, color, &Circle::new(center, thumb / 2.0));
+    }
+
+    fn draw_progress(&self, scene: &mut impl PaintScene) {
+        let number = |name| self.element.attr_parsed::<f64>(name);
+        let max = number(local_name!("max"))
+            .filter(|max| *max > 0.0)
+            .unwrap_or(1.0);
+        let track = self.track();
+        let filled = match number(local_name!("value")) {
+            Some(value) => self.filled_part(track, value / max),
+            // Unknown progress
+            None => {
+                let width = track.width() / 4.0;
+                Rect::new(track.x0, track.y0, track.x0 + width, track.y1)
+            }
+        };
+        self.draw_bar(scene, track, filled, ACCENT);
+    }
+
+    /// Draw the filled part of a bar. The page may have drawn the rest of it itself.
+    fn draw_bar(&self, scene: &mut impl PaintScene, track: Rect, filled: Rect, color: Color) {
+        if self.has_native_look() && !self.node.has_author_frame() {
+            self.draw_track(scene, track, filled, color);
+            return;
+        }
+        let content = self.frame.content_box();
+        let filled = Rect::new(filled.x0, content.y0, filled.x1, content.y1);
+        scene.push_clip_layer(
             Fill::NonZero,
-            transform,
-            Color::WHITE,
-            None,
-            &gap,
-            AntiAliasing::Enabled,
+            self.transform,
+            &self.frame.padding_box_path(),
         );
-        scene.fill(
-            Fill::NonZero,
-            transform,
-            accent_color,
-            None,
-            &inner_circle,
-            AntiAliasing::Enabled,
-        );
-    } else {
-        const GRAY: Color = color::palette::css::GRAY;
-        scene.fill(
-            Fill::NonZero,
-            transform,
-            GRAY,
-            None,
-            &outer_ring,
-            AntiAliasing::Enabled,
-        );
-        scene.fill(
-            Fill::NonZero,
-            transform,
-            Color::WHITE,
-            None,
-            &gap,
-            AntiAliasing::Enabled,
+        self.fill(scene, color, &filled);
+        scene.pop_layer();
+    }
+
+    /// (<https://html.spec.whatwg.org/multipage/form-elements.html#the-meter-element>)
+    fn draw_meter(&self, scene: &mut impl PaintScene) {
+        let number = |name| self.element.attr_parsed::<f64>(name);
+        let min = number(local_name!("min")).unwrap_or(0.0);
+        let max = number(local_name!("max")).unwrap_or(1.0).max(min);
+        let value = number(local_name!("value")).unwrap_or(0.0).clamp(min, max);
+        let low = number(local_name!("low")).unwrap_or(min).clamp(min, max);
+        let high = number(local_name!("high")).unwrap_or(max).clamp(low, max);
+        let optimum = number(local_name!("optimum"))
+            .unwrap_or((min + max) / 2.0)
+            .clamp(min, max);
+        // How many regions the value is away from the best one
+        let region = |value: f64| (value >= low) as i32 + (value > high) as i32;
+        let distance = if optimum < low {
+            region(value)
+        } else if optimum > high {
+            2 - region(value)
+        } else {
+            (region(value) != 1) as i32
+        };
+        let color = match distance {
+            0 => Color::from_rgb8(16, 124, 16),
+            1 => Color::from_rgb8(255, 185, 0),
+            _ => Color::from_rgb8(216, 59, 1),
+        };
+        let fraction = if max > min {
+            (value - min) / (max - min)
+        } else {
+            0.0
+        };
+        let track = self.track();
+        self.draw_bar(scene, track, self.filled_part(track, fraction), color);
+    }
+
+    fn draw_color_input(&self, scene: &mut impl PaintScene) {
+        let value = self.element.attr(local_name!("value")).unwrap_or_default();
+        let channel = |start: usize| {
+            value
+                .strip_prefix('#')
+                .filter(|digits| digits.len() == 6)
+                .and_then(|digits| u8::from_str_radix(digits.get(start..start + 2)?, 16).ok())
+                .unwrap_or(0)
+        };
+        let color = Color::from_rgb8(channel(0), channel(2), channel(4));
+        let swatch = self.frame.content_box().inset(-3.0 * self.scale);
+        self.draw_box(scene, swatch, 0.0, color, BORDER);
+    }
+
+    fn draw_select_arrow(&self, scene: &mut impl PaintScene) {
+        let padding_box = self.frame.padding_box();
+        let center_x = if self.is_rtl() {
+            padding_box.x0 + 9.0 * self.scale
+        } else {
+            padding_box.x1 - 9.0 * self.scale
+        };
+        let center = Point::new(center_x, padding_box.center().y);
+        let mut arrow = BezPath::new();
+        arrow.move_to((-4.0, -2.0));
+        arrow.line_to((0.0, 2.0));
+        arrow.line_to((4.0, -2.0));
+        arrow.apply_affine(Affine::translate(center.to_vec2()) * Affine::scale(self.scale));
+        let color = self.style.clone_color().as_srgb_color();
+        self.stroke(scene, 2.0 * self.scale, color, &arrow);
+    }
+
+    /// Whether the control still has its default border and background, which are drawn as one
+    /// thin line rather than as the `inset` or `outset` border that its style has.
+    pub(super) fn has_native_frame(&self) -> bool {
+        let element = self.element;
+        let has_frame = match element.name.local.as_ref() {
+            "button" => true,
+            "select" => {
+                !element.is_select_menu()
+                    || self.style.get_box().appearance != Appearance::MenulistButton
+            }
+            "input" => {
+                element.text_input_data().is_some()
+                    || element.is_button_input()
+                    || element
+                        .attr(local_name!("type"))
+                        .is_some_and(|kind| kind.eq_ignore_ascii_case("color"))
+            }
+            _ => false,
+        };
+        has_frame && self.has_native_look() && !self.node.has_author_frame()
+    }
+
+    /// Draw the background and the border of a control that has its default ones.
+    pub(super) fn draw_native_frame(&self, scene: &mut impl PaintScene) {
+        let current_color = self.style.clone_color();
+        let is_menu = self.element.is_select_menu();
+        let color = if is_menu {
+            Color::WHITE
+        } else {
+            self.style
+                .get_background()
+                .background_color
+                .resolve_to_absolute(&current_color)
+                .as_srgb_color()
+        };
+        let border = if self.element.is_disabled() {
+            BORDER.multiply_alpha(0.3)
+        } else {
+            BORDER
+        };
+        self.draw_box(
+            scene,
+            self.frame.border_box,
+            2.5 * self.scale,
+            color,
+            border,
         );
     }
 }

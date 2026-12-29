@@ -69,36 +69,96 @@ input[type="hidden" i] {
     display: none !important;
 }
 
-input[type="checkbox"] {
-    width: 14px;
-    height: 14px;
-    margin: 3px 3px 3px 4px;
+input,
+select,
+button,
+textarea,
+progress,
+meter {
+    appearance: auto;
 }
 
-input[type="radio"] {
-    width: 14px;
-    height: 14px;
-    border-radius: 14px;
-    border: none;
-    margin: 3px 3px 3px 4px;
-}
-
+/* The sizes and colors of controls are those of Chromium */
 input,
 textarea {
-    border: 1px solid #999;
-    padding: 2px;
+    border: 2px inset #767676;
+    padding: 1px 2px;
     background-color: Field;
     color: FieldText;
+}
+
+textarea {
+    border: 1px solid #767676;
+    padding: 2px;
 }
 
 input,
 select,
 button {
-    font-family: system-ui, sans-serif;
+    font: 400 13.3333px Arial, sans-serif;
 }
 
 textarea {
-    font-family: monospace;
+    font: 400 13.3333px monospace;
+}
+
+/* As Chromium draws them */
+input:disabled,
+textarea:disabled {
+    border-color: rgba(118, 118, 118, 0.3);
+    background-color: rgba(239, 239, 239, 0.3);
+    color: #545454;
+}
+
+input[type="checkbox" i],
+input[type="radio" i] {
+    width: 13px;
+    height: 13px;
+    margin: 3px 3px 3px 4px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+}
+
+input[type="radio" i] {
+    margin: 3px 3px 0 5px;
+    border-radius: 50%;
+}
+
+input[type="range" i] {
+    margin: 2px;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+    color: #9d968e;
+    cursor: default;
+}
+
+input[type="color" i] {
+    width: 50px;
+    height: 27px;
+    border: 1px solid #767676;
+    background-color: #efefef;
+}
+
+button:disabled,
+input:is([type="submit" i], [type="reset" i], [type="button" i]):disabled {
+    border-color: rgba(118, 118, 118, 0.3);
+    background-color: rgba(239, 239, 239, 0.3);
+    color: rgba(16, 16, 16, 0.3);
+}
+
+progress,
+meter {
+    display: inline-block;
+    box-sizing: border-box;
+    width: 10em;
+    height: 1em;
+    vertical-align: -0.2em;
+}
+
+meter {
+    width: 5em;
 }
 
 /* https://html.spec.whatwg.org/multipage/rendering.html#form-controls */
@@ -122,9 +182,40 @@ textarea {
 /* https://html.spec.whatwg.org/multipage/rendering.html#the-select-element-2
    (select only has native appearance here) */
 select {
+    display: inline-block;
+    border: 1px solid #767676;
+    background-color: #efefef;
+    color: FieldText;
     letter-spacing: initial;
     word-spacing: initial;
-    line-height: initial;
+    white-space: nowrap !important;
+    overflow: clip;
+    cursor: default;
+    user-select: none;
+}
+
+select:disabled {
+    opacity: 0.7;
+    border-color: rgba(118, 118, 118, 0.3);
+    color: #6d6d6d;
+}
+
+/* A list box */
+select:is([multiple], [size]:not([size="0"], [size="1"])) {
+    background-color: Field;
+    vertical-align: text-bottom;
+    overflow: hidden scroll;
+}
+
+/* A menu is laid out as a column flex container with its options as items. Those that are
+   not selected have no height, but count for the width. */
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    justify-content: center !important;
+    align-items: stretch !important;
+    align-content: normal !important;
+    gap: 0 !important;
 }
 
 input:focus,
@@ -136,8 +227,7 @@ button,
 input[type="submit"],
 input[type="reset"],
 input[type="button"] {
-    border: 1px solid #999;
-    border-radius: 1px;
+    border: 2px outset #000;
     padding: 1px 6px;
     color: black;
     background-color: #EFEFEF;
@@ -187,8 +277,83 @@ legend {
     padding-inline-end: 2px;
 }
 
-option {
+option,
+optgroup {
     display: none;
+}
+
+select > option,
+select > optgroup > option {
+    display: block;
+    padding: 0 2px 1px;
+    min-height: 1.2em;
+}
+
+select > optgroup {
+    display: block;
+    font-weight: bolder;
+}
+
+select > optgroup::before {
+    content: attr(label);
+    display: block;
+}
+
+select > optgroup > option {
+    font-weight: normal;
+    padding-inline-start: 20px;
+}
+
+select > option:checked,
+select > optgroup > option:checked {
+    background-color: #cecece;
+    color: #101010;
+}
+
+select > option:disabled,
+select > optgroup:disabled,
+select > optgroup:disabled > option {
+    color: GrayText;
+}
+
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+    & > optgroup {
+        display: contents !important;
+    }
+
+    & > option,
+    & > optgroup > option,
+    & > optgroup::before {
+        display: block !important;
+        position: static !important;
+        float: none !important;
+        order: 0 !important;
+        flex: none !important;
+        width: auto !important;
+        height: 0 !important;
+        min-width: 0 !important;
+        min-height: 0 !important;
+        max-width: none !important;
+        max-height: none !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        overflow: hidden !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+        background: none !important;
+        color: inherit !important;
+        line-height: normal !important;
+        text-align: inherit;
+    }
+
+    & > option:checked,
+    & > optgroup > option:checked {
+        order: -1 !important;
+        height: auto !important;
+        min-height: 1lh !important;
+        visibility: inherit !important;
+    }
 }
 
 source {

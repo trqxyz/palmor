@@ -216,6 +216,16 @@ pub fn button_input_display(input: stylo::Display) -> stylo::Display {
     }
 }
 
+/// The display of a `<select>` that shows one option: its options are the items of a column.
+#[inline]
+pub fn select_menu_display(input: stylo::Display) -> stylo::Display {
+    match input.outside() {
+        stylo::DisplayOutside::None => input,
+        stylo::DisplayOutside::Inline => stylo::Display::InlineFlex,
+        _ => stylo::Display::Flex,
+    }
+}
+
 /// The outer display of an HTML `<fieldset>`: always a `flow-root` container
 /// (preserving outer `inline` when the fieldset is `inline-flex`, `inline-grid`,
 /// `inline-block`, etc.), unless `display: none` or `display: contents`.

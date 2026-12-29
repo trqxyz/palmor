@@ -76,6 +76,8 @@ pub struct DocumentMutator<'doc> {
     form_nodes: HashSet<NodeId>,
     /// Textareas whose child text changed and whose editor text should sync at flush.
     textarea_nodes: HashSet<NodeId>,
+    /// `<select>`s and groups of options whose options may have changed
+    select_nodes: HashSet<NodeId>,
     /// Textareas whose `value` attribute was explicitly written in this batch, taking precedence
     /// over concurrent child-list updates during the same flush.
     textarea_value_written: HashSet<NodeId>,
@@ -114,6 +116,7 @@ impl DocumentMutator<'_> {
             style_nodes: HashSet::new(),
             form_nodes: HashSet::new(),
             textarea_nodes: HashSet::new(),
+            select_nodes: HashSet::new(),
             textarea_value_written: HashSet::new(),
             recompute_is_animating: false,
             mutations_occurred: false,
@@ -446,6 +449,16 @@ impl DocumentMutator<'_> {
             return;
         }
 
+        if (tag, attr) == tag_and_attr!("option", "selected") {
+            self.doc.set_option_selected(node_id, true);
+            return;
+        }
+        if matches!(name.expanded(), nsname!("multiple") | nsname!("size"))
+            && *tag == local_name!("select")
+        {
+            self.select_nodes.insert(node_id);
+        }
+
         if *attr == local_name!("disabled") && element.can_be_disabled() {
             node.disable();
             return;
@@ -626,6 +639,12 @@ impl DocumentMutator<'_> {
         if name.expanded() == nsname!("style") {
             element.flush_style_attribute(&self.doc.guard, &self.doc.url.url_extra_data());
             node.set_restyle_hint(RestyleHint::RESTYLE_STYLE_ATTRIBUTE);
+        } else if (tag, attr) == tag_and_attr!("option", "selected") {
+            self.doc.set_option_selected(node_id, false);
+        } else if *tag == local_name!("select")
+            && matches!(name.expanded(), nsname!("multiple") | nsname!("size"))
+        {
+            self.select_nodes.insert(node_id);
         } else if (tag, attr) == tag_and_attr!("input", "checked") {
             element.set_checkbox_input_checked(false);
         } else if (tag, attr) == tag_and_attr!("canvas", "src") {
@@ -1250,6 +1269,11 @@ impl<'doc> DocumentMutator<'doc> {
         }
 
         self.flush_textarea_nodes();
+        for id in mem::take(&mut self.select_nodes) {
+            if let Some(select_id) = self.doc.select_of(id) {
+                self.doc.update_select(select_id);
+            }
+        }
 
         #[cfg(feature = "autofocus")]
         if let Some(node_id) = self.node_to_autofocus.take() {
@@ -1473,7 +1497,7 @@ impl<'doc> DocumentMutator<'doc> {
                 }
                 SpecialElementData::TableRoot(_) => {}
                 SpecialElementData::TextInput(_) => {}
-                SpecialElementData::CheckboxInput(_) => {}
+                SpecialElementData::CheckboxInput(_) | SpecialElementData::Option => {}
                 #[cfg(feature = "file-input")]
                 SpecialElementData::FileInput(_) => {}
                 SpecialElementData::None => {}
@@ -1516,6 +1540,9 @@ impl<'doc> DocumentMutator<'doc> {
             "title" => self.title_node = Some(node_id),
             "style" => {
                 self.style_nodes.insert(node_id);
+            }
+            "select" | "optgroup" => {
+                self.select_nodes.insert(node_id);
             }
             "textarea" if record_textarea => {
                 self.textarea_nodes.insert(node_id);

@@ -66,6 +66,9 @@ bitflags! {
         const HAS_BLENDING_DESCENDANT = 0b00010000;
         /// Whether the node is the anonymous fieldset-content box created for a `<fieldset>`
         const IS_FIELDSET_CONTENT = 0b00100000;
+        /// Whether the node is a `<fieldset>` whose content is in a box of its own, next to the
+        /// legend
+        const HAS_FIELDSET_CONTENT = 0b01000000;
     }
 }
 
@@ -91,7 +94,13 @@ impl NodeFlags {
     }
 
     #[inline(always)]
+    pub fn has_fieldset_content(&self) -> bool {
+        self.contains(Self::HAS_FIELDSET_CONTENT)
+    }
+
+    #[inline(always)]
     pub fn reset_construction_flags(&mut self) {
+        self.remove(Self::HAS_FIELDSET_CONTENT);
         self.remove(Self::IS_INLINE_ROOT);
         self.remove(Self::IS_TABLE_ROOT);
         self.remove(Self::IS_INLINE_WITH_ONLY_BLOCK_CHILDREN);
@@ -555,6 +564,27 @@ impl Node {
         )
     }
 
+    /// The `<legend>` that is drawn in the border of this `<fieldset>`
+    pub fn rendered_legend(&self) -> Option<&Node> {
+        if !self.flags.has_fieldset_content() {
+            return None;
+        }
+        let first = *self.layout_children.borrow().as_ref()?.first()?;
+        self.tree()
+            .get(first)
+            .filter(|child| child.is_html_legend())
+    }
+
+    /// The `<fieldset>` whose border this `<legend>` is drawn in
+    fn legend_fieldset(&self) -> Option<&Node> {
+        if !self.is_html_legend() {
+            return None;
+        }
+        self.tree()
+            .get(self.layout_parent.get()?)
+            .filter(|parent| parent.flags.has_fieldset_content())
+    }
+
     /// For an anonymous fieldset-content box (`NodeFlags::IS_FIELDSET_CONTENT`), returns
     /// its owning `<fieldset>` parent's computed styles.
     pub fn fieldset_parent_styles(&self) -> Option<ComputedStyleRef<'_>> {
@@ -582,6 +612,8 @@ impl Node {
         Some(
             if self.element_data().is_some_and(|el| el.is_button_input()) {
                 stylo_taffy::convert::button_input_display(display)
+            } else if self.element_data().is_some_and(|el| el.is_select_menu()) {
+                stylo_taffy::convert::select_menu_display(display)
             } else {
                 display
             },
@@ -1314,8 +1346,15 @@ impl Node {
         if self.flags.is_fieldset_content() {
             flags |= stylo_taffy::StyleFlags::IS_FIELDSET_CONTENT;
             fieldset_style = self.fieldset_parent_styles();
-        } else if self.is_html_fieldset() {
+        } else if self.flags.has_fieldset_content() {
             flags |= stylo_taffy::StyleFlags::IS_FIELDSET;
+        } else if self.is_html_fieldset() {
+            flags |= stylo_taffy::StyleFlags::IS_FLOW_ROOT;
+        } else if let Some(fieldset) = self.legend_fieldset() {
+            flags |= stylo_taffy::StyleFlags::IS_LEGEND;
+            fieldset_style = fieldset
+                .try_stylo_element_data()
+                .and_then(|data| data.computed_styles());
         }
         if let Some(el) = self.data.downcast_element() {
             if crate::layout::replaced::is_replaced_element(&el.name.local) {
@@ -1326,6 +1365,9 @@ impl Node {
             }
             if el.is_button_input() {
                 flags |= stylo_taffy::StyleFlags::IS_BUTTON_INPUT;
+            }
+            if el.is_select_menu() {
+                flags |= stylo_taffy::StyleFlags::IS_SELECT_MENU;
             }
             if let Some(inline_layout) = el.inline_layout_data.as_deref() {
                 flags |= inline_layout.span_cb_flags;
@@ -1368,7 +1410,7 @@ impl Node {
     /// children's `align-self` in its inline axis.
     #[cfg(feature = "writing-mode")]
     pub(crate) fn is_column_flex_container(&self) -> bool {
-        if self.is_html_fieldset() {
+        if self.flags.has_fieldset_content() {
             return false;
         }
         if self.flags.is_fieldset_content() {
@@ -1436,8 +1478,12 @@ impl Node {
         self.primary_styles()
             .map(|style| {
                 let display = style.clone_display();
-                if self.is_html_fieldset() {
+                if self.flags.has_fieldset_content() {
                     stylo_taffy::convert::display(stylo_taffy::convert::fieldset_outer_display(
+                        display,
+                    ))
+                } else if self.element_data().is_some_and(|el| el.is_select_menu()) {
+                    stylo_taffy::convert::display(stylo_taffy::convert::select_menu_display(
                         display,
                     ))
                 } else if self.element_data().is_some_and(|el| el.is_button_input())
@@ -1648,7 +1694,7 @@ impl Node {
         let fieldset_styles = self.fieldset_parent_styles();
         let overflow = fieldset_styles.as_deref().map_or(styles, |s| s).get_box();
         let box_style = styles.get_box();
-        let is_fieldset = self.is_html_fieldset();
+        let is_fieldset = self.flags.has_fieldset_content();
         let axes = BlitzPoint {
             x: overflow.overflow_x != Overflow::Visible && !is_fieldset,
             y: overflow.overflow_y != Overflow::Visible && !is_fieldset,

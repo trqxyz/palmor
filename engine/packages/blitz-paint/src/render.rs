@@ -5,6 +5,7 @@ mod clip_path;
 mod form_controls;
 mod inline_box;
 mod mask;
+mod select_popup;
 pub(crate) mod text_input;
 
 use blitz_dom::CopyStyleGetters;
@@ -324,6 +325,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             draw_document(scene);
         }
         self.layer_manager.maybe_pop_layer(scene, root_layer_pushed);
+        self.draw_select_popup(scene);
 
         // Render debug overlay
         if self.dom.devtools().highlight_hover {
@@ -831,7 +833,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                         cx.draw_table_row_backgrounds(scene);
                         cx.draw_table_borders(scene);
                         if paints_own_box {
-                            cx.draw_border(scene);
+                            cx.draw_border_around_legend(scene);
                         }
                         cx.stroke_devtools(scene);
 
@@ -863,7 +865,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                                 #[cfg(feature = "custom-widget")]
                                 cx.draw_custom_widget(scene);
                                 cx.draw_sub_document(scene);
-                                cx.draw_input(scene);
+                                cx.draw_control(scene);
                                 cx.draw_text_input_text(scene, content_position);
                                 cx.draw_inline_layout(scene, content_position, child_clip_rect);
                                 cx.draw_marker(scene, content_position);
@@ -951,7 +953,12 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         // todo: maybe cache this so we don't need to constantly be figuring it out
         // It is quite a bit of math to calculate during render/traverse
         // Also! we can cache the bezpaths themselves, saving us a bunch of work
-        let frame = create_css_rect(&style, &layout, scale);
+        let mut frame = create_css_rect(&style, &layout, scale);
+        // The top border of a fieldset is level with the middle of its legend
+        if let Some(legend) = node.rendered_legend() {
+            let space = legend.final_layout().size.height - layout.border.top;
+            frame.border_box.y0 += (space.max(0.0) as f64 / 2.0).round() * scale;
+        }
 
         let element = node.element_data().unwrap();
 

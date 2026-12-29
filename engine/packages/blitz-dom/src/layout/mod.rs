@@ -13,8 +13,10 @@ use std::cell::Ref;
 use std::ops::{Deref, DerefMut};
 use std::sync::Arc;
 use style::Atom;
+use style::properties::ComputedValues;
 use style::values::computed::length_percentage::CalcLengthPercentage;
 use style::values::computed::{CSSPixelLength, ColumnSpan};
+use style::values::computed::{MaxSize as StyloMaxSize, Size as StyloSize};
 use style::values::generics::column::ColumnCount;
 use style::values::generics::length::{
     LengthPercentageOrAuto as StyloLengthPercentageOrAuto, LengthPercentageOrNormal,
@@ -173,6 +175,33 @@ impl DerefMut for LayoutPassState<'_> {
     }
 }
 
+/// The min-content size of a control whose size depends on its container. It can always be made
+/// smaller, so only the part that is not a percentage counts.
+/// (<https://drafts.csswg.org/css-sizing-3/#min-content-zero>)
+fn compressible_size(
+    style: &ComputedValues,
+    inputs: &taffy::tree::LayoutInput,
+) -> taffy::Size<Option<f32>> {
+    let position = style.get_position();
+    let fixed_part = |size: &StyloSize, max_size: &StyloMaxSize| {
+        let value = match (size, max_size) {
+            (StyloSize::LengthPercentage(value), _) if value.0.has_percentage() => value,
+            (_, StyloMaxSize::LengthPercentage(value)) if value.0.has_percentage() => value,
+            _ => return None,
+        };
+        Some(value.0.resolve(CSSPixelLength::new(0.0)).px().max(0.0))
+    };
+    let is_min_content = |space| space == AvailableSpace::MinContent;
+    taffy::Size {
+        width: is_min_content(inputs.available_space.width)
+            .then(|| fixed_part(&position.width, &position.max_width))
+            .flatten(),
+        height: is_min_content(inputs.available_space.height)
+            .then(|| fixed_part(&position.height, &position.max_height))
+            .flatten(),
+    }
+}
+
 impl BaseDocument {
     /// Recursively clear hoisted child lists for this node and its subtree,
     /// including anonymous blocks and pseudo-elements.
@@ -295,6 +324,33 @@ impl LayoutPassState<'_> {
         }
     }
 
+    /// Add the baseline of the text of a single-line text input to its layout.
+    fn with_text_input_baseline(
+        &self,
+        node_id: NodeId,
+        inputs: &taffy::tree::LayoutInput,
+        mut output: taffy::tree::LayoutOutput,
+    ) -> taffy::tree::LayoutOutput {
+        let node = &self.nodes[dom_node_id(node_id)];
+        let style = node.layout_style();
+        let basis = inputs.parent_size.width;
+        let padding = style.padding().resolve_or_zero(basis, resolve_calc_value);
+        let border = style.border().resolve_or_zero(basis, resolve_calc_value);
+        let top = padding.top + border.top;
+        let content_height = output.size.height - top - padding.bottom - border.bottom;
+        let baseline = node
+            .element_data()
+            .and_then(|element| element.text_input_data())
+            .and_then(|input| {
+                let line = input.editor.try_layout()?.lines().next()?;
+                let offset = input.vertical_centering_offset(content_height);
+                Some(top + offset + line.metrics().baseline / self.viewport.scale())
+            });
+        output.baselines.first = baseline;
+        output.baselines.last = baseline;
+        output
+    }
+
     /// Gives a text input's editor its final content-box width, so that `text-align` and
     /// line breaking (for a textarea) apply against the box the text is painted in.
     fn set_text_input_wrap_width(
@@ -358,6 +414,7 @@ impl LayoutPassState<'_> {
     ) -> taffy::tree::LayoutOutput {
         let orthogonal_percent_basis = self.orthogonal_percent_basis_of(dom_node_id(node_id));
         let image_density = self.image_density(dom_node_id(node_id));
+        let scale = self.viewport.scale();
         let node = &mut self.nodes[dom_node_id(node_id)];
 
         let font_styles = node.primary_styles().map(|style| {
@@ -375,6 +432,11 @@ impl LayoutPassState<'_> {
         let font_size = font_styles.map(|s| s.0);
         let resolved_line_height = font_styles.map(|s| s.1);
 
+        let compressible = node
+            .primary_styles()
+            .map(|style| compressible_size(&style, &inputs))
+            .unwrap_or_default();
+        let has_pseudo_elements = node.before().is_some() || node.after().is_some();
         match &mut node.data {
             NodeData::Text(data) => {
                 // With the new "inline context" architecture all text nodes should be wrapped in an "inline layout context"
@@ -410,6 +472,14 @@ impl LayoutPassState<'_> {
                 // })
             }
             NodeData::Element(element_data) | NodeData::AnonymousBlock(element_data) => {
+                // The height of a line of a text input. `line-height: normal` depends on the font.
+                let input_line_height = element_data
+                    .text_input_data()
+                    .and_then(|input| input.editor.try_layout()?.lines().next())
+                    .map(|line| line.metrics().line_height / scale)
+                    .or(resolved_line_height)
+                    .unwrap_or(16.0);
+
                 if *element_data.name.local == *"textarea" {
                     let rows = element_data
                         .attr(local_name!("rows"))
@@ -418,17 +488,17 @@ impl LayoutPassState<'_> {
 
                     let cols = element_data
                         .attr(local_name!("cols"))
-                        .and_then(|val| val.parse::<f32>().ok());
+                        .and_then(|val| val.parse::<f32>().ok())
+                        .unwrap_or(20.0);
 
                     let output = compute_leaf_layout(
                         inputs,
                         &node.layout_style(),
                         resolve_calc_value,
                         |_known_size, _available_space| taffy::Size {
-                            width: cols
-                                .map(|cols| cols * font_size.unwrap_or(16.0) * 0.6)
-                                .unwrap_or(300.0),
-                            height: resolved_line_height.unwrap_or(16.0) * rows,
+                            // With room for a scrollbar, as in other browsers
+                            width: cols * font_size.unwrap_or(16.0) * 0.6 + 15.0,
+                            height: input_line_height * rows,
                         },
                     );
                     self.set_text_input_wrap_width(node_id, &inputs, &output);
@@ -441,7 +511,7 @@ impl LayoutPassState<'_> {
                         Some("hidden") => {
                             return taffy::LayoutOutput::HIDDEN;
                         }
-                        Some("checkbox") => {
+                        Some("checkbox") if !has_pseudo_elements => {
                             return compute_leaf_layout(
                                 inputs,
                                 &node.layout_style(),
@@ -464,25 +534,39 @@ impl LayoutPassState<'_> {
                                 },
                             );
                         }
+                        Some("range") => {
+                            return compute_leaf_layout(
+                                inputs,
+                                &node.layout_style(),
+                                resolve_calc_value,
+                                |_known_size, _available_space| taffy::Size {
+                                    width: compressible.width.unwrap_or(129.0),
+                                    height: compressible.height.unwrap_or(16.0),
+                                },
+                            );
+                        }
                         None
                         | Some(
                             "text" | "password" | "email" | "number" | "tel" | "url" | "search",
                         ) => {
+                            // Room for `size` characters. The factor gives the width that
+                            // Chromium has with its default font.
+                            let size = element_data
+                                .attr_parsed::<f32>(local_name!("size"))
+                                .filter(|size| *size > 0.0)
+                                .unwrap_or(20.0);
+                            let width = size * font_size.unwrap_or(16.0) * 0.664;
                             let output = compute_leaf_layout(
                                 inputs,
                                 &node.layout_style(),
                                 resolve_calc_value,
                                 |_known_size, _available_space| taffy::Size {
-                                    width: match inputs.available_space.width {
-                                        AvailableSpace::Definite(limit) => limit.min(300.0),
-                                        AvailableSpace::MinContent => 0.0,
-                                        AvailableSpace::MaxContent => 300.0,
-                                    },
-                                    height: resolved_line_height.unwrap_or(16.0),
+                                    width: compressible.width.unwrap_or(width),
+                                    height: compressible.height.unwrap_or(input_line_height),
                                 },
                             );
                             self.set_text_input_wrap_width(node_id, &inputs, &output);
-                            return output;
+                            return self.with_text_input_baseline(node_id, &inputs, output);
                         }
                         _ => {}
                     }
@@ -963,7 +1047,7 @@ impl LayoutPassState<'_> {
     /// single column keeps the spanner at its full width.
     fn is_multicol_container(&self, node_id: NodeId) -> bool {
         let node = self.node_from_id(node_id);
-        if node.is_html_fieldset() {
+        if node.flags.has_fieldset_content() {
             return false;
         }
         let is_multicol = if node.flags.is_fieldset_content() {

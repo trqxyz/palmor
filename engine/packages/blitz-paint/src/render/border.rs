@@ -154,7 +154,29 @@ struct BorderSide {
 
 impl ElementCx<'_, '_> {
     /// Draw all borders for a node
+    /// Draw the border, which has a gap for the legend in it if this is a fieldset.
+    pub(super) fn draw_border_around_legend(&self, scene: &mut impl PaintScene) {
+        let Some(legend) = self.node.rendered_legend() else {
+            self.draw_border(scene);
+            return;
+        };
+        let layout = legend.final_layout();
+        let gap = Rect::from_origin_size(
+            (layout.location.x as f64, layout.location.y as f64),
+            (layout.size.width as f64, layout.size.height as f64),
+        );
+        let mut around = self.frame.border_box.to_path(0.1);
+        around.extend(gap.scale_from_origin(self.scale).path_elements(0.1));
+        scene.push_clip_layer(Fill::EvenOdd, self.transform, &around);
+        self.draw_border(scene);
+        scene.pop_layer();
+    }
+
     pub(crate) fn draw_border(&self, scene: &mut impl PaintScene) {
+        // Drawn with the background
+        if self.has_native_frame() {
+            return;
+        }
         let border = self.style.get_border();
         let current_color = self.style.clone_color();
         let side = |style: BorderStyle, color: &StyloColor| BorderSide {

@@ -15,6 +15,7 @@ use markup5ever::local_name;
 use style::values::computed::{Overflow, TouchAction, UserSelect};
 use taffy::AbsoluteAxis;
 
+use crate::RangeState;
 use crate::{
     BaseDocument,
     node::{ScrollbarRef, SpecialElementData},
@@ -70,6 +71,12 @@ pub(crate) enum DragMode {
     Panning(PanState),
     /// We are currently dragging a scrollbar thumb
     ScrollbarDrag(ScrollbarDragState),
+    /// We are currently dragging the thumb of an `<input type=range>`
+    Range {
+        node_id: NodeId,
+        /// The value before the drag
+        before: f64,
+    },
 }
 
 impl DragMode {
@@ -281,6 +288,11 @@ pub(crate) fn handle_pointermove(
         return has_changed;
     }
 
+    if let DragMode::Range { node_id, .. } = doc.drag_mode {
+        doc.move_range_to_pointer(node_id, event, timestamp);
+        return true;
+    }
+
     if let DragMode::ScrollbarDrag(state) = &mut doc.drag_mode {
         let ScrollbarRef { node_id, axis } = state.scrollbar;
         let pos = match axis {
@@ -459,6 +471,16 @@ pub(crate) fn handle_pointerdown(
         }
     }
 
+    if button == MouseEventButton::Main {
+        let range = doc.nodes[target].element_data().and_then(RangeState::of);
+        if let Some(node_id) = doc.handle_control_press(target, event, timestamp) {
+            doc.drag_mode = DragMode::Range {
+                node_id,
+                before: range.map_or(0.0, |range| range.value),
+            };
+        }
+    }
+
     // Use hit.node_id for determining the actual clicked element.
     // This may differ from `target` for anonymous blocks (which are layout children
     // but not DOM children), so we use the hit result for text selection.
@@ -597,13 +619,18 @@ pub(crate) fn handle_pointerup(
     // Don't dispatch click if we were doing a text selection drag or panning
     // the document with a touch. Nor for a prevented touch or pen: that may be a
     // prevented `touchend`, which does suppress the click.
-    let do_click = drag_mode == DragMode::None && (!default_prevented || event.is_mouse());
+    let do_click = matches!(drag_mode, DragMode::None | DragMode::Range { .. })
+        && (!default_prevented || event.is_mouse());
 
     // Repaint so a dragged scrollbar thumb drops its active styling, and
     // restart its fade-out delay now that the drag no longer holds it shown
     if let DragMode::ScrollbarDrag(state) = &drag_mode {
         doc.show_scrollbars(state.scrollbar.node_id);
         doc.shell_provider.request_redraw();
+    }
+
+    if let DragMode::Range { node_id, before } = drag_mode {
+        doc.finish_range_drag(node_id, before, timestamp);
     }
 
     if let DragMode::Panning(state) = &drag_mode

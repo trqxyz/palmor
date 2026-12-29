@@ -446,9 +446,24 @@ fn collect_layout_children_with_wrap(
 
     flush_pseudo_elements(doc, container_node_id);
 
+    let is_checkbox = doc.nodes[container_node_id]
+        .element_data()
+        .is_some_and(|el| {
+            el.name.local == local_name!("input")
+                && matches!(el.attr(local_name!("type")), Some("checkbox" | "radio"))
+        });
+    if is_checkbox {
+        // Its `::before` and `::after` are laid out like those of other elements
+        create_checkbox_input(doc, container_node_id);
+    }
+
     if let Some(el) = doc.nodes[container_node_id].data.downcast_element() {
         // Handle text inputs
         let tag_name = el.name.local.as_ref();
+        // What is inside of them is for browsers that don't know them
+        if matches!(tag_name, "progress" | "meter") {
+            return;
+        }
         if matches!(tag_name, "input" | "textarea") {
             let type_attr: Option<&str> = doc.nodes[container_node_id]
                 .data
@@ -463,9 +478,6 @@ fn collect_layout_children_with_wrap(
             ) {
                 let is_password = type_attr == Some("password");
                 create_text_editor(doc, container_node_id, false, is_password);
-                return;
-            } else if matches!(type_attr, Some("checkbox" | "radio")) {
-                create_checkbox_input(doc, container_node_id);
                 return;
             }
         }
@@ -524,6 +536,7 @@ fn collect_layout_children_with_wrap(
     // HTML `<fieldset>` renders its first in-flow direct HTML `<legend>` child
     // (if any) outside an anonymous fieldset-content box that holds `::before`,
     // the remaining children, and `::after` using the fieldset's inner display.
+    // Without a legend, the content is laid out in the fieldset itself.
     if doc.nodes[container_node_id].is_html_fieldset() {
         let fieldset_display = doc.nodes[container_node_id]
             .display_style()
@@ -531,8 +544,9 @@ fn collect_layout_children_with_wrap(
         if !matches!(
             fieldset_display.inside(),
             DisplayInside::None | DisplayInside::Contents
-        ) {
-            collect_fieldset_layout_children(doc, container_node_id, out);
+        ) && let Some(legend_id) = rendered_legend(doc, container_node_id)
+        {
+            collect_fieldset_layout_children(doc, container_node_id, legend_id, out);
             return;
         }
     }
@@ -697,15 +711,11 @@ fn collect_layout_children_with_wrap(
     }
 }
 
-fn collect_fieldset_layout_children(
-    doc: &mut BaseDocument,
-    fieldset_id: NodeId,
-    out: &mut LayoutChildren,
-) {
+fn rendered_legend(doc: &BaseDocument, fieldset_id: NodeId) -> Option<NodeId> {
     // HTML §15.3.11: The rendered legend is the first direct HTML `<legend>` child
     // that is in-flow (`float: none`, not `position: absolute | fixed`) and does not
     // have `display: none` or `display: contents`.
-    let rendered_legend = doc.nodes[fieldset_id]
+    doc.nodes[fieldset_id]
         .children
         .iter()
         .copied()
@@ -731,11 +741,19 @@ fn collect_fieldset_layout_children(
                     position,
                     PositionProperty::Absolute | PositionProperty::Fixed
                 )
-        });
+        })
+}
 
-    if let Some(legend_id) = rendered_legend {
-        out.push(legend_id, doc);
-    }
+fn collect_fieldset_layout_children(
+    doc: &mut BaseDocument,
+    fieldset_id: NodeId,
+    legend_id: NodeId,
+    out: &mut LayoutChildren,
+) {
+    doc.nodes[fieldset_id]
+        .flags
+        .insert(NodeFlags::HAS_FIELDSET_CONTENT);
+    out.push(legend_id, doc);
 
     // Create the layout-only anonymous fieldset-content box (never a real DOM child).
     const NAME: QualName = QualName {
@@ -788,7 +806,7 @@ fn collect_fieldset_layout_children(
         content_children.push(before_id);
     }
     for child_id in doc.nodes[fieldset_id].children.iter().copied() {
-        if Some(child_id) != rendered_legend {
+        if child_id != legend_id {
             content_children.push(child_id);
         }
     }
