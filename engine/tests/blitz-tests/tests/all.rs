@@ -120,6 +120,8 @@ mod rotate_z_axis;
 mod scale_change_overflow;
 mod scoped_query_selector;
 mod scroll_clamp;
+mod scroll_container_inline_content;
+mod scroll_inside_transform;
 mod scrollbar_drag;
 mod scrollbars;
 mod scrollend;

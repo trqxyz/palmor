@@ -34,7 +34,7 @@ fn check_image_lifetime(bytes: &'static [u8]) {
     );
     let first = doc.get_element_by_id("first").unwrap();
     let second = doc.get_element_by_id("second").unwrap();
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
     let image = doc
         .get_node(first)
         .unwrap()
@@ -57,7 +57,7 @@ fn check_image_lifetime(bytes: &'static [u8]) {
     // A second element can reuse the image while the first one still owns it.
     doc.mutate()
         .set_attribute(second, qual_name!("src"), "image");
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
     assert_eq!(net.requests.load(Ordering::Relaxed), 1);
     doc.mutate().remove_and_drop_node(first);
     assert!(is_alive());
@@ -65,7 +65,7 @@ fn check_image_lifetime(bytes: &'static [u8]) {
     // Navigating can replace the favicon on an existing element.
     doc.mutate()
         .set_attribute(second, qual_name!("src"), "another-image");
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
     assert_eq!(net.requests.load(Ordering::Relaxed), 2);
     assert!(
         !is_alive(),
@@ -74,7 +74,7 @@ fn check_image_lifetime(bytes: &'static [u8]) {
 
     doc.mutate()
         .set_attribute(second, qual_name!("src"), "image");
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
     assert_eq!(net.requests.load(Ordering::Relaxed), 3);
 }
 
