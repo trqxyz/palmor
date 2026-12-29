@@ -99,3 +99,17 @@ pub(crate) fn inline_object_box_index(inline_boxes: &[LayoutInlineBox], text_byt
     );
     index
 }
+
+/// Empty space at the start or end of a span, such as the padding, border, and margin of a CSS
+/// inline box. It belongs to the text at the edge: no line can break between the two.
+///
+/// See [`Layout::set_edge_gaps`](crate::Layout::set_edge_gaps).
+#[derive(PartialEq, Debug, Clone, Copy)]
+pub struct EdgeGap {
+    /// The byte offset of the edge in the text.
+    pub index: usize,
+    /// Whether this is the edge a span ends at, rather than the one it starts at.
+    pub is_end: bool,
+    /// The width of the space in pixels.
+    pub width: f32,
+}

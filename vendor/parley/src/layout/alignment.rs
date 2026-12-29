@@ -152,7 +152,8 @@ pub(crate) fn align<B: Brush>(layout: &mut LayoutData<B>) {
             let item = &layout.line_items[item_idx];
             let spacing =
                 EffectiveSpacing::new(layout.runs[item.index].spacing, line.justification);
-            let gaps_start = (!spacing.is_zero()).then(|| {
+            let has_edge_gaps = layout.runs[item.index].has_edge_gaps;
+            let gaps_start = (!spacing.is_zero() || has_edge_gaps).then(|| {
                 let gaps_start = cluster_gaps.len() as u32;
                 push_cluster_gaps(
                     &mut cluster_gaps,
@@ -160,6 +161,7 @@ pub(crate) fn align<B: Brush>(layout: &mut LayoutData<B>) {
                     spacing,
                     item.is_rtl(),
                     item.split_off_by_l1,
+                    has_edge_gaps.then_some(layout),
                 );
                 gaps_start
             });

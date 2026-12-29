@@ -29,6 +29,8 @@ pub(crate) struct RunData {
     pub line_height: f32,
     /// Additional spacing inserted between this run's atoms.
     pub(crate) spacing: Spacing,
+    /// Whether some of [`LayoutData::edge_gaps`] are in this run.
+    pub(crate) has_edge_gaps: bool,
     /// The box metrics this run adds to the line box, if this run has uniform box metrics.
     ///
     /// If the metrics change within the run, this is `None`. The run's boxes should then be
@@ -39,6 +41,14 @@ pub(crate) struct RunData {
     /// This can happen when ligatures span across styles, or (awkwardly) if a style changes within
     /// a grapheme.
     pub(crate) has_mixed_style_atoms: bool,
+}
+
+impl RunData {
+    /// Whether some atoms of this run have gaps around them, even without justification.
+    #[inline]
+    pub(crate) fn is_spaced(&self) -> bool {
+        self.has_edge_gaps || !self.spacing.is_zero()
+    }
 }
 
 /// The metrics of a run's box. This differs from the style-derived box by taking into account any
@@ -255,6 +265,8 @@ pub(crate) struct LayoutData<B: Brush> {
     /// Additional spacing for shaped clusters with non-zero spacing or justification.
     /// Each line item's spacing starts at [`LineItemData::gaps_start`].
     pub(crate) cluster_gaps: Vec<Gaps>,
+    /// Gaps around atoms at the edges of spans, by the text index their atom starts at. Sorted.
+    pub(crate) edge_gaps: Vec<(u32, Gaps)>,
     /// The alignment that was applied when the layout was line broken, if any.
     pub(crate) alignment: Option<super::Alignment>,
 }
@@ -280,6 +292,7 @@ impl<B: Brush> Default for LayoutData<B> {
             reshaped: ReshapedText::new(),
             aligned_subtree_offsets: Vec::new(),
             cluster_gaps: Vec::new(),
+            edge_gaps: Vec::new(),
             alignment_setting: super::Alignment::default(),
             alignment_options: super::AlignmentOptions::default(),
             alignment: None,
@@ -313,9 +326,68 @@ impl<B: Brush> LayoutData<B> {
         self.reshaped.clear();
         self.aligned_subtree_offsets.clear();
         self.cluster_gaps.clear();
+        self.edge_gaps.clear();
         self.alignment_setting = super::Alignment::default();
         self.alignment_options = super::AlignmentOptions::default();
         self.alignment = None;
+    }
+
+    /// The gap at the edge of a span around the atom that starts with the character `char_idx`.
+    #[inline]
+    pub(crate) fn edge_gap(&self, char_idx: u32) -> Gaps {
+        let text_index = self.shaped_text.characters()[char_idx as usize].text_byte_start;
+        self.edge_gaps
+            .binary_search_by_key(&text_index, |(index, _)| *index)
+            .map_or(Gaps::ZERO, |i| self.edge_gaps[i].1)
+    }
+
+    /// See [`Layout::set_edge_gaps`](crate::Layout::set_edge_gaps).
+    #[expect(clippy::cast_possible_truncation, reason = "deferred")]
+    pub(crate) fn set_edge_gaps(&mut self, gaps: &[crate::EdgeGap]) {
+        self.edge_gaps.clear();
+        for run in &mut self.runs {
+            run.has_edge_gaps = false;
+        }
+        let characters = self.shaped_text.characters();
+        for gap in gaps {
+            let mut char_idx =
+                characters.partition_point(|c| (c.text_byte_start as usize) < gap.index) as u32;
+            if gap.is_end {
+                // The character before the edge
+                char_idx = char_idx.saturating_sub(1);
+            }
+            let run_idx = self
+                .shaped_text
+                .runs()
+                .partition_point(|run| run.characters_range.end <= char_idx);
+            let Some(run) = self.shaped_text.runs().get(run_idx) else {
+                continue;
+            };
+            let is_rtl = run.bidi_level.is_rtl();
+            let atom = self
+                .shaped_text
+                .run_slice(run_idx as u32)
+                .atom_at_char(char_idx);
+            let Some(atom) = atom else { continue };
+            let start = characters[atom.char_range().start as usize].text_byte_start;
+            let visually_before = gap.is_end == is_rtl;
+            let entry = match self
+                .edge_gaps
+                .binary_search_by_key(&start, |(index, _)| *index)
+            {
+                Ok(i) => &mut self.edge_gaps[i].1,
+                Err(i) => {
+                    self.edge_gaps.insert(i, (start, Gaps::ZERO));
+                    &mut self.edge_gaps[i].1
+                }
+            };
+            if visually_before {
+                entry.before += gap.width;
+            } else {
+                entry.after += gap.width;
+            }
+            self.runs[run_idx].has_edge_gaps = true;
+        }
     }
 
     /// Place inline box `index`: its width becomes the advance of its object, and its baseline
@@ -404,6 +476,7 @@ impl<B: Brush> LayoutData<B> {
             synthesis: font.synthesis,
             line_height,
             spacing,
+            has_edge_gaps: false,
             run_box,
             has_mixed_style_atoms,
         };
@@ -525,10 +598,10 @@ impl ContentWidthsMeasurer {
             let slice = layout_data.shaped_text.run_slice(run_idx as u32);
             let run_spacing = run.spacing;
 
-            if run_spacing.is_zero() {
-                self.measure_text_run::<B, false>(&layout_data.styles, slice, run_spacing);
+            if !run.is_spaced() {
+                self.measure_text_run::<B, false>(layout_data, slice, run_spacing);
             } else {
-                self.measure_text_run::<B, true>(&layout_data.styles, slice, run_spacing);
+                self.measure_text_run::<B, true>(layout_data, slice, run_spacing);
             }
         }
 
@@ -563,10 +636,11 @@ impl ContentWidthsMeasurer {
     #[inline(always)]
     fn measure_text_run<B: Brush, const SPACED: bool>(
         &mut self,
-        styles: &[Style<B>],
+        layout_data: &LayoutData<B>,
         slice: ShapedSlice<'_>,
         spacing: Spacing,
     ) {
+        let styles = &layout_data.styles[..];
         let clusters = slice.shaped_clusters();
         // The cluster index at which nothing has been placed on the current line yet, if any.
         let mut empty_at = if self.line_has_content { usize::MAX } else { 0 };
@@ -605,6 +679,9 @@ impl ContentWidthsMeasurer {
                 advance += spacing
                     .gaps(whitespace, cluster.is_default_ignorable())
                     .total();
+                if !layout_data.edge_gaps.is_empty() {
+                    advance += layout_data.edge_gap(cluster.chars_range().start).total();
+                }
             }
             self.running_min_width += advance;
             self.running_max_width += advance;

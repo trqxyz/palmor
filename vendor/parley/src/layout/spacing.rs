@@ -230,19 +230,27 @@ impl EffectiveSpacing {
 ///
 /// If `split_off_by_l1`, the first atom gets no gaps (see
 /// [`super::data::LineItemData::split_off_by_l1`]).
-pub(crate) fn push_cluster_gaps(
+///
+/// `edges` is the layout if the gaps at the edges of its spans are to be added.
+pub(crate) fn push_cluster_gaps<B: crate::Brush>(
     cluster_gaps: &mut Vec<Gaps>,
     slice: ShapedSlice<'_>,
     spacing: EffectiveSpacing,
     is_rtl: bool,
     split_off_by_l1: bool,
+    edges: Option<&super::data::LayoutData<B>>,
 ) {
     let start = cluster_gaps.len();
     cluster_gaps.resize(start + slice.shaped_clusters().len(), Gaps::ZERO);
     let entries = &mut cluster_gaps[start..];
     let base = slice.shaped_clusters_range().start;
     for atom in slice.atoms_start().skip(usize::from(split_off_by_l1)) {
-        let gaps = spacing.gaps(&atom);
+        let mut gaps = spacing.gaps(&atom);
+        if let Some(layout) = edges {
+            let edge = layout.edge_gap(atom.char_range().start);
+            gaps.before += edge.before;
+            gaps.after += edge.after;
+        }
         if gaps.before == 0. && gaps.after == 0. {
             continue;
         }

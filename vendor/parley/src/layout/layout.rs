@@ -123,6 +123,12 @@ impl<B: Brush> Layout<B> {
         self.lines().next_back().map(|line| line.metrics().baseline)
     }
 
+    /// Sets the space at the edges of spans, replacing what was set before. Call this before
+    /// breaking lines. Building the layout again removes the space.
+    pub fn set_edge_gaps(&mut self, gaps: &[crate::EdgeGap]) {
+        self.data.set_edge_gaps(gaps);
+    }
+
     /// Calculates the lower and upper bounds on the width of the layout. These
     /// are recalculated every time this method is called.
     ///

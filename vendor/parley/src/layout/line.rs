@@ -282,6 +282,46 @@ impl<'a, B: Brush> GlyphRun<'a, B> {
         self.style_index
     }
 
+    /// Returns the space at the edges of spans on the left and right of the glyph run, which is
+    /// part of its advance. See [`Layout::set_edge_gaps`](crate::Layout::set_edge_gaps).
+    pub fn edge_gaps(&self) -> [f32; 2] {
+        let data = &self.run.layout.data;
+        if !self.run.data.has_edge_gaps {
+            return [0.0; 2];
+        }
+        let clusters = self
+            .run
+            .line_slice()
+            .shaped_clusters_in(self.shaped_clusters.start..self.shaped_clusters.end);
+        let start = clusters.iter().find(|cluster| cluster.is_grapheme_start());
+        let end = clusters
+            .iter()
+            .rev()
+            .find(|cluster| cluster.is_grapheme_start());
+        let gap = |cluster: Option<&ShapedCluster>| {
+            cluster.map_or(Gaps::ZERO, |cluster| {
+                data.edge_gap(cluster.chars_range().start)
+            })
+        };
+        let (first, last) = if self.run.is_rtl() {
+            (gap(end), gap(start))
+        } else {
+            (gap(start), gap(end))
+        };
+        [first.before, last.after]
+    }
+
+    /// Returns the range of text the glyph run was made from.
+    pub fn text_range(&self) -> Range<usize> {
+        let clusters = self.shaped_clusters.start..self.shaped_clusters.end;
+        let slice = self.run.line_slice();
+        let clusters = slice.shaped_clusters_in(clusters);
+        let (Some(first), Some(last)) = (clusters.first(), clusters.last()) else {
+            return 0..0;
+        };
+        slice.text_byte_range(first.chars_range().start..last.chars_range().end)
+    }
+
     /// Returns the inherent metrics of the run's associated span, from the first available font.
     ///
     /// The metrics are identical for every run in the span, including runs that fell back to

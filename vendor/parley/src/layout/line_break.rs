@@ -1420,7 +1420,8 @@ impl<'a, B: Brush> BreakLines<'a, B> {
             let styles = &self.layout.data.styles;
             let characters = self.layout.data.shaped_text.characters();
             let run_spacing = run.data.spacing;
-            let is_spaced = !run_spacing.is_zero();
+            let is_spaced = run.data.is_spaced();
+            let has_edge_gaps = run.data.has_edge_gaps;
             let first = self.state.cluster_idx;
             let clusters = slice.shaped_clusters_in(first..slice.shaped_clusters_range().end);
             // We treat the first shaped cluster of the line as an atom for layout purposes, even if
@@ -1487,6 +1488,10 @@ impl<'a, B: Brush> BreakLines<'a, B> {
                         advance += run_spacing
                             .gaps(whitespace, cluster.is_default_ignorable())
                             .total();
+                        if has_edge_gaps {
+                            let char_idx = cluster.chars_range().start;
+                            advance += self.layout.data.edge_gap(char_idx).total();
+                        }
                     }
                 } else if cluster.is_soft_wrap_opportunity_before()
                     && self.state.line.text_wrap_mode == TextWrapMode::Wrap
@@ -1700,6 +1705,9 @@ impl<'a, B: Brush> BreakLines<'a, B> {
                     advance += spacing
                         .gaps(whitespace, cluster.is_default_ignorable())
                         .total();
+                    if run.data.has_edge_gaps {
+                        advance += self.layout.data.edge_gap(chars.start).total();
+                    }
                 }
                 // Note the line may end inside a shaped cluster (e.g., inside a ligature). The line
                 // then gets reshaped.
@@ -2039,7 +2047,7 @@ fn commit_line<B: Brush>(
             text_range.1 = text_range.1.max(item_text_range.end);
             *committed_text_run = true;
             *needs_reorder |= bidi_level != BidiLevel::new(0);
-            *has_spacing |= !data.runs[run_idx].spacing.is_zero();
+            *has_spacing |= data.runs[run_idx].is_spaced();
             lines.line_items.push(LineItemData {
                 index: run_idx,
                 bidi_level,
@@ -2090,7 +2098,7 @@ fn commit_line<B: Brush>(
             text_range.0 = text_range.0.min(item_text_range.start);
             text_range.1 = text_range.1.max(item_text_range.end);
             needs_reorder |= shaped_run.bidi_level != BidiLevel::new(0);
-            has_spacing |= !layout.data.runs[run_idx].spacing.is_zero();
+            has_spacing |= layout.data.runs[run_idx].is_spaced();
 
             lines.line_items.push(LineItemData {
                 index: run_idx,
