@@ -44,7 +44,7 @@ impl BaseDocument {
     /// Embedders should call this once per frame, before painting it.
     pub fn resolve_frame(&mut self, now: Timestamp) {
         self.set_frame_time(now);
-        self.resolve_at_frame_time();
+        self.resolve_and_then(Self::refresh_hover_after_layout);
     }
 
     /// Resolve the document's first frame, at its [`time_origin`](Self::time_origin).
@@ -63,7 +63,19 @@ impl BaseDocument {
     /// time of the current frame (as set by [`set_frame_time`](Self::set_frame_time)), so that
     /// style and layout queries made between frames see the same animation state as the
     /// frame's paint.
+    ///
+    /// The hovered element is only updated with each frame, as in other browsers: finding it
+    /// can take longer than everything else a script waits for when it asks for a size.
     pub fn resolve_at_frame_time(&mut self) {
+        self.resolve_and_then(|_| {});
+    }
+
+    fn refresh_hover_after_layout(&mut self) {
+        self.refresh_hover();
+    }
+
+    /// `after_layout` is not called if the document can't be laid out yet.
+    fn resolve_and_then(&mut self, after_layout: impl FnOnce(&mut Self)) {
         let current_time_for_animations = self.animation_time();
         if self.root_node().first_element_child().is_none() {
             #[cfg(feature = "tracing")]
@@ -184,7 +196,7 @@ impl BaseDocument {
         // pass (the clearing loop would otherwise wipe them). Any resulting
         // restyle is picked up on the next resolve pass; a redraw is requested
         // if the hovered node actually changes.
-        self.refresh_hover();
+        after_layout(self);
 
         let mut subdoc_is_animating = false;
         for &node_id in &self.sub_document_nodes {
