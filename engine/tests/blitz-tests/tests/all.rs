@@ -62,6 +62,7 @@ mod html_parsing;
 mod iframe_link_target;
 mod image_events;
 mod image_request_accept;
+mod image_cache_lifetime;
 mod ime_preedit_underline;
 mod incremental_oracle;
 mod inline_bfc_padding;

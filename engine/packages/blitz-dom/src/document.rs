@@ -1,5 +1,6 @@
 use crate::NodeTree;
 use crate::events::{DragMode, EventQueue, ImeComposition, WheelGesture, handle_dom_event};
+use crate::image_cache::ImageCache;
 use crate::layout::construct::ConstructionTask;
 use crate::layout::damage::ALL_DAMAGE;
 use crate::mutator::ViewportMut;
@@ -425,9 +426,7 @@ pub struct BaseDocument {
     #[cfg(feature = "custom-widget")]
     pub(crate) pending_resource_deallocations: Vec<anyrender::ResourceId>,
 
-    /// Cache of loaded images, keyed by URL. Allows reusing images across multiple
-    /// elements without re-fetching from the network.
-    pub(crate) image_cache: HashMap<String, ImageData>,
+    pub(crate) image_cache: ImageCache,
 
     /// Tracks in-flight image requests. When an image is being fetched, additional
     /// requests for the same URL are queued here instead of starting new fetches.
@@ -625,7 +624,7 @@ impl BaseDocument {
             has_changes: false,
             deferred_construction_nodes: Vec::new(),
             last_layout_viewport: None,
-            image_cache: HashMap::new(),
+            image_cache: ImageCache::default(),
             pending_images: HashMap::new(),
             responsive_images: HashMap::new(),
             pending_style_image_nodes: Vec::new(),
@@ -1962,8 +1961,7 @@ impl BaseDocument {
         );
 
         // Cache the image
-        self.image_cache
-            .insert(request_url.to_string(), image.clone());
+        self.image_cache.insert(request_url.as_str(), &image);
 
         let timestamp = self.frame_time();
 
