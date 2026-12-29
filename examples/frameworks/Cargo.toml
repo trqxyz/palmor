@@ -1,0 +1,14 @@
+[package]
+name = "frameworks"
+description = "The same component app in React and in Preact"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+palmor = { path = "../../crates/palmor" }
+
+[dev-dependencies]
+palmor = { path = "../../crates/palmor", features = ["testing"] }
+blitz-test-harness = { path = "../../engine/packages/blitz-test-harness" }

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Todos</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>todos</h1>
+    <section id="app" class="empty">
+      <header>
+        <input id="toggle-all" type="checkbox" aria-label="Mark all as complete">
+        <input id="new" placeholder="What needs to be done?" autocomplete="off" autofocus>
+      </header>
+      <ul id="list"></ul>
+      <footer>
+        <span id="count"></span>
+        <nav>
+          <a href="#/" data-filter="all" class="selected">All</a>
+          <a href="#/active" data-filter="active">Active</a>
+          <a href="#/completed" data-filter="completed">Completed</a>
+        </nav>
+        <button id="clear">Clear completed</button>
+      </footer>
+    </section>
+    <p class="hint">Double-click to edit a todo</p>
+  </main>
+</body>
+</html>

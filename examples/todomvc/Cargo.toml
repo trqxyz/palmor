@@ -1,0 +1,32 @@
+[package]
+name = "todomvc"
+description = "TodoMVC three times: in JavaScript, in Rust, and in both"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["js"]
+js = ["palmor/js"]
+
+[dependencies]
+palmor = { path = "../../crates/palmor", default-features = false, features = ["cpu", "accessibility"] }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+palmor = { path = "../../crates/palmor", default-features = false, features = ["testing"] }
+blitz-dom = { workspace = true }
+blitz-test-harness = { path = "../../engine/packages/blitz-test-harness" }
+keyboard-types = "0.8"
+
+[[bin]]
+name = "todo-js"
+required-features = ["js"]
+
+[[bin]]
+name = "todo-mixed"
+required-features = ["js"]
+
+[[bin]]
+name = "todo-rust"
