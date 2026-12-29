@@ -38,6 +38,7 @@ mod editor_metrics;
 mod effect_layer_child_shadow;
 mod effect_layer_decorations;
 mod event_queue;
+mod fieldset_layout;
 mod fixed_position;
 mod fixed_position_client_rect;
 mod flex_br;
