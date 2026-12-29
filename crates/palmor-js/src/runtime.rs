@@ -214,7 +214,8 @@ impl Entry {
 
 impl Shared {
     pub fn tree_changed(&self) {
-        self.tree_version.set(self.tree_version.get().wrapping_add(1));
+        self.tree_version
+            .set(self.tree_version.get().wrapping_add(1));
     }
     pub fn set_timer(&self, id: u32, delay_ms: f64) {
         let seq = self.timer_seq.get();

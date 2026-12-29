@@ -7,8 +7,8 @@
 use anyrender::{AntiAliasing, PaintScene as _, render_to_buffer};
 use anyrender_vello_cpu::VelloCpuImageRenderer;
 use blitz_test_harness::Harness;
-use kurbo::Rect;
 use keyboard_types::{Key, Modifiers, NamedKey};
+use kurbo::Rect;
 use palmor::{App, PalmorDocument, Value, Window, json};
 use serde::Deserialize;
 use std::path::Path;
@@ -102,7 +102,10 @@ impl Page {
         let mut png = png::Encoder::new(file, width, height);
         png.set_color(png::ColorType::Rgba);
         png.set_compression(png::Compression::Fast);
-        png.write_header().unwrap().write_image_data(&pixels).unwrap();
+        png.write_header()
+            .unwrap()
+            .write_image_data(&pixels)
+            .unwrap();
     }
 }
 
@@ -160,7 +163,9 @@ fn run(job: &Job) -> Value {
                 }
                 "down" => page.harness.mouse_down_at(page.mouse.0, page.mouse.1),
                 "up" => page.harness.mouse_up_at(page.mouse.0, page.mouse.1),
-                "type" => text.chars().for_each(|c| page.harness.type_text(&c.to_string())),
+                "type" => text
+                    .chars()
+                    .for_each(|c| page.harness.type_text(&c.to_string())),
                 "press" => {
                     let (key, modifiers) = key(text);
                     page.harness.press_with(key, modifiers);

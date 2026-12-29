@@ -20,7 +20,10 @@ impl Assets {
     /// Files that are read from a folder at run time, also in release builds
     #[cfg(feature = "testing")]
     pub fn folder(path: String) -> Self {
-        Self { root: Box::leak(path.into_boxed_str()), embedded: &[] }
+        Self {
+            root: Box::leak(path.into_boxed_str()),
+            embedded: &[],
+        }
     }
 
     /// The folder that is read while developing. `None` if the files are embedded.

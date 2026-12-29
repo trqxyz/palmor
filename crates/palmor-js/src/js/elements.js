@@ -306,7 +306,7 @@ tag("HTMLSelectElement", "select", {
     get options() { return this.$options ??= liveQuery(this, "option"); },
     get length() { return this.options.length; },
     get selectedOptions() { return this.options.filter((o) => o.selected); },
-    get selectedIndex() { return this.options.findIndex((o) => o.selected); }, set selectedIndex(i) { this.options.forEach((o, j) => { o.$sel = j === i; o.toggleAttribute("selected", j === i); }); },
+    get selectedIndex() { return this.options.findIndex((o) => o.selected); }, set selectedIndex(i) { n.clearSelect(this.$); const o = this.options[i]; if (o) n.setSelected(o.$, true); },
     get value() { return this.options[this.selectedIndex]?.value ?? ""; }, set value(v) { this.selectedIndex = this.options.findIndex((o) => o.value === String(v)); },
     add(o, before) { this.insertBefore(o, before ?? null); }, item(i) { return this.options[i] ?? null; },
 }, { str: ["name", "autocomplete"], bool: ["disabled", "required", "multiple"], num: [["size", 0]] });
@@ -316,8 +316,9 @@ tag("HTMLOptionElement", "option", {
     get text() { return this.textContent.trim().replace(/\s+/g, " "); }, set text(v) { this.textContent = v; },
     get label() { return this.getAttribute("label") ?? this.text; }, set label(v) { this.setAttribute("label", v); },
     get index() { return this.closest("select")?.options.indexOf(this) ?? 0; },
-    get selected() { if (this.$sel !== undefined) return this.$sel; if (this.hasAttribute("selected")) return true; const s = this.closest("select"); if (!s || s.multiple) return false; const o = s.options; return !o.some((x) => x.$sel || x.hasAttribute("selected")) && o[0] === this; },
-    set selected(v) { const s = this.closest("select"); if (v && s && !s.multiple) s.options.forEach((o) => { if (o !== this) { o.$sel = false; o.removeAttribute("selected"); } }); this.$sel = !!v; this.toggleAttribute("selected", !!v); },
+    get selected() { return n.selected(this.closest("select")?.$ ?? null, this.$); }, set selected(v) { n.setSelected(this.$, !!v); },
+    get defaultSelected() { return this.hasAttribute("selected"); }, set defaultSelected(v) { this.toggleAttribute("selected", !!v); },
+    get form() { return this.closest("select")?.form ?? null; },
 }, { bool: ["disabled"] });
 tag("HTMLOptGroupElement", "optgroup", null, { str: ["label"], bool: ["disabled"] });
 tag("HTMLLabelElement", "label", { get control() { return this.htmlFor ? document.getElementById(this.htmlFor) : this.querySelector("input,select,textarea,button"); } }, { str: ["htmlFor"], names: { htmlFor: "for" } });

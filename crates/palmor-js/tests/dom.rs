@@ -562,7 +562,8 @@ fn checkbox_state_is_visible_to_click_listeners() {
 
 #[test]
 fn collections_are_live() {
-    let mut p = page("<ul id=l><li class=a>1</li>text<li>2</li></ul><table><tbody id=b></tbody></table>");
+    let mut p =
+        page("<ul id=l><li class=a>1</li>text<li>2</li></ul><table><tbody id=b></tbody></table>");
     let got = p.js.eval_json(
         r#"
         const kids = l.children, all = l.childNodes, a = document.getElementsByClassName("a"), li = l.getElementsByTagName("li");
@@ -581,7 +582,20 @@ fn collections_are_live() {
     assert_eq!(
         got.unwrap(),
         serde_json::json!([
-            [2, 3, 1, 2], [3, 4, 2, 3], "2", true, true, false, true, 3, ["li", "li"], ["0", "1"], true, false, "4999", "text"
+            [2, 3, 1, 2],
+            [3, 4, 2, 3],
+            "2",
+            true,
+            true,
+            false,
+            true,
+            3,
+            ["li", "li"],
+            ["0", "1"],
+            true,
+            false,
+            "4999",
+            "text"
         ])
     );
 }

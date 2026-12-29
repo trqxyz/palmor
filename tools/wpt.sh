@@ -19,4 +19,4 @@ fi
 case "$engine" in "$root/engine") target="$root/target/engine" ;; *) target="$root/target/engine-other" ;; esac
 cd "$engine"
 WPT_DIR="$wpt" CARGO_TARGET_DIR="$target" cargo run --release -q -p wpt $suites 2>&1 | grep -E "PASSED|CRASHED|TIMED|RUN" || true
-[ -z "$out" ] || python3 "$root/tools/wpt_summary.py" "$engine/wpt/output/wptreport.json" "$root/$out"
+[ -z "$out" ] || python3 "$root/tools/wpt_summary.py" "$engine/wpt/output/wptreport.json" "$(case "$out" in /*) echo "$out" ;; *) echo "$root/$out" ;; esac)"

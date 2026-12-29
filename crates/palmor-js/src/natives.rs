@@ -833,6 +833,16 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
             element.is_some_and(|e| e.checkbox_input_checked().unwrap_or_else(|| e.attr(local_name!("checked")).is_some()))
         };
         setChecked = |s, id: Id, on: bool| s.doc.borrow_mut().set_checked(id.0, on);
+        // Whether an option is selected. The attributes of new options are looked at first.
+        selected = |s, select: Option<Id>, option: Id| {
+            let mut doc = s.doc.borrow_mut();
+            if let Some(select) = select {
+                doc.update_select(select.0);
+            }
+            doc.is_option_selected(option.0)
+        };
+        setSelected = |s, option: Id, on: bool| s.doc.borrow_mut().set_option_selected(option.0, on);
+        clearSelect = |s, select: Id| s.doc.borrow_mut().clear_select(select.0);
         selection = |s, id: Id| {
             let doc = s.doc.borrow();
             let input = doc.get_node(id.0).and_then(|n| n.element_data()).and_then(|e| e.text_input_data());
