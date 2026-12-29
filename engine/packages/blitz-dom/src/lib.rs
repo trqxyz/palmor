@@ -37,10 +37,12 @@ pub fn resolve_style_image(
 ) -> (&style::values::computed::image::Image, f32) {
     use style::values::computed::image::Image;
     match image {
-        Image::ImageSet(set) => set.items.get(set.selected_index).map_or(
-            (&Image::None, 1.0),
-            |candidate| (&candidate.image, candidate.resolution.dppx()),
-        ),
+        Image::ImageSet(set) => set
+            .items
+            .get(set.selected_index)
+            .map_or((&Image::None, 1.0), |candidate| {
+                (&candidate.image, candidate.resolution.dppx())
+            }),
         image => (image, 1.0),
     }
 }

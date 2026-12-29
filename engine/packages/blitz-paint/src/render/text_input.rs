@@ -70,6 +70,31 @@ impl ElementCx<'_, '_> {
             f64::NEG_INFINITY..f64::INFINITY
         };
 
+        // An empty input shows its placeholder in the color of its `::placeholder`
+        let placeholder = input
+            .placeholder
+            .as_ref()
+            .filter(|_| external.is_none() && input.editor.raw_text().is_empty());
+        if let Some(placeholder) = placeholder {
+            if let Some(layout) = placeholder.editor.try_layout() {
+                stroke_text(
+                    scene,
+                    layout.lines(),
+                    self.context.dom,
+                    self.transform * Affine::translate((x, y)),
+                    TextPaintOptions {
+                        scale: self.scale,
+                        brush_override: Some(
+                            placeholder.style.get_inherited_text().color.as_srgb_color(),
+                        ),
+                        hint: self.visual_zoom == 1.0,
+                    },
+                    self.node.id,
+                    &mut self.context.draw_text_context.borrow_mut(),
+                );
+            }
+        }
+
         let mut draw = |fragment: TextFragment<'_>| {
             let lines = fragment.visible_lines(&visible);
             if lines.is_empty() {

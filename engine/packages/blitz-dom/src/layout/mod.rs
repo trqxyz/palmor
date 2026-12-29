@@ -333,11 +333,20 @@ impl LayoutPassState<'_> {
             if let Some((alignment, direction)) = alignment_and_direction {
                 input.editor.set_alignment(alignment);
                 input.editor.set_base_direction(direction);
+                if let Some(placeholder) = &mut input.placeholder {
+                    placeholder.editor.set_alignment(alignment);
+                    placeholder.editor.set_base_direction(direction);
+                }
             }
             input.set_wrap_width(Some(content_width));
             input
                 .editor
                 .refresh_layout(&mut doc.font_ctx.lock().unwrap(), &mut doc.layout_ctx);
+            if let Some(placeholder) = &mut input.placeholder {
+                placeholder
+                    .editor
+                    .refresh_layout(&mut doc.font_ctx.lock().unwrap(), &mut doc.layout_ctx);
+            }
         }
     }
 

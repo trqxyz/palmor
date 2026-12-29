@@ -1181,3 +1181,8 @@ slot {
         background-color: transparent;
     }
 }
+
+/* As in Chromium */
+input::placeholder, textarea::placeholder {
+    color: #757575;
+}

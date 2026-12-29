@@ -738,10 +738,12 @@ impl BaseDocument {
             let current = input.scroll_offset as f64;
             let contains = node.contains_overscroll();
             let accepts_x = delta.x != 0.0
-                && ((!input.is_multiline && can_scroll_axis(current, min_offset, max_offset, delta.x))
+                && ((!input.is_multiline
+                    && can_scroll_axis(current, min_offset, max_offset, delta.x))
                     || contains.x);
             let accepts_y = delta.y != 0.0
-                && ((input.is_multiline && can_scroll_axis(current, min_offset, max_offset, delta.y))
+                && ((input.is_multiline
+                    && can_scroll_axis(current, min_offset, max_offset, delta.y))
                     || contains.y);
             return accepts_x || accepts_y;
         }

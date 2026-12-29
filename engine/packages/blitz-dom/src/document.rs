@@ -62,8 +62,9 @@ use style::invalidation::element::restyle_hints::RestyleHint;
 use style::media_queries::MediaType;
 use style::properties::ComputedValues;
 use style::properties::style_structs::Font;
-use style::selector_parser::{ServoElementSnapshot, SnapshotFlags};
+use style::selector_parser::{PseudoElement, ServoElementSnapshot, SnapshotFlags};
 use style::servo_arc::Arc as ServoArc;
+use style::stylist::RuleInclusion;
 use style::values::GenericAtomIdent;
 use style::values::computed::UserSelect;
 use style::values::computed::ui::CursorKind;
@@ -765,6 +766,34 @@ impl BaseDocument {
     /// ```
     pub fn stylist(&self) -> &Stylist {
         &self.stylist
+    }
+
+    /// The style of a pseudo-element that Stylo cascades lazily, such as `::placeholder` or
+    /// `::marker`, of the element `node_id`: the rules that target it applied over what it
+    /// inherits from the element, or only what it inherits when no rule targets it. `None` when
+    /// the element has no style yet, and for a pseudo-element that is cascaded eagerly, such as
+    /// `::before`, whose style is the element's `before` or `after` node's.
+    pub fn lazy_pseudo_style(
+        &self,
+        node_id: NodeId,
+        pseudo: &PseudoElement,
+    ) -> Option<ServoArc<ComputedValues>> {
+        if !pseudo.is_lazy() {
+            return None;
+        }
+        let node = self.get_node(node_id)?;
+        let originating = node.primary_styles()?;
+        let guard = self.guard.read();
+        let guards = StylesheetGuards::same(&guard);
+        self.stylist.lazily_compute_pseudo_element_style(
+            &guards,
+            BlitzNode(node),
+            pseudo,
+            RuleInclusion::All,
+            &originating,
+            false,
+            None,
+        )
     }
 
     pub fn tree(&self) -> &NodeTree {
@@ -3432,8 +3461,7 @@ impl BaseDocument {
         // and viewport scrolling. Compose the chain once for all lines.
         // The fragments are part of the root's contents, so its scroll offset moves them.
         let scroll = *root.scroll_offset();
-        let origin =
-            kurbo::Affine::translate((pos.x as f64 - scroll.x, pos.y as f64 - scroll.y));
+        let origin = kurbo::Affine::translate((pos.x as f64 - scroll.x, pos.y as f64 - scroll.y));
         let transform = if client {
             self.client_transform(root) * origin
         } else {
