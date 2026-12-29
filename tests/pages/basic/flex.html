@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Flexbox</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  .f { display: flex; gap: 8px; background: #eef1ee; padding: 8px; margin-bottom: 10px; } .f > * { background: #00c853; color: #04240f; padding: 8px 12px; border-radius: 4px; }
+  .col { flex-direction: column; height: 170px; width: 180px; }
+</style>
+<div class="f"><div style="flex:1">1</div><div style="flex:2">2</div><div style="flex:0 0 120px">120px</div></div>
+<div class="f" style="justify-content:space-between"><div>a</div><div>bb</div><div>ccc</div></div>
+<div class="f" style="justify-content:space-evenly; align-items:center; height:80px"><div>a</div><div style="padding:20px">tall</div><div style="align-self:flex-end">end</div><div style="align-self:stretch">stretch</div></div>
+<div class="f" style="flex-wrap:wrap; width:330px; align-content:flex-start"><div>one</div><div>two two</div><div>three three</div><div>four</div><div style="margin-left:auto">auto</div><div>six</div></div>
+<div class="f" style="align-items:baseline"><div style="font-size:32px">Big</div><div>baseline</div><div style="font-size:12px">small</div></div>
+<div style="display:flex; gap:16px">
+  <div class="f col"><div>top</div><div style="flex:1">fill</div><div>bottom</div></div>
+  <div class="f col" style="flex-direction:column-reverse"><div>1</div><div>2</div></div>
+  <div class="f col" style="justify-content:center; align-items:center"><div>centre</div></div>
+  <div class="f" style="width:200px; align-items:flex-start"><div style="min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">shrinks because it is long</div><div style="flex-shrink:0">fixed</div></div>
+</div>

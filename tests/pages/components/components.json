@@ -1,0 +1,343 @@
+[
+ {
+  "id": "border-beam",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/border-beam-demo.tsx"
+ },
+ {
+  "id": "shine-border",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/shine-border-demo.tsx"
+ },
+ {
+  "id": "marquee",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/marquee-demo.tsx",
+  "steps": [
+   {
+    "wait": 500
+   },
+   {
+    "shot": "t500"
+   },
+   {
+    "wait": 2000
+   },
+   {
+    "shot": "t2500"
+   }
+  ]
+ },
+ {
+  "id": "bento",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/bento-demo.tsx"
+ },
+ {
+  "id": "dock",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/dock-demo.tsx",
+  "steps": [
+   {
+    "wait": 600
+   },
+   {
+    "shot": "start"
+   },
+   {
+    "hover": [
+     500,
+     300
+    ]
+   },
+   {
+    "wait": 800
+   },
+   {
+    "shot": "hover"
+   }
+  ]
+ },
+ {
+  "id": "magic-card",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/magic-card-demo.tsx",
+  "steps": [
+   {
+    "wait": 300
+   },
+   {
+    "shot": "start"
+   },
+   {
+    "hover": [
+     480,
+     300
+    ]
+   },
+   {
+    "wait": 500
+   },
+   {
+    "shot": "spot"
+   }
+  ]
+ },
+ {
+  "id": "animated-gradient-text",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/animated-gradient-text-demo.tsx"
+ },
+ {
+  "id": "retro-grid",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/retro-grid-demo.tsx"
+ },
+ {
+  "id": "animated-beam",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/animated-beam-demo.tsx"
+ },
+ {
+  "id": "shimmer-button",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/shimmer-button-demo.tsx"
+ },
+ {
+  "id": "animated-circular-progress-bar",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/animated-circular-progress-bar-demo.tsx",
+  "steps": [
+   {
+    "wait": 500
+   },
+   {
+    "shot": "t500"
+   },
+   {
+    "wait": 2500
+   },
+   {
+    "shot": "t3000"
+   }
+  ]
+ },
+ {
+  "id": "orbiting-circles",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/orbiting-circles-demo.tsx"
+ },
+ {
+  "id": "neon-gradient-card",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/neon-gradient-card-demo.tsx"
+ },
+ {
+  "id": "globe",
+  "group": "working",
+  "library": "magicui",
+  "entry": "magicui/registry/example/globe-demo.tsx"
+ },
+ {
+  "id": "animated-background",
+  "group": "working",
+  "library": "motion-primitives",
+  "entry": "motion-primitives/app/docs/animated-background/animated-tabs.tsx",
+  "steps": [
+   {
+    "wait": 600
+   },
+   {
+    "shot": "start"
+   },
+   {
+    "click": "button:nth-of-type(3)"
+   },
+   {
+    "wait": 1000
+   },
+   {
+    "shot": "third"
+   }
+  ]
+ },
+ {
+  "id": "dialog",
+  "group": "working",
+  "library": "motion-primitives",
+  "entry": "motion-primitives/app/docs/dialog/dialog-basic.tsx",
+  "steps": [
+   {
+    "wait": 600
+   },
+   {
+    "shot": "closed"
+   },
+   {
+    "click": "button"
+   },
+   {
+    "wait": 1000
+   },
+   {
+    "expect": "!!document.querySelector('dialog, [role=dialog]')",
+    "is": true
+   },
+   {
+    "shot": "open"
+   }
+  ]
+ },
+ {
+  "id": "text-effect",
+  "group": "working",
+  "library": "motion-primitives",
+  "entry": "motion-primitives/app/docs/text-effect/text-effect-per-char.tsx",
+  "steps": [
+   {
+    "wait": 200
+   },
+   {
+    "shot": "t200"
+   },
+   {
+    "wait": 2500
+   },
+   {
+    "shot": "done"
+   }
+  ]
+ },
+ {
+  "id": "tilt",
+  "group": "working",
+  "library": "motion-primitives",
+  "entry": "motion-primitives/app/docs/tilt/tilt-card-1.tsx",
+  "steps": [
+   {
+    "wait": 300
+   },
+   {
+    "shot": "flat"
+   },
+   {
+    "hover": [
+     440,
+     250
+    ]
+   },
+   {
+    "wait": 1500
+   },
+   {
+    "shot": "tilted"
+   }
+  ]
+ },
+ {
+  "id": "accordion",
+  "group": "working",
+  "library": "motion-primitives",
+  "entry": "motion-primitives/app/docs/accordion/accordion-basic.tsx",
+  "steps": [
+   {
+    "wait": 300
+   },
+   {
+    "shot": "closed"
+   },
+   {
+    "click": "button"
+   },
+   {
+    "wait": 1000
+   },
+   {
+    "expect": "document.querySelector('button').getAttribute('aria-expanded')",
+    "is": "true"
+   },
+   {
+    "shot": "open"
+   }
+  ]
+ },
+ {
+  "id": "progressive-blur",
+  "group": "working",
+  "library": "motion-primitives",
+  "entry": "motion-primitives/app/docs/progressive-blur/progressive-blur-basic.tsx"
+ },
+ {
+  "id": "highlighter",
+  "group": "heldout",
+  "library": "magicui",
+  "entry": "magicui/registry/example/highlighter-demo.tsx"
+ },
+ {
+  "id": "transition-panel",
+  "group": "heldout",
+  "library": "motion-primitives",
+  "entry": "motion-primitives/app/docs/transition-panel/transition-panel-card.tsx"
+ },
+ {
+  "id": "striped-pattern",
+  "group": "heldout",
+  "library": "magicui",
+  "entry": "magicui/registry/example/striped-pattern-demo.tsx"
+ },
+ {
+  "id": "hacker-background",
+  "group": "heldout",
+  "library": "eldoraui",
+  "entry": "eldoraui/registry/example/hacker-background-demo.tsx"
+ },
+ {
+  "id": "number-ticker",
+  "group": "heldout",
+  "library": "magicui",
+  "entry": "magicui/registry/example/number-ticker-demo.tsx"
+ },
+ {
+  "id": "grid",
+  "group": "heldout",
+  "library": "eldoraui",
+  "entry": "eldoraui/registry/example/grid-demo.tsx"
+ },
+ {
+  "id": "map",
+  "group": "heldout",
+  "library": "eldoraui",
+  "entry": "eldoraui/registry/example/map-demo.tsx"
+ },
+ {
+  "id": "interactive-hover-button",
+  "group": "heldout",
+  "library": "magicui",
+  "entry": "magicui/registry/example/interactive-hover-button-demo.tsx"
+ },
+ {
+  "id": "logo-timeline",
+  "group": "heldout",
+  "library": "eldoraui",
+  "entry": "eldoraui/registry/example/logo-timeline-demo.tsx"
+ },
+ {
+  "id": "photon-beam",
+  "group": "heldout",
+  "library": "eldoraui",
+  "entry": "eldoraui/registry/example/photon-beam-demo.tsx"
+ }
+]

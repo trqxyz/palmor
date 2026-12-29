@@ -1,0 +1,1 @@
+{ "steps": [ { "shot": "top" }, { "click": [200, 200] }, { "expect": "document.querySelectorAll('.sel').length", "is": 1 }, { "eval": "scrollTo(0, 100000)" }, { "wait": 100 }, { "shot": "middle" }, { "eval": "for (let i = 0; i < 10000; i += 10) b.rows[i].cells[3].textContent = 'updated'" }, { "wait": 100 }, { "shot": "updated" } ] }

@@ -17,9 +17,16 @@ impl Assets {
         Self { root, embedded }
     }
 
+    /// Files that are read from a folder at run time, also in release builds
+    #[cfg(feature = "testing")]
+    pub fn folder(path: String) -> Self {
+        Self { root: Box::leak(path.into_boxed_str()), embedded: &[] }
+    }
+
     /// The folder that is read while developing. `None` if the files are embedded.
     pub(crate) fn dev_dir(&self) -> Option<PathBuf> {
-        cfg!(debug_assertions).then(|| PathBuf::from(self.root))
+        let folder = cfg!(feature = "testing") && self.embedded.is_empty();
+        (cfg!(debug_assertions) || folder).then(|| PathBuf::from(self.root))
     }
 
     pub(crate) fn get(&self, path: &str) -> Option<Cow<'static, [u8]>> {

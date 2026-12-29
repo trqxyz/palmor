@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Dashboard</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  * { box-sizing:border-box; } body { margin:0; display:grid; grid-template-columns:200px 1fr; height:100vh; background:#f5f6f5; } aside { background:#12201a; color:#cfe3d8; padding:20px 12px; display:flex; flex-direction:column; gap:4px; } aside b { color:#fff; font-size:18px; padding:0 10px 14px; } aside a { padding:8px 10px; border-radius:6px; color:inherit; text-decoration:none; } aside a:hover, aside .on { background:#ffffff1c; color:#fff; } aside small { margin-top:auto; padding:10px; opacity:.6; }
+  main { padding:24px; overflow:auto; } .cards { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; } .card { background:#fff; border:1px solid #e3e6e3; border-radius:12px; padding:16px; } .card h3 { margin:0; font-size:13px; font-weight:500; color:#667; } .card strong { font-size:26px; letter-spacing:-.02em; } .up { color:#00803a; font-size:13px; } .down { color:#c62828; font-size:13px; }
+  .wide { display:grid; grid-template-columns:2fr 1fr; gap:16px; margin-top:16px; } .bars { display:flex; align-items:flex-end; gap:8px; height:180px; } .bars i { flex:1; background:linear-gradient(#00c853,#00a344); border-radius:4px 4px 0 0; } table { width:100%; border-collapse:collapse; font-size:14px; } td { padding:8px 0; border-top:1px solid #eee; } td:last-child { text-align:right; } .pill { font-size:12px; padding:2px 8px; border-radius:10px; background:#e0f5e8; color:#00632b; } .pill.w { background:#fff2d6; color:#7a4d00; }
+</style>
+<aside><b>Palm</b><a class="on" href="#">Overview</a><a href="#">Orders</a><a href="#">Customers</a><a href="#">Reports</a><small>Version 1.0</small></aside>
+<main><h1 style="margin:0 0 16px; font-size:24px">Overview</h1>
+<div class="cards"><div class="card"><h3>Revenue</h3><strong>$48,120</strong><div class="up">↑ 12.4%</div></div><div class="card"><h3>Orders</h3><strong>1,204</strong><div class="up">↑ 3.1%</div></div><div class="card"><h3>Refunds</h3><strong>38</strong><div class="down">↓ 0.8%</div></div><div class="card"><h3>Visitors</h3><strong>92.4k</strong><div class="up">↑ 7.0%</div></div></div>
+<div class="wide"><div class="card"><h3>Sales by month</h3><div class="bars" id="bars"></div></div><div class="card"><h3>Goal</h3><svg viewBox="0 0 120 120" width="100%" height="170"><circle cx="60" cy="60" r="46" fill="none" stroke="#e8ece8" stroke-width="12"/><circle cx="60" cy="60" r="46" fill="none" stroke="#00c853" stroke-width="12" stroke-dasharray="210 289" stroke-linecap="round" transform="rotate(-90 60 60)"/><text x="60" y="67" text-anchor="middle" font-family="Inter" font-size="20" font-weight="700">73%</text></svg></div></div>
+<div class="card" style="margin-top:16px"><h3 style="margin-bottom:8px">Recent orders</h3><table><tr><td>#1042</td><td>Ada Lovelace</td><td><span class="pill">Paid</span></td><td>$120.00</td></tr><tr><td>#1041</td><td>Grace Hopper</td><td><span class="pill w">Pending</span></td><td>$80.50</td></tr><tr><td>#1040</td><td>Linus T.</td><td><span class="pill">Paid</span></td><td>$12.99</td></tr></table></div></main>
+<script> bars.innerHTML = [40,55,48,70,62,85,78,92,60,74,88,97].map((h) => `<i style="height:${h}%"></i>`).join(""); </script>

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Scrolling</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  .s { height: 200px; width: 300px; overflow: auto; border: 1px solid #aaa; } .s h3 { position: sticky; top: 0; margin: 0; background: #fff; border-bottom: 1px solid #ddd; padding: 6px 10px; } .s p { margin: 0; padding: 6px 10px; }
+  .row { display: flex; gap: 20px; } .h { display: flex; gap: 10px; overflow-x: auto; width: 300px; scroll-snap-type: x mandatory; } .h div { flex: 0 0 200px; height: 90px; background: linear-gradient(120deg, #00c853, #00838f); scroll-snap-align: start; border-radius: 8px; }
+</style>
+<div class="row"><div class="s" id="v"></div><div><div class="h" id="h"><div></div><div></div><div></div></div><p id="pos">0</p></div></div>
+<div style="height:900px; background:repeating-linear-gradient(#fff 0 40px, #f0f4f0 40px 80px); margin-top:20px">Tall content</div>
+<div id="end">The end</div>
+<script>
+  v.innerHTML = [1, 2, 3].map((n) => `<section><h3>Part ${n}</h3>${[1, 2, 3, 4, 5, 6].map((m) => `<p>Line ${n}.${m}</p>`).join("")}</section>`).join("");
+  v.addEventListener("scroll", () => { pos.textContent = Math.round(v.scrollTop); });
+</script>

@@ -1,0 +1,16 @@
+{ "steps": [
+  { "shot": "start" },
+  { "click": "#ph" }, { "type": "Hello" }, { "expect": "echo.textContent", "is": "5 chars" },
+  { "press": "Backspace" }, { "expect": "ph.value", "is": "Hell" },
+  { "press": "Home" }, { "type": "X" }, { "expect": "ph.value", "is": "XHell" },
+  { "press": "Shift+End" }, { "type": "!" }, { "expect": "ph.value", "is": "X!" },
+  { "press": "Tab" }, { "expect": "document.activeElement.id", "is": "pw" },
+  { "press": "Shift+Tab" }, { "expect": "document.activeElement.id", "is": "ph" },
+  { "click": "label[for=c2]" }, { "expect": "c2.checked", "is": true },
+  { "click": "#r2" }, { "expect": "[r1.checked, r2.checked]", "is": [false, true] },
+  { "click": "#sw" }, { "expect": "sw.checked", "is": false },
+  { "press": "Space" }, { "expect": "sw.checked", "is": true },
+  { "click": "#ta" }, { "press": "Control+a" }, { "type": "new" }, { "press": "Enter" }, { "type": "line" }, { "expect": "ta.value", "is": "new\nline" },
+  { "click": "#ph" }, { "press": "Enter" }, { "expect": "document.title", "is": "sent X!" },
+  { "hover": "#go" }, { "wait": 200 }, { "shot": "after" }
+] }

@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Table with 10,000 rows</title>
+<link rel="stylesheet" href="../base.css">
+<style> body { margin:0; } table { border-collapse:collapse; width:100%; font-size:14px; } th { position:sticky; top:0; background:#f2f4f2; text-align:left; } th, td { padding:6px 12px; border-bottom:1px solid #e6e6e6; } tr.sel td { background:#dff5e7; } .n { text-align:right; } </style>
+<table><thead><tr><th>#</th><th>Name</th><th>City</th><th class="n">Amount</th></tr></thead><tbody id="b"></tbody></table>
+<script>
+  const cities = ["Kyiv", "Oslo", "Lisbon", "Tokyo", "Quito"]; let html = "";
+  for (let i = 1; i <= 10000; i++) html += `<tr><td>${i}</td><td>Customer ${i * 7919 % 10007}</td><td>${cities[i % 5]}</td><td class="n">${(i * 37 % 1000).toFixed(2)}</td></tr>`;
+  b.innerHTML = html; b.onclick = (e) => e.target.closest("tr").classList.toggle("sel");
+</script>

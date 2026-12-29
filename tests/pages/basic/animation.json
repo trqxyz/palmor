@@ -1,0 +1,1 @@
+{ "steps": [ { "wait": 500 }, { "shot": "t500" }, { "wait": 700 }, { "shot": "t1200" }, { "eval": "b.classList.add('on')" }, { "wait": 200 }, { "shot": "transition" }, { "wait": 400 }, { "expect": "log.textContent", "is": "end " } ] }

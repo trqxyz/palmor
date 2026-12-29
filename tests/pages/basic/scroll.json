@@ -1,0 +1,7 @@
+{ "steps": [
+  { "shot": "start" }, { "hover": "#v" }, { "wheel": [0, 150] }, { "wait": 600 },
+  { "expect": "v.scrollTop", "is": 150 }, { "expect": "pos.textContent", "is": "150" }, { "shot": "inner" },
+  { "eval": "v.scrollTop = 1e6" }, { "wait": 100 }, { "expect": "v.scrollTop + v.clientHeight === v.scrollHeight", "is": true },
+  { "eval": "scrollTo(0, 300)" }, { "wait": 100 }, { "expect": "scrollY", "is": 300 }, { "shot": "page" },
+  { "eval": "document.querySelector('#end').scrollIntoView()" }, { "wait": 100 }, { "expect": "document.querySelector('#end').getBoundingClientRect().bottom <= innerHeight", "is": true }
+] }

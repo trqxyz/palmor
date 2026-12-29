@@ -559,3 +559,29 @@ fn checkbox_state_is_visible_to_click_listeners() {
     p.run("const log = []; c.addEventListener('click', () => log.push(c.checked)); l.click()");
     p.eq("[c.checked, log]", json!([true, [true]]));
 }
+
+#[test]
+fn collections_are_live() {
+    let mut p = page("<ul id=l><li class=a>1</li>text<li>2</li></ul><table><tbody id=b></tbody></table>");
+    let got = p.js.eval_json(
+        r#"
+        const kids = l.children, all = l.childNodes, a = document.getElementsByClassName("a"), li = l.getElementsByTagName("li");
+        const before = [kids.length, all.length, a.length, li.length];
+        l.append(document.createElement("li"));
+        l.lastChild.className = "a";
+        const after = [kids.length, all.length, a.length, li.length];
+        l.firstChild.remove();
+        b.innerHTML = "<tr><td>1</td></tr>".repeat(5000);
+        for (let i = 0; i < b.rows.length; i++) b.rows[i].cells[0].textContent = i;
+        [before, after, kids[0].textContent, kids[9] === undefined, kids === l.children, Array.isArray(kids),
+         kids instanceof HTMLCollection, [...all].length, Array.from(kids, (e) => e.localName), Object.keys(kids),
+         "0" in kids, "5" in kids, b.rows[4999].textContent, all.item(0).data]
+        "#,
+    );
+    assert_eq!(
+        got.unwrap(),
+        serde_json::json!([
+            [2, 3, 1, 2], [3, 4, 2, 3], "2", true, true, false, true, 3, ["li", "li"], ["0", "1"], true, false, "4999", "text"
+        ])
+    );
+}

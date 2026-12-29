@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Настройки</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  * { box-sizing:border-box; } body { max-width:720px; margin:0 auto; padding:24px; background:#fafafa; } section { background:#fff; border:1px solid #e4e4e4; border-radius:12px; margin-bottom:16px; } h2 { font-size:16px; margin:0; padding:14px 18px; border-bottom:1px solid #eee; } .row { display:flex; align-items:center; gap:16px; padding:12px 18px; } .row + .row { border-top:1px solid #f0f0f0; } .row div { flex:1; } .row small { display:block; color:#777; }
+  input[type=checkbox] { appearance:none; width:42px; height:24px; margin:0; border-radius:12px; background:#ccc; position:relative; transition:background .2s; } input[type=checkbox]::after { content:""; position:absolute; inset:2px auto auto 2px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px #0005; transition:transform .2s; } input:checked { background:#00c853; } input:checked::after { transform:translateX(18px); }
+  select, .text { font:inherit; padding:6px 10px; border:1px solid #ccc; border-radius:8px; background:#fff; width:200px; } button { font:inherit; padding:8px 18px; border-radius:8px; border:1px solid #ccc; background:#fff; } .main { background:#00803a; color:#fff; border-color:#00803a; } .end { display:flex; justify-content:flex-end; gap:10px; }
+</style>
+<h1 style="font-size:24px; margin:0 0 16px">Настройки</h1>
+<section><h2>Профиль</h2><div class="row"><img src="../img/avatar.svg" width="48" height="48" style="border-radius:50%"><div>Ада Лавлейс<small>ada@example.com</small></div><button>Изменить</button></div><div class="row"><div>Имя<small>Видно всем участникам</small></div><input class="text" id="name" value="Ада"></div></section>
+<section><h2>Уведомления</h2><div class="row"><div>Почта<small>Раз в день</small></div><input type="checkbox" id="mail" checked></div><div class="row"><div>Звук</div><input type="checkbox" id="sound"></div><div class="row"><div>Язык</div><select id="lang"><option value="ru">Русский</option><option value="en">English</option></select></div></section>
+<div class="end"><button id="reset">Сбросить</button><button class="main" id="save">Сохранить</button></div><p id="out"></p>
+<script> save.onclick = () => { out.textContent = JSON.stringify([document.querySelector("#name").value, mail.checked, sound.checked]); }; </script>

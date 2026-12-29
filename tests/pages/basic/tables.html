@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Tables</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  table { margin-bottom: 18px; } .c { border-collapse: collapse; width: 100%; } .c th, .c td { border: 1px solid #bbb; padding: 6px 10px; } .c th { background: #f0f0ee; text-align: left; } .c tr:nth-child(even) td { background: #fafaf8; }
+  .s { border-spacing: 6px; border: 2px solid #444; } .s td { background: #ffe9c7; padding: 6px; } caption { caption-side: bottom; font-size: 13px; color: #666; } .n { text-align: right; font-variant-numeric: tabular-nums; }
+</style>
+<table class="c"><thead><tr><th>Name</th><th>Role</th><th class="n">Score</th></tr></thead><tbody><tr><td>Ada</td><td>Engineer with a rather long description of the role</td><td class="n">1,204.50</td></tr><tr><td>Grace</td><td>Admiral</td><td class="n">98.10</td></tr><tr><td>Linus</td><td>Maintainer</td><td class="n">7.00</td></tr></tbody><tfoot><tr><th colspan="2">Total</th><th class="n">1,309.60</th></tr></tfoot></table>
+<table class="s"><caption>Separate borders with a caption</caption><tr><td rowspan="2">two rows</td><td>a</td><td>b</td></tr><tr><td colspan="2">two columns</td></tr></table>
+<table class="c" style="table-layout:fixed; width:420px"><colgroup><col style="width:60px"><col><col></colgroup><tr><td>60px</td><td>fixed layout</td><td style="vertical-align:bottom">bottom</td></tr><tr><td>1</td><td style="height:60px; vertical-align:middle">middle</td><td>2</td></tr></table>

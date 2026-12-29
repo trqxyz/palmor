@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Images</title>
+<link rel="stylesheet" href="../base.css">
+<style> img, .b { width: 180px; height: 120px; background-color: #ddd; } .r { display: flex; gap: 12px; margin-bottom: 14px; } </style>
+<div class="r"><img src="../img/photo.jpg" style="object-fit:fill"><img src="../img/photo.jpg" style="object-fit:contain"><img src="../img/photo.jpg" style="object-fit:cover; object-position:left"><img src="../img/photo.jpg" style="object-fit:none"></div>
+<div class="r"><img src="../img/photo.jpg" style="border-radius:24px; object-fit:cover"><img src="../img/photo.jpg" style="filter:grayscale(1)"><img src="../img/photo.jpg" style="filter:blur(4px)"><img src="../img/photo.jpg" style="opacity:.4"></div>
+<div class="r"><div class="b" style="background:url(../img/photo.jpg) center/cover"></div><div class="b" style="background:linear-gradient(#0008,#0000),url(../img/photo.jpg) 50%/100% 100%"></div><div class="b" style="background:url(../img/alpha.png) 0 0/60px 60px repeat, #263238"></div><div class="b" style="background:#fff url(../img/alpha.png) right 10px bottom 10px/50px no-repeat; border:1px solid #999"></div></div>
+<img src="../img/alpha.webp" style="width:100px; height:auto; background:none"> <img src="missing.png" alt="Alternative text" style="width:auto; height:auto; background:none">
+<picture><source srcset="../img/photo.jpg" media="(min-width: 100px)"><img src="../img/alpha.png" style="width:150px; height:auto"></picture>

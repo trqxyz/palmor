@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Forms</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  form { display: grid; grid-template-columns: 140px 260px 1fr; gap: 12px; align-items: center; } input, textarea, select, button { font: inherit; } .p { padding: 8px 12px; border: 1px solid #c5c5c0; border-radius: 6px; } .p:focus { outline: 2px solid #00c853; outline-offset: 1px; }
+  .btn { background: #111; color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; } .btn:hover { background: #00803a; } .btn:disabled { opacity: .4; } fieldset { border: 1px solid #ccc; border-radius: 6px; }
+  .switch { appearance: none; width: 44px; height: 24px; border-radius: 12px; background: #bbb; position: relative; } .switch::before { content: ""; position: absolute; left: 2px; top: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; } .switch:checked { background: #00c853; } .switch:checked::before { left: 22px; }
+</style>
+<form>
+  <label for="name">Name</label><input id="name" class="p" value="Ada Lovelace"><span>text</span>
+  <label for="ph">Placeholder</label><input id="ph" class="p" placeholder="Type here"><span id="echo"></span>
+  <label for="pw">Password</label><input id="pw" class="p" type="password" value="secret"><span>password</span>
+  <label for="ta">Text area</label><textarea id="ta" class="p" rows="3">Several
+lines of text</textarea><span>textarea</span>
+  <label for="se">Select</label><select id="se" class="p"><option>First</option><option selected>Second</option></select><span>select</span>
+  <span>Choice</span><span><input type="checkbox" id="c1" checked> <label for="c1">One</label> <input type="checkbox" id="c2"> <label for="c2">Two</label></span><span><input type="radio" name="r" id="r1" checked> <label for="r1">A</label> <input type="radio" name="r" id="r2"> <label for="r2">B</label></span>
+  <span>Switch</span><input class="switch" type="checkbox" id="sw" checked><span><input type="range" id="ra" value="30"> <progress value="0.6"></progress></span>
+  <span></span><span><button class="btn" id="go">Send</button> <button class="btn" disabled>Off</button></span><button type="button">Default button</button>
+</form>
+<fieldset><legend>Legend</legend>Inside a fieldset</fieldset>
+<script>
+  ph.addEventListener("input", () => { echo.textContent = ph.value.length + " chars"; });
+  document.querySelector("form").addEventListener("submit", (e) => { e.preventDefault(); document.title = "sent " + ph.value; });
+</script>

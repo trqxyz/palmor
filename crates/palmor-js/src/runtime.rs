@@ -122,6 +122,7 @@ pub struct DomLink(pub(crate) Rc<Shared>);
 impl DomLink {
     /// Remove a node from the page, and free it unless JavaScript refers to it
     pub fn remove(&self, id: NodeId) {
+        self.0.tree_changed();
         let mut doc = self.0.doc.borrow_mut();
         let mut in_use = false;
         natives::walk(&doc, id, |n| {
@@ -137,6 +138,7 @@ impl DomLink {
 
     /// Nodes were parsed from HTML and inserted
     pub fn inserted(&self, ids: &[NodeId]) {
+        self.0.tree_changed();
         self.0.inserted.borrow_mut().extend_from_slice(ids);
     }
 }
@@ -186,6 +188,8 @@ pub(crate) struct Shared {
     pub wrapped: RefCell<HashSet<NodeId>>,
     /// Inputs whose value was set before they had an editor: the caret goes to the end
     pub caret_at_end: RefCell<HashSet<NodeId>>,
+    /// Changes when nodes are added or removed: live collections compare it
+    pub tree_version: Cell<u32>,
     pub ready_state: Cell<&'static str>,
     pub current_script: Cell<Option<NodeId>>,
     pub visible: Cell<bool>,
@@ -209,6 +213,9 @@ impl Entry {
 }
 
 impl Shared {
+    pub fn tree_changed(&self) {
+        self.tree_version.set(self.tree_version.get().wrapping_add(1));
+    }
     pub fn set_timer(&self, id: u32, delay_ms: f64) {
         let seq = self.timer_seq.get();
         self.timer_seq.set(seq + 1);
@@ -379,6 +386,7 @@ impl JsRuntime {
             listened: RefCell::default(),
             wrapped: RefCell::default(),
             caret_at_end: RefCell::default(),
+            tree_version: Cell::new(0),
             ready_state: Cell::new("loading"),
             current_script: Cell::new(None),
             visible: Cell::new(true),

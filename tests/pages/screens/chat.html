@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<title>Чат</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  * { box-sizing:border-box; } body { margin:0; height:100vh; display:grid; grid-template-columns:260px 1fr; } .list { border-right:1px solid #e5e5e5; overflow:auto; } .p { display:flex; gap:10px; padding:12px; align-items:center; } .p.on { background:#e8f7ee; } .p img { width:40px; height:40px; border-radius:50%; } .p div { min-width:0; } .p small { display:block; color:#777; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chat { display:flex; flex-direction:column; min-height:0; } header { padding:14px 18px; border-bottom:1px solid #e5e5e5; font-weight:600; } #log { flex:1; overflow:auto; padding:18px; display:flex; flex-direction:column; gap:8px; background:#f7f8f7; } .m { max-width:65%; padding:8px 14px; border-radius:16px 16px 16px 4px; background:#fff; box-shadow:0 1px 2px #0002; align-self:flex-start; overflow-wrap:anywhere; } .me { align-self:flex-end; background:#00803a; color:#fff; border-radius:16px 16px 4px 16px; } form { display:flex; gap:10px; padding:12px; border-top:1px solid #e5e5e5; } form input { flex:1; font:inherit; padding:10px 14px; border:1px solid #ccc; border-radius:20px; outline:0; } form button { font:inherit; border:0; border-radius:20px; background:#00c853; padding:0 20px; }
+</style>
+<div class="list"><div class="p on"><img src="../img/avatar.svg"><div>Грейс<small>Увидимся завтра в офисе, не забудь ноутбук</small></div></div><div class="p"><img src="../img/photo.jpg" style="object-fit:cover"><div>Команда<small>Линус: собрал релиз 🎉</small></div></div><div class="p"><img src="../img/avatar.svg"><div>Ада<small>ок</small></div></div></div>
+<div class="chat"><header>Грейс</header><div id="log"><div class="m">Привет! Как продвигается движок?</div><div class="m me">Рисует страницы, осталось проверить чат 🙂</div><div class="m">Отлично. Длинное сообщение должно переноситься на несколько строк и не выходить за пределы своей области, даже если внутри есть оченьдлинноесловобезпробелов.</div><div class="m me">Да</div></div><form><input id="text" placeholder="Сообщение"><button>Отправить</button></form></div>
+<script> document.querySelector("form").onsubmit = (e) => { e.preventDefault(); if (!text.value) return; const m = document.createElement("div"); m.className = "m me"; m.textContent = text.value; log.append(m); text.value = ""; log.scrollTop = log.scrollHeight; }; </script>

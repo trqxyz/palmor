@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Colours and effects</title>
+<link rel="stylesheet" href="../base.css">
+<style> .r { display:flex; gap:14px; margin-bottom:14px; } .r > div { width:130px; height:90px; border-radius:10px; } </style>
+<div class="r"><div style="background:linear-gradient(135deg,#00c853,#2962ff)"></div><div style="background:radial-gradient(circle at 30% 30%,#fff,#ff6f00)"></div><div style="background:conic-gradient(from 45deg,red,yellow,lime,aqua,blue,magenta,red)"></div><div style="background:repeating-linear-gradient(45deg,#222 0 8px,#ffd600 8px 16px)"></div><div style="background:linear-gradient(in oklch,oklch(0.7 0.2 30),oklch(0.7 0.2 250))"></div></div>
+<div class="r"><div style="box-shadow:0 10px 30px #0005"></div><div style="box-shadow:inset 0 0 20px #0008"></div><div style="box-shadow:0 0 0 4px #00c853, 0 0 0 8px #0003"></div><div style="border:6px double #333"></div><div style="border:4px dashed #e53935"></div><div style="border:solid #333; border-width:2px 10px; border-color:#e53935 #1e88e5; border-radius:30px 0"></div></div>
+<div class="r"><div style="background:#e53935; transform:rotate(10deg) scale(.8)"></div><div style="background:#1e88e5; transform:skewX(-15deg)"></div><div style="background:#8e24aa; clip-path:polygon(50% 0,100% 100%,0 100%)"></div><div style="background:#00897b; mask:linear-gradient(#000,transparent)"></div><div style="background:#fdd835; filter:drop-shadow(4px 6px 4px #0007) hue-rotate(60deg)"></div><div style="background:color-mix(in srgb,#e53935 30%,#1e88e5)"></div></div>
+<div style="position:relative; height:130px; background:url(../img/photo.jpg) center/cover; border-radius:10px"><div style="position:absolute; inset:25px 50% 25px 25px; background:#fff4; backdrop-filter:blur(10px); border:1px solid #fff8; border-radius:14px; padding:12px; color:#fff">Glass</div><div style="position:absolute; right:30px; top:25px; width:120px; height:80px; background:#ff0; mix-blend-mode:difference"></div></div>
+<h2 style="margin:10px 0 0; font-size:36px; background:linear-gradient(90deg,#00c853,#d500f9); -webkit-background-clip:text; background-clip:text; color:transparent; display:inline-block">Gradient text</h2>

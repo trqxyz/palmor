@@ -133,8 +133,8 @@ class Element extends Node {
     set className(v) { this.setAttribute("class", v); }
     matches(s) { return query(() => n.matches(this.$, String(s))); }
     closest(s) { return wrap(query(() => n.closest(this.$, String(s)))); }
-    getElementsByTagName(t) { return listOf(HTMLCollection, t === "*" ? n.queryAll(this.$, "*") : n.queryAll(this.$, CSS.escape(t))); }
-    getElementsByClassName(c) { return listOf(HTMLCollection, n.queryAll(this.$, String(c).trim().split(/\s+/).map((x) => "." + CSS.escape(x)).join(""))); }
+    getElementsByTagName(t) { return liveQuery(this, t === "*" ? "*" : CSS.escape(t)); }
+    getElementsByClassName(c) { return liveQuery(this, String(c).trim().split(/\s+/).map((x) => "." + CSS.escape(x)).join("")); }
     get innerHTML() { return n.html(this.$); }
     set innerHTML(v) {
         clearChildren(this);
@@ -303,7 +303,7 @@ tag("HTMLTextAreaElement", "textarea", {
 for (const C of [g.HTMLInputElement, g.HTMLTextAreaElement]) { mixin(C, formOf); mixin(C, validity); mixin(C, selection); }
 tag("HTMLSelectElement", "select", {
     get type() { return this.multiple ? "select-multiple" : "select-one"; },
-    get options() { const o = listOf(HTMLCollection, n.queryAll(this.$, "option")); return o; },
+    get options() { return this.$options ??= liveQuery(this, "option"); },
     get length() { return this.options.length; },
     get selectedOptions() { return this.options.filter((o) => o.selected); },
     get selectedIndex() { return this.options.findIndex((o) => o.selected); }, set selectedIndex(i) { this.options.forEach((o, j) => { o.$sel = j === i; o.toggleAttribute("selected", j === i); }); },
@@ -322,7 +322,7 @@ tag("HTMLOptionElement", "option", {
 tag("HTMLOptGroupElement", "optgroup", null, { str: ["label"], bool: ["disabled"] });
 tag("HTMLLabelElement", "label", { get control() { return this.htmlFor ? document.getElementById(this.htmlFor) : this.querySelector("input,select,textarea,button"); } }, { str: ["htmlFor"], names: { htmlFor: "for" } });
 tag("HTMLFormElement", "form", {
-    get elements() { return listOf(HTMLCollection, n.queryAll(this.$, "button,input,select,textarea,fieldset,output")); },
+    get elements() { return this.$elements ??= liveQuery(this, "button,input,select,textarea,fieldset,output"); },
     get length() { return this.elements.length; },
     submit() { n.submit(this.$); },
     requestSubmit(by) { if (this.checkValidity() && this.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: by ?? null }))) this.submit(); },
@@ -348,7 +348,7 @@ tag("HTMLIFrameElement", "iframe", { get contentWindow() { return null; }, get c
 const HTMLMediaElement = tag("HTMLMediaElement", "", { play() { return Promise.reject(new DOMException("Media playback is not supported", "NotSupportedError")); }, pause() {}, load() {}, canPlayType() { return ""; }, get paused() { return true; }, get duration() { return NaN; }, get currentTime() { return 0; }, set currentTime(_) {} }, { bool: ["autoplay", "loop", "controls"] });
 g.HTMLVideoElement = TAGS.video = class HTMLVideoElement extends HTMLMediaElement {}; g.HTMLAudioElement = TAGS.audio = class HTMLAudioElement extends HTMLMediaElement {}; mixin(HTMLMediaElement, srcAttr);
 tag("HTMLSourceElement", "source", null, { str: ["src", "srcset", "type", "media", "sizes"] }); tag("HTMLPictureElement", "picture");
-tag("HTMLTableElement", "table", { get rows() { return listOf(HTMLCollection, n.queryAll(this.$, "tr")); }, get tBodies() { return this.children.filter((c) => c.localName === "tbody"); }, get tHead() { return this.children.find((c) => c.localName === "thead") ?? null; }, insertRow(i = -1) { const b = this.tBodies.at(-1) ?? this.appendChild(document.createElement("tbody")); return b.insertRow(i); } });
+tag("HTMLTableElement", "table", { get rows() { return this.$rows ??= liveQuery(this, "tr"); }, get tBodies() { return this.children.filter((c) => c.localName === "tbody"); }, get tHead() { return this.children.find((c) => c.localName === "thead") ?? null; }, insertRow(i = -1) { const b = this.tBodies.at(-1) ?? this.appendChild(document.createElement("tbody")); return b.insertRow(i); } });
 tag("HTMLTableSectionElement", "tbody thead tfoot", { get rows() { return this.children; }, insertRow(i = -1) { return this.insertBefore(document.createElement("tr"), this.children[i] ?? null); }, deleteRow(i) { this.children.at(i)?.remove(); } });
 tag("HTMLTableRowElement", "tr", { get cells() { return this.children; }, get rowIndex() { return this.closest("table")?.rows.indexOf(this) ?? -1; }, insertCell(i = -1) { return this.insertBefore(document.createElement("td"), this.children[i] ?? null); } });
 tag("HTMLTableCellElement", "td th", { get cellIndex() { return this.parentNode?.children.indexOf(this) ?? -1; } }, { num: [["colSpan", 1], ["rowSpan", 1]] }); tag("HTMLTableColElement", "col colgroup"); tag("HTMLTableCaptionElement", "caption");

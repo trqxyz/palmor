@@ -589,13 +589,24 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
         };
         insert = |s, parent: Id, nodes: Vec<Id>, before: MaybeId| {
             let nodes: Vec<NodeId> = nodes.into_iter().map(|i| i.0).collect();
+            s.tree_changed();
             let mut doc = s.doc.borrow_mut();
             match before.0 {
                 Some(anchor) => doc.mutate().insert_nodes_before(anchor, &nodes),
                 None => doc.mutate().append_children(parent.0, &nodes),
             }
         };
-        remove = |s, id: Id| s.doc.borrow_mut().mutate().remove_node(id.0);
+        remove = |s, id: Id| {
+            s.tree_changed();
+            s.doc.borrow_mut().mutate().remove_node(id.0)
+        };
+        treeVersion = |s| s.tree_version.get();
+        childAt = |s, id: Id, i: usize| MaybeId(s.doc.borrow().get_node(id.0).and_then(|n| n.children.get(i).copied()));
+        elementAt = |s, id: Id, i: usize| {
+            let doc = s.doc.borrow();
+            let is_element = |id: &NodeId| doc.get_node(*id).is_some_and(|n| n.element_data().is_some());
+            MaybeId(doc.get_node(id.0).and_then(|n| n.children.iter().copied().filter(is_element).nth(i)))
+        };
         text = |s, id: Id| s.doc.borrow().get_node(id.0).map(|n| n.text_content()).unwrap_or_default();
         soleText = |s, id: Id| {
             let doc = s.doc.borrow();
@@ -617,6 +628,7 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
                 .unwrap_or_default()
         };
         setAttr = |s, id: Id, name: String, value: String| {
+            if name == "class" { s.tree_changed(); }
             s.doc.borrow_mut().mutate().set_attribute(id.0, html_name(&name), &value)
         };
         removeAttr = |s, id: Id, name: String| s.doc.borrow_mut().mutate().clear_attribute(id.0, html_name(&name));
@@ -637,7 +649,10 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
             write_html(&s.doc.borrow(), id.0, &mut html);
             html
         };
-        setHtml = |s, id: Id, html: String| s.doc.borrow_mut().mutate().set_inner_html(id.0, &html);
+        setHtml = |s, id: Id, html: String| {
+            s.tree_changed();
+            s.doc.borrow_mut().mutate().set_inner_html(id.0, &html)
+        };
         innerText = |s, id: Id| {
             let mut doc = s.doc.borrow_mut();
             doc.resolve_at_frame_time();

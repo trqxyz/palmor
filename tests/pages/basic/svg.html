@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>SVG</title>
+<link rel="stylesheet" href="../base.css">
+<style> svg { margin: 0 12px 12px 0; vertical-align: top; } .icon { color: #00a344; width: 48px; height: 48px; } .dash { stroke-dasharray: 20 10; } </style>
+<svg width="200" height="140" viewBox="0 0 200 140"><defs><linearGradient id="g"><stop stop-color="#00c853"/><stop offset="1" stop-color="#2962ff"/></linearGradient><radialGradient id="r"><stop stop-color="#fff"/><stop offset="1" stop-color="#ff6f00"/></radialGradient><clipPath id="c"><circle cx="150" cy="40" r="30"/></clipPath></defs><rect x="10" y="10" width="90" height="60" rx="12" fill="url(#g)"/><circle cx="50" cy="110" r="25" fill="url(#r)" stroke="#333" stroke-width="2"/><rect x="110" y="10" width="80" height="60" fill="#d81b60" clip-path="url(#c)"/><path class="dash" d="M100 120 C 120 60, 160 160, 190 90" fill="none" stroke="#333" stroke-width="4" stroke-linecap="round"/></svg>
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5ZM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+<svg width="160" height="100"><text x="10" y="30" font-family="Inter" font-size="20" fill="#222">SVG text</text><g transform="translate(80 60) rotate(20)" opacity=".7"><rect x="-30" y="-15" width="60" height="30" fill="#7e57c2"/></g></svg>
+<svg width="120" height="120" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="none" stroke="#e0e0e0" stroke-width="10"/><circle cx="50" cy="50" r="40" fill="none" stroke="#00c853" stroke-width="10" stroke-dasharray="188 251" transform="rotate(-90 50 50)" stroke-linecap="round"/></svg>
+<div style="font-size:32px">Inline <svg width="1em" height="1em" viewBox="0 0 10 10" style="margin:0; vertical-align:-0.125em"><path d="M0 5 5 0l5 5-5 5z" fill="#e53935"/></svg> in text</div>
+<img src="../img/avatar.svg" width="80" height="80" style="border-radius:50%"> <div style="display:inline-block; width:160px; height:80px; background:url(../img/avatar.svg) 0 0 / 40px"></div>
+<div style="width:200px; height:60px; background:url(&quot;data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='4' cy='4' r='3' fill='%23999'/%3E%3C/svg%3E&quot;)"></div>

@@ -1,0 +1,20 @@
+[package]
+name = "shot"
+description = "Opens pages in palmor without a window, runs test steps, saves pictures and element positions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+palmor = { path = "../../crates/palmor", features = ["testing"] }
+blitz-dom = { workspace = true }
+blitz-paint = { workspace = true, features = ["svg"] }
+blitz-test-harness = { path = "../../engine/packages/blitz-test-harness" }
+anyrender = "0.16"
+anyrender_vello_cpu = { version = "0.20", default-features = false }
+keyboard-types = "0.8"
+kurbo = "0.13"
+png = "0.18"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

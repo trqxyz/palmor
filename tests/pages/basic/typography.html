@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Typography</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  h1 { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 12px; }
+  .cols { columns: 2; column-gap: 32px; } .serif { font-family: Serif; } code, pre { font-family: Mono; font-size: 14px; }
+  pre { background: #f2f2f0; padding: 12px; border-radius: 6px; tab-size: 4; }
+  .clamp { width: 260px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .dots { width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shadow { font-size: 32px; font-weight: 700; text-shadow: 2px 2px 4px #0006; }
+  .just { width: 300px; text-align: justify; } .row { display: flex; gap: 32px; }
+  p::first-letter { color: inherit; } blockquote { margin: 12px 0; padding-left: 12px; border-left: 4px solid #00c853; font-style: italic; }
+</style>
+<h1>Typography at many sizes</h1>
+<p>Normal, <b>bold</b>, <i>italic</i>, <b><i>bold italic</i></b>, <u>underlined</u>, <s>struck</s>, <a href="#x">link</a>, <small>small</small>, <mark>marked</mark>, H<sub>2</sub>O, x<sup>2</sup>, <code>code()</code>, <span style="text-decoration: underline wavy #e53935 2px; text-underline-offset: 4px">wavy</span>, <span style="text-transform: uppercase; letter-spacing: 2px">spaced</span>.</p>
+<div class="row">
+  <div><p class="just serif">Justified serif text with several lines, long enough to wrap and show how the spaces between words are stretched to fill the line.</p></div>
+  <div><p class="clamp">Clamped to two lines: everything after the second line is hidden and an ellipsis is shown at the end of it, however long the text is.</p><p class="dots">One line that ends with an ellipsis</p><span class="shadow">Shadow</span></div>
+  <div><span style="font-weight:100">100</span> <span style="font-weight:300">300</span> <span style="font-weight:500">500</span> <span style="font-weight:700">700</span> <span style="font-weight:900">900</span><blockquote>A quotation in italics</blockquote><pre>fn main() {
+	println!("tab");
+}</pre></div>
+</div>
+<ul><li>First<ul><li>Nested</li></ul></li><li>Second</li></ul>
+<ol start="3" style="list-style: lower-roman"><li>Third</li><li>Fourth</li></ol>

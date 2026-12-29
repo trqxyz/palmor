@@ -1,0 +1,1 @@
+{ "steps": [ { "shot": "top" }, { "eval": "scrollTo(0, 260)" }, { "wait": 100 }, { "expect": "document.querySelector('nav').getBoundingClientRect().top", "is": 0 }, { "shot": "scrolled" } ] }

@@ -38,7 +38,7 @@ class Document extends Node {
     get implementation() { return { hasFeature: () => true, createHTMLDocument: (t = "") => new DOMParser().parseFromString(`<title>${t}</title>`, "text/html") }; }
     hasFocus() { return n.focused(); }
     getElementById(id) { return wrap(n.byId(String(id))); }
-    getElementsByTagName(t) { return listOf(HTMLCollection, n.queryAll(this.$, t === "*" ? "*" : CSS.escape(t))); }
+    getElementsByTagName(t) { return liveQuery(this, t === "*" ? "*" : CSS.escape(t)); }
     getElementsByClassName(c) { return Element.prototype.getElementsByClassName.call(this, c); }
     getElementsByName(k) { return this.querySelectorAll(`[name="${CSS.escape(k)}"]`); }
     createElement(name) {

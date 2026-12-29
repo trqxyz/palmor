@@ -1,0 +1,1 @@
+{ "steps": [ { "shot": "start" }, { "click": "#sound" }, { "wait": 400 }, { "click": "#mail" }, { "wait": 400 }, { "click": "#name" }, { "press": "End" }, { "type": " Байрон" }, { "click": "#save" }, { "expect": "out.textContent", "is": "[\"Ада Байрон\",false,true]" }, { "eval": "document.activeElement.blur()" }, { "shot": "changed" } ] }

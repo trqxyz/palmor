@@ -136,10 +136,44 @@ const toFragment = (args) => {
     return f;
 };
 
-// Arrays with the collection methods that scripts expect. They are snapshots, not live.
+// The result of querySelectorAll is an array with a few extra methods. `liveList` makes the live
+// collections: a proxy whose prototype has the same methods.
 class NodeList extends Array { item(i) { return this[i] ?? null; } }
 class HTMLCollection extends NodeList { namedItem(k) { return this.find((e) => e.id === k || e.getAttribute("name") === k) ?? null; } }
 const listOf = (Cls, ids) => { const r = new Cls(); for (let i = 0; i < ids.length; i++) r.push(wrap(ids[i])); return r; };
+// `ids()` lists all nodes, `at(i)` finds one without listing the others. The list is kept until
+// the tree changes. A loop that changes the tree and reads one item per turn never needs it.
+const liveList = (Cls, ids, at) => {
+    let list = null, version = -1, asked = -1;
+    const all = () => {
+        const now = n.treeVersion();
+        if (version !== now) { list = ids(); version = now; }
+        return list;
+    };
+    const item = (i) => {
+        if (at) {
+            const now = n.treeVersion();
+            if (version !== now && asked !== now) { asked = now; return wrap(at(i)); }
+        }
+        return wrap(all()[i] ?? -1);
+    };
+    return new Proxy(Object.create(Cls.prototype), {
+        get(target, key) {
+            if (key === "length") return all().length;
+            if (typeof key === "string") {
+                const i = +key;
+                if (i >= 0 && Number.isInteger(i)) return item(i) ?? undefined;
+                if (Cls === HTMLCollection && !(key in target)) return target.namedItem.call(all().map(wrap), key) ?? undefined;
+            }
+            return Reflect.get(target, key);
+        },
+        has(target, key) { return typeof key === "string" && /^\d+$/.test(key) ? +key < all().length : key === "length" || key in target; },
+        ownKeys() { return all().map((_, i) => String(i)); },
+        getOwnPropertyDescriptor(_, key) { const v = typeof key === "string" && /^\d+$/.test(key) ? item(+key) : null; return v ? { value: v, enumerable: true, configurable: true, writable: false } : undefined; },
+        set() { return false; },
+    });
+};
+const liveQuery = (root, selector) => liveList(HTMLCollection, () => n.queryAll(root.$, selector) ?? []);
 Object.assign(g, { NodeList, HTMLCollection });
 
 class Node extends EventTarget {
@@ -150,7 +184,7 @@ class Node extends EventTarget {
     set nodeValue(_) {}
     get parentNode() { return wrap(n.parent(this.$)); }
     get parentElement() { const p = this.parentNode; return p && p.nodeType === 1 ? p : null; }
-    get childNodes() { return listOf(NodeList, n.children(this.$)); }
+    get childNodes() { const id = this.$; return this.$nodes ??= liveList(NodeList, () => n.children(id), (i) => n.childAt(id, i)); }
     get firstChild() { return wrap(n.first(this.$)); }
     get lastChild() { return wrap(n.last(this.$)); }
     get previousSibling() { return wrap(n.prev(this.$)); }
@@ -240,7 +274,7 @@ const ParentNode = {
     append(...a) { insert(this, toFragment(a), -1); },
     prepend(...a) { insert(this, toFragment(a), n.first(this.$)); },
     replaceChildren(...a) { const f = a.length ? toFragment(a) : null; clearChildren(this); if (f) insert(this, f, -1); },
-    get children() { return listOf(HTMLCollection, n.elements(this.$)); },
+    get children() { const id = this.$; return this.$kids ??= liveList(HTMLCollection, () => n.elements(id), (i) => n.elementAt(id, i)); },
     get childElementCount() { return n.elements(this.$).length; },
     get firstElementChild() { return wrap(n.elements(this.$)[0] ?? -1); },
     get lastElementChild() { return wrap(n.elements(this.$).at(-1) ?? -1); },

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Positioning</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  .box { position: relative; height: 180px; background: #eee; margin-bottom: 14px; border-radius: 8px; overflow: hidden; } .a { position: absolute; padding: 6px 10px; background: #263238; color: #fff; border-radius: 4px; }
+  .fixed { position: fixed; right: 16px; bottom: 16px; background: #00c853; padding: 10px 16px; border-radius: 20px; box-shadow: 0 4px 12px #0004; }
+</style>
+<div class="box"><div class="a" style="left:10px; top:10px">top left</div><div class="a" style="right:10px; bottom:10px">bottom right</div><div class="a" style="inset:60px 30% auto 30%">inset 30%</div><div class="a" style="left:50%; top:50%; transform:translate(-50%,-50%) rotate(-8deg); background:#d81b60; z-index:2">centre</div><div class="a" style="left:45%; top:45%; z-index:1; width:160px; height:60px; background:#ffd600"></div></div>
+<div class="box" style="display:flow-root"><div style="float:left; width:90px; height:70px; background:#90caf9; margin:10px; shape-outside:margin-box"></div><div style="float:right; width:70px; height:110px; background:#ffcc80; margin:10px"></div><p>Text flows around both floating boxes. It is long enough to pass below the left box and take the full width again, except for the place of the right box, which is taller. Text flows around both floating boxes.</p><p style="clear:both; margin:0">cleared</p></div>
+<div class="box"><div style="position:relative; left:20px; top:20px; display:inline-block; background:#a5d6a7; padding:8px">relative</div><span style="margin-left:30px">stays in place</span><div style="margin:40px auto 0; width:50%; background:#ce93d8; padding:8px; text-align:center">margin auto</div></div>
+<div class="fixed">fixed</div>
