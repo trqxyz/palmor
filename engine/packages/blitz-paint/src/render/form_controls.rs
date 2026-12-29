@@ -99,16 +99,22 @@ impl ElementCx<'_, '_> {
             return;
         }
         let radius = 2.0 * self.scale;
-        if !checked {
+        let is_mixed = self.element.checkbox_indeterminate();
+        if !checked && !is_mixed {
             let border = if is_disabled { accent } else { BORDER };
             self.draw_box(scene, rect, radius, Color::WHITE, border);
             return;
         }
         self.fill(scene, accent, &rect.to_rounded_rect(radius));
         let mut tick = BezPath::new();
-        tick.move_to((0.2, 0.5));
-        tick.line_to((0.4, 0.7));
-        tick.line_to((0.8, 0.3));
+        if is_mixed {
+            tick.move_to((0.2, 0.5));
+            tick.line_to((0.8, 0.5));
+        } else {
+            tick.move_to((0.2, 0.5));
+            tick.line_to((0.4, 0.7));
+            tick.line_to((0.8, 0.3));
+        }
         tick.apply_affine(Affine::translate(rect.origin().to_vec2()) * Affine::scale(size));
         self.stroke(scene, size * 0.16, Color::WHITE, &tick);
     }

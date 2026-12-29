@@ -668,6 +668,7 @@ pub(crate) fn handle_pointerup(
 pub(crate) struct ClickActivation {
     input: NodeId,
     was_checked: bool,
+    was_indeterminate: bool,
     /// The radio button of the same group that was checked before
     previous: Option<NodeId>,
 }
@@ -687,6 +688,7 @@ impl ClickActivation {
             return None;
         }
         let was_checked = el.checkbox_input_checked()?;
+        let was_indeterminate = el.checkbox_indeterminate();
         let is_radio = el.attr(local_name!("type")) == Some("radio");
         let group = el
             .attr(local_name!("name"))
@@ -706,9 +708,11 @@ impl ClickActivation {
         } else {
             doc.set_checked(input, is_radio || !was_checked);
         }
+        doc.set_checkbox_indeterminate(input, false);
         Some(Self {
             input,
             was_checked,
+            was_indeterminate,
             previous,
         })
     }
@@ -725,6 +729,7 @@ impl ClickActivation {
         let is_radio = el.attr(local_name!("type")) == Some("radio");
         if default_prevented {
             doc.set_checked(self.input, self.was_checked);
+            doc.set_checkbox_indeterminate(self.input, self.was_indeterminate);
             if let Some(previous) = self.previous.filter(|id| doc.get_node(*id).is_some()) {
                 doc.set_checked(previous, true);
             }
