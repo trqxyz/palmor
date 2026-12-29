@@ -1,0 +1,16 @@
+//! JavaScript for palmor: DOM and web APIs on top of `blitz-dom`, running on QuickJS.
+//!
+//! The design keeps JS thin. Everything heavy (selectors, HTML parsing, style, layout) is a
+//! native function; the prelude in `src/js` only implements DOM semantics on top. Parts of
+//! this crate are ported from Blitz's `blitz-vibey-script` (MIT OR Apache-2.0, DioxusLabs).
+
+mod events;
+mod inner_text;
+mod natives;
+mod runtime;
+mod value;
+
+pub use runtime::{
+    Clock, FetchRequest, FetchResponse, Host, JsRuntime, LogLevel, RuntimeOptions, WindowCommand,
+};
+pub use value::{Args, Reply};

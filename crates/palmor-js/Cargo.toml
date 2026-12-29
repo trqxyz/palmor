@@ -1,0 +1,26 @@
+[package]
+name = "palmor-js"
+description = "DOM and web APIs for palmor on QuickJS, ported from blitz-vibey-script"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+blitz-dom = { workspace = true }
+blitz-traits = { workspace = true }
+markup5ever = "0.40"
+style = { version = "0.26", package = "stylo" }
+rquickjs = { version = "0.15", features = ["loader"] }
+serde_json = "1"
+url = "2.5"
+base64 = "0.22"
+getrandom = "0.3"
+style_dom = { version = "0.26", package = "stylo_dom" }
+kurbo = "0.13"
+keyboard-types = "0.8"
+
+[dev-dependencies]
+blitz-html = { workspace = true }
+blitz-dom = { workspace = true, features = ["system-fonts"] }
+serde_json = "1"
