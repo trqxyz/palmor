@@ -141,6 +141,7 @@ mod text_geometry;
 mod text_input_caret;
 mod text_input_fragments;
 mod text_offset_map;
+mod table_collapsed_borders;
 mod text_selection_anonymous_block;
 mod text_transform;
 mod textarea_sync;
