@@ -8,7 +8,7 @@
   "mesa": "3:26.3.2-1",
   "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
   "ram_kb": 32211300,
-  "date": "2026-12-29 18:59"
+  "date": "2026-12-29 19:38"
  },
  "runs": 5,
  "engines": {
@@ -16,73 +16,73 @@
    "binary_bytes": 8613144,
    "tasks": {
     "compute.js": {
-     "start_ms": 0.29,
-     "load_ms": 0.422,
-     "context_kb": 2676,
-     "end_kb": 15272,
+     "start_ms": 0.323,
+     "load_ms": 0.364,
+     "context_kb": 2688,
+     "end_kb": 15284,
      "fns": {
       "loop": {
-       "ms": 37.195,
+       "ms": 37.387,
        "result": 42
       },
       "sort": {
-       "ms": 74.982,
+       "ms": 74.834,
        "result": 3833344
       },
       "json": {
-       "ms": 93.81,
+       "ms": 91.982,
        "result": 10000
       },
       "string": {
-       "ms": 14.085,
+       "ms": 13.991,
        "result": 168890
       },
       "map": {
-       "ms": 22.781,
+       "ms": 22.717,
        "result": 487497500
       },
       "host": {
-       "ms": 15.469,
+       "ms": 15.494,
        "result": 200000
       }
      }
     },
     "ui-preact.js": {
-     "start_ms": 0.292,
-     "load_ms": 4.871,
-     "context_kb": 2649,
+     "start_ms": 0.259,
+     "load_ms": 4.692,
+     "context_kb": 2961,
      "end_kb": 32101,
      "fns": {
       "create": {
-       "ms": 251.473,
+       "ms": 242.369,
        "result": 9780
       },
       "update": {
-       "ms": 215.808,
+       "ms": 203.691,
        "result": 9880
       },
       "clear": {
-       "ms": 5.928,
+       "ms": 5.477,
        "result": 0
       }
      }
     },
     "ui-react.js": {
-     "start_ms": 0.296,
-     "load_ms": 114.777,
-     "context_kb": 2905,
-     "end_kb": 36377,
+     "start_ms": 0.287,
+     "load_ms": 110.788,
+     "context_kb": 2653,
+     "end_kb": 36313,
      "fns": {
       "create": {
-       "ms": 265.701,
+       "ms": 264.012,
        "result": 9780
       },
       "update": {
-       "ms": 59.775,
+       "ms": 57.831,
        "result": 9780
       },
       "clear": {
-       "ms": 21.752,
+       "ms": 21.048,
        "result": 0
       }
      }
@@ -93,73 +93,73 @@
    "binary_bytes": 1698616,
    "tasks": {
     "compute.js": {
-     "start_ms": 0.177,
-     "load_ms": 0.102,
-     "context_kb": 972,
-     "end_kb": 4557,
+     "start_ms": 0.187,
+     "load_ms": 0.111,
+     "context_kb": 1044,
+     "end_kb": 4629,
      "fns": {
       "loop": {
-       "ms": 22.257,
+       "ms": 22.721,
        "result": 42
       },
       "sort": {
-       "ms": 19.101,
+       "ms": 19.128,
        "result": 3833344
       },
       "json": {
-       "ms": 15.36,
+       "ms": 15.195,
        "result": 10000
       },
       "string": {
-       "ms": 6.946,
+       "ms": 6.941,
        "result": 168890
       },
       "map": {
-       "ms": 9.438,
+       "ms": 9.42,
        "result": 487497500
       },
       "host": {
-       "ms": 12.571,
+       "ms": 12.725,
        "result": 200000
       }
      }
     },
     "ui-preact.js": {
-     "start_ms": 0.19,
-     "load_ms": 0.954,
-     "context_kb": 936,
-     "end_kb": 17544,
+     "start_ms": 0.199,
+     "load_ms": 1.132,
+     "context_kb": 972,
+     "end_kb": 17516,
      "fns": {
       "create": {
-       "ms": 52.483,
+       "ms": 52.783,
        "result": 9780
       },
       "update": {
-       "ms": 37.194,
+       "ms": 35.899,
        "result": 9880
       },
       "clear": {
-       "ms": 1.913,
+       "ms": 1.592,
        "result": 0
       }
      }
     },
     "ui-react.js": {
-     "start_ms": 0.152,
-     "load_ms": 12.07,
-     "context_kb": 941,
-     "end_kb": 20425,
+     "start_ms": 0.189,
+     "load_ms": 12.549,
+     "context_kb": 932,
+     "end_kb": 20437,
      "fns": {
       "create": {
-       "ms": 56.634,
+       "ms": 54.104,
        "result": 9780
       },
       "update": {
-       "ms": 13.345,
+       "ms": 12.305,
        "result": 9780
       },
       "clear": {
-       "ms": 8.631,
+       "ms": 7.247,
        "result": 0
       }
      }
@@ -170,73 +170,73 @@
    "binary_bytes": 49794480,
    "tasks": {
     "compute.js": {
-     "start_ms": 4.514,
-     "load_ms": 0.126,
-     "context_kb": 9241,
-     "end_kb": 37732,
+     "start_ms": 4.577,
+     "load_ms": 0.113,
+     "context_kb": 9290,
+     "end_kb": 37890,
      "fns": {
       "loop": {
-       "ms": 2.603,
+       "ms": 2.604,
        "result": 42
       },
       "sort": {
-       "ms": 8.421,
+       "ms": 8.439,
        "result": 3833344
       },
       "json": {
-       "ms": 2.824,
+       "ms": 2.788,
        "result": 10000
       },
       "string": {
-       "ms": 2.932,
+       "ms": 2.891,
        "result": 168890
       },
       "map": {
-       "ms": 5.549,
+       "ms": 5.583,
        "result": 487497500
       },
       "host": {
-       "ms": 2.981,
+       "ms": 2.993,
        "result": 200000
       }
      }
     },
     "ui-preact.js": {
-     "start_ms": 4.484,
-     "load_ms": 0.678,
-     "context_kb": 9370,
-     "end_kb": 120281,
+     "start_ms": 4.372,
+     "load_ms": 0.577,
+     "context_kb": 9418,
+     "end_kb": 119366,
      "fns": {
       "create": {
-       "ms": 7.643,
+       "ms": 7.574,
        "result": 9780
       },
       "update": {
-       "ms": 3.178,
+       "ms": 3.117,
        "result": 9880
       },
       "clear": {
-       "ms": 0.268,
+       "ms": 0.231,
        "result": 0
       }
      }
     },
     "ui-react.js": {
-     "start_ms": 4.568,
-     "load_ms": 10.016,
-     "context_kb": 9422,
-     "end_kb": 123093,
+     "start_ms": 4.493,
+     "load_ms": 9.477,
+     "context_kb": 9290,
+     "end_kb": 123466,
      "fns": {
       "create": {
-       "ms": 4.334,
+       "ms": 4.276,
        "result": 9780
       },
       "update": {
-       "ms": 0.715,
+       "ms": 0.738,
        "result": 9780
       },
       "clear": {
-       "ms": 2.372,
+       "ms": 2.261,
        "result": 0
       }
      }

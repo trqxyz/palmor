@@ -1,0 +1,40 @@
+{
+ "cpu-counter": {
+  "program": 12808,
+  "heap and stacks": 4248,
+  "window buffers": 1876,
+  "fonts": 590,
+  "system libraries": 257,
+  "font cache": 76,
+  "other": 0
+ },
+ "cpu-js-counter": {
+  "program": 19868,
+  "heap and stacks": 8024,
+  "window buffers": 1876,
+  "fonts": 553,
+  "system libraries": 268,
+  "font cache": 77,
+  "other": 0
+ },
+ "cpu-js-long": {
+  "heap and stacks": 24744,
+  "program": 20048,
+  "window buffers": 1876,
+  "system libraries": 264,
+  "font cache": 77,
+  "fonts": 11,
+  "other": 0
+ },
+ "gpu-js-counter": {
+  "GPU drivers": 24257,
+  "program": 23548,
+  "heap and stacks": 13392,
+  "system libraries": 1668,
+  "fonts": 554,
+  "font cache": 77,
+  "other": 38,
+  "window buffers": 8,
+  "GPU mappings": 0
+ }
+}
