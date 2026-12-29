@@ -53,6 +53,14 @@ pub(crate) fn handle_key_or_input_event(
             && event.modifiers.contains(ACTION_MOD)
             && let Key::Character(key) = &event.key
         {
+            // In a text input, it selects the text of the input
+            let is_text_input_focused = doc
+                .focus_node_id
+                .and_then(|id| doc.get_node(id)?.element_data()?.text_input_data())
+                .is_some();
+            if key.eq_ignore_ascii_case("a") && !is_text_input_focused && doc.select_all_text() {
+                return;
+            }
             let data = match key.as_str() {
                 "c" | "C" => Some(DomEventData::Copy(BlitzClipboardEvent::for_copy_or_cut())),
                 "x" | "X" => Some(DomEventData::Cut(BlitzClipboardEvent::for_copy_or_cut())),

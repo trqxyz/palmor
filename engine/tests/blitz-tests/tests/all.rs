@@ -131,6 +131,7 @@ mod scroll_inside_transform;
 mod scrollbar_drag;
 mod scrollbars;
 mod scrollend;
+mod select_all;
 mod select_and_range;
 mod select_event;
 mod selectionchange_event;
