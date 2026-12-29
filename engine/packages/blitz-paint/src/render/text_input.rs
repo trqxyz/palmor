@@ -91,6 +91,7 @@ impl ElementCx<'_, '_> {
                     },
                     self.node.id,
                     &mut self.context.draw_text_context.borrow_mut(),
+                    &[],
                 );
             }
         }
@@ -116,6 +117,7 @@ impl ElementCx<'_, '_> {
                 },
                 self.node.id,
                 &mut self.context.draw_text_context.borrow_mut(),
+                &[],
             );
         };
 
