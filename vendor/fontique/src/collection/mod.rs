@@ -287,6 +287,7 @@ impl Inner {
 
     /// Load system fonts. If system fonts are already loaded then they will be reloaded.
     fn load_system_fonts(&mut self) {
+        self.fallback_cache.system.clear();
         self.system = Some(System::new());
     }
 
@@ -455,7 +456,11 @@ impl Inner {
             if let Some(families) = self.data.fallbacks.get(selector) {
                 self.fallback_cache.set(script, lang_key, families);
             } else if let Some(system) = self.system.as_ref() {
-                let family = system.fonts.lock().unwrap().fallback(selector);
+                let family = *self
+                    .fallback_cache
+                    .system
+                    .entry(selector)
+                    .or_insert_with(|| system.fonts.lock().unwrap().fallback(selector));
                 self.data.fallbacks.set(selector, family.into_iter());
                 self.fallback_cache.set(script, lang_key, family.as_slice());
             }
@@ -652,6 +657,9 @@ struct FallbackCache {
     script: Option<Script>,
     language: Option<Language>,
     families: Vec<FamilyId>,
+    /// Answers of the system. [`FallbackMap`] refuses keys that are not tracked (e.g. Latin with
+    /// the locale "en"), so without this every such request asks the system again.
+    system: HashMap<FallbackKey, Option<FamilyId>>,
 }
 
 impl FallbackCache {

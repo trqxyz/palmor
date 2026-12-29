@@ -265,6 +265,16 @@ impl QueryFont {
         self.charmap_index.charmap(self.blob.as_ref())
     }
 
+    /// Returns `true` if the font has coloured glyphs (COLR, CBDT, sbix or SVG table).
+    pub fn has_color(&self) -> bool {
+        use read_fonts::{FontRef, types::Tag};
+        FontRef::from_index(self.blob.as_ref(), self.index).is_ok_and(|font| {
+            [b"COLR", b"CBDT", b"sbix", b"SVG "]
+                .iter()
+                .any(|tag| font.table_data(Tag::new(tag)).is_some())
+        })
+    }
+
     /// Returns `true` if the font may be used for the given codepoint, see
     /// [`FontInfoOverride::unicode_range`](crate::FontInfoOverride::unicode_range).
     ///

@@ -359,6 +359,9 @@ impl<'a, 'b, B: Brush> parley_engine::FontSelector for FontSelector<'a, 'b, B> {
 
         let mut selected_font = None;
         let mut best_coverage = Coverage::NONE;
+        // Many text fonts have outlines for some emoji. An emoji is drawn with such a font only
+        // if no coloured font has it.
+        let mut outline_font = None;
 
         self.query.matches_with(|font| {
             // Only create the charmap if the character is the unicode range, as the the range check
@@ -375,6 +378,12 @@ impl<'a, 'b, B: Brush> parley_engine::FontSelector for FontSelector<'a, 'b, B> {
                         .is_some_and(|g| g != 0)
             });
             if let Some(None) = charmap {
+                return fontique::QueryStatus::Continue;
+            }
+            if is_emoji && coverage > Coverage::NONE && !font.has_color() {
+                if outline_font.is_none() && coverage.is_complete() {
+                    outline_font = Some(font);
+                }
                 return fontique::QueryStatus::Continue;
             }
             if coverage > best_coverage {
@@ -394,6 +403,9 @@ impl<'a, 'b, B: Brush> parley_engine::FontSelector for FontSelector<'a, 'b, B> {
             }
         });
 
+        if !best_coverage.is_complete() {
+            selected_font = outline_font.or(selected_font);
+        }
         selected_font.map(|font| FontInstanceRef {
             data: &font.blob,
             index: font.index,
