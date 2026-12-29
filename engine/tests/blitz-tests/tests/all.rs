@@ -45,6 +45,7 @@ mod font_element_attributes;
 mod font_family_fallback;
 mod form_change_event;
 mod fragment_navigation;
+mod gradient_tile_count;
 mod harness_smoke;
 mod hidden_box_in_anonymous_block;
 mod hidden_checkbox_input;
