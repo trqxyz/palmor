@@ -20,7 +20,7 @@ fn table_height(table_style: &str) -> f32 {
             ..Default::default()
         },
     );
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
     let t = doc.query_selector("#t").unwrap().unwrap();
     doc.get_node(t).unwrap().final_layout().size.height
 }

@@ -31,7 +31,7 @@ blitz-paint = { workspace = true, features = ["svg", "scrollbars"] }
 blitz-shell = { workspace = true, features = ["winit"] }
 blitz-traits = { workspace = true }
 anyrender = "0.16"
-anyrender_vello_cpu = { version = "0.20", optional = true, default-features = false, features = ["softbuffer_window_renderer"] }
+anyrender_vello_cpu = { version = "0.20", optional = true, default-features = false, features = ["softbuffer_window_renderer", "filters"] }
 anyrender_vello_gpu = { version = "0.13", optional = true }
 winit-core = "=0.31.0-beta.5"
 dpi = "0.1.2"

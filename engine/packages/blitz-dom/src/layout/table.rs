@@ -79,12 +79,15 @@ impl TableTreeWrapper<'_, '_> {
                 (space, None) => (0.0, Some(space)),
             };
         let has_length_width = style.size.width.tag() == taffy::CompactLength::LENGTH_TAG;
-        let n = style.grid_template_columns.len();
+        let taffy::GridTemplate::Tracks(tracks) = &style.grid_template_columns else {
+            return None;
+        };
+        let n = tracks.len();
         if n == 0 {
             return None;
         }
         let mut columns: Vec<ColumnWidth> = Vec::with_capacity(n);
-        for track in style.grid_template_columns.iter() {
+        for track in tracks.iter() {
             let taffy::GridTemplateComponent::Single(track) = track else {
                 return None;
             };

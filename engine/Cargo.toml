@@ -335,8 +335,7 @@ wgpu_context = { workspace = true }
 # selectors = { path = "../stylo/selectors", package = "selectors" }
 
 # TODO: replace with the next Taffy release (https://github.com/DioxusLabs/taffy/pull/1537)
-[patch.crates-io]
-taffy = { git = "https://github.com/DioxusLabs/taffy", rev = "5563546f04181e0251fac4f407c8b5789c8422fc" }
+# taffy = { git = "https://github.com/DioxusLabs/taffy", rev = "5563546f04181e0251fac4f407c8b5789c8422fc" }
 # taffy = { path = "../taffy" }
 
 # [patch."https://github.com/linebender/parley"]
@@ -345,5 +344,6 @@ taffy = { git = "https://github.com/DioxusLabs/taffy", rev = "5563546f04181e0251
 
 # Fixes that are not in a release yet, see docs/UPSTREAM.md
 [patch.crates-io]
+taffy = { git = "https://github.com/DioxusLabs/taffy", rev = "5563546f04181e0251fac4f407c8b5789c8422fc" }
 fontique = { path = "../vendor/fontique" }
 parley = { path = "../vendor/parley" }

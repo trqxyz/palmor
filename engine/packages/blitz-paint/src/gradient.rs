@@ -670,7 +670,7 @@ fn resolve_color_stops<T>(
             }
             gradient.stops.clear();
             gradient.stops.push(ColorStop {
-                color: DynamicColor::from_alpha_color(Color::new(average)),
+                color: DynamicColor::from_alpha_color(crate::color::Color::new(average)),
                 offset: 0.0,
             });
             return (0.0, 1.0);

@@ -25,7 +25,7 @@ fn cell_widths(widths: &[&str]) -> Vec<f32> {
             ..Default::default()
         },
     );
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
     (0..widths.len())
         .map(|i| {
             let id = doc.query_selector(&format!("#c{i}")).unwrap().unwrap();

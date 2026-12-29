@@ -3093,8 +3093,6 @@ dependencies = [
 [[package]]
 name = "fontique"
 version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed8fc5fa81f4bf159a67873d2536575bc7b6e4cc21453aa232573372b19aac6b"
 dependencies = [
  "hashbrown 0.17.2",
  "linebender_resource_handle",
@@ -6002,8 +6000,6 @@ dependencies = [
 [[package]]
 name = "parley"
 version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "61c998861be0826caf644770d2c2471af7c8167d39094dc863fa02e46de7ae73"
 dependencies = [
  "fontique",
  "hashbrown 0.17.2",
@@ -8124,8 +8120,7 @@ dependencies = [
 [[package]]
 name = "taffy"
 version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53d148f24fdaab91dc43a46c92c0f7e5723ed36d5a6b1f3c7bda93203420a574"
+source = "git+https://github.com/DioxusLabs/taffy?rev=5563546f04181e0251fac4f407c8b5789c8422fc#5563546f04181e0251fac4f407c8b5789c8422fc"
 dependencies = [
  "serde",
  "slotmap",

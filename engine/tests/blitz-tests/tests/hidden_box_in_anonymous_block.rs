@@ -24,7 +24,7 @@ fn height_of_container(inner: &str) -> f32 {
             ..Default::default()
         },
     );
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
     let c = doc.query_selector("#c").unwrap().unwrap();
     doc.get_node(c).unwrap().final_layout().size.height
 }

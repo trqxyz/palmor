@@ -732,16 +732,16 @@ impl BaseDocument {
 
         if let Some(input) = node.element_data().and_then(|el| el.text_input_data()) {
             let layout = node.final_layout();
-            let max_offset = input
-                .max_scroll_offset(layout.content_box_width(), layout.content_box_height())
-                as f64;
+            let (min_offset, max_offset) =
+                input.scroll_range(layout.content_box_width(), layout.content_box_height());
+            let (min_offset, max_offset) = (min_offset as f64, max_offset as f64);
             let current = input.scroll_offset as f64;
             let contains = node.contains_overscroll();
             let accepts_x = delta.x != 0.0
-                && ((!input.is_multiline && can_scroll_axis(current, 0.0, max_offset, delta.x))
+                && ((!input.is_multiline && can_scroll_axis(current, min_offset, max_offset, delta.x))
                     || contains.x);
             let accepts_y = delta.y != 0.0
-                && ((input.is_multiline && can_scroll_axis(current, 0.0, max_offset, delta.y))
+                && ((input.is_multiline && can_scroll_axis(current, min_offset, max_offset, delta.y))
                     || contains.y);
             return accepts_x || accepts_y;
         }
