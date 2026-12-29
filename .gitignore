@@ -1,0 +1,12 @@
+/target/
+**/target/
+node_modules/
+dist/
+/PROMPT.md
+.env*
+*.log
+/.cache/
+/.claude/settings.local.json
+/tests/out/
+/wpt-checkout/
+__pycache__/
