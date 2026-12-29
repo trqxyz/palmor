@@ -17,19 +17,17 @@
  {
   "id": "basic/cyrillic",
   "group": "basic",
-  "status": "minor",
-  "pixels": 1.7485714285714287,
+  "status": "correct",
+  "pixels": 1.7158571428571427,
   "noise": 1.8578571428571429,
   "tile": 20.25,
   "tileNoise": 21.75,
-  "moved": 9,
+  "moved": 7,
   "movedNoise": 7,
   "elements": 11,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: 9 moved, first b h+4.0"
-  ]
+  "reasons": []
  },
  {
   "id": "basic/effects",
@@ -52,18 +50,18 @@
  {
   "id": "basic/emoji",
   "group": "basic",
-  "status": "broken",
-  "pixels": 0.3127142857142857,
+  "status": "minor",
+  "pixels": 0.16071428571428573,
   "noise": 0.423,
-  "tile": 32.5625,
+  "tile": 27,
   "tileNoise": 10.875,
-  "moved": 3,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 8,
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: 3 moved, first button w-2.0"
+   "page: content differs in 1: span"
   ]
  },
  {
@@ -84,25 +82,17 @@
  {
   "id": "basic/forms",
   "group": "basic",
-  "status": "broken",
-  "pixels": 2.1474285714285712,
-  "noise": 1.558,
-  "tile": 42.6875,
+  "status": "correct",
+  "pixels": 0.10885714285714286,
+  "noise": 1.5522857142857143,
+  "tile": 10,
   "tileNoise": 19.8125,
-  "moved": 27,
+  "moved": 0,
   "movedNoise": 4,
   "elements": 39,
   "checks": 12,
-  "checksPassed": 11,
-  "reasons": [
-   "start: content differs in 3: input#sw,span,legend",
-   "start: spot at 200,400",
-   "start: 27 moved, first form h-14.0",
-   "after: content differs in 3: input#sw,span,legend",
-   "after: spot at 200,400",
-   "after: 27 moved, first form h-14.0",
-   "sw.checked is false, not true"
-  ]
+  "checksPassed": 12,
+  "reasons": []
  },
  {
   "id": "basic/grid",
@@ -140,29 +130,42 @@
   ]
  },
  {
+  "id": "basic/inline",
+  "group": "basic",
+  "status": "correct",
+  "pixels": 0.07257142857142856,
+  "noise": 0.3811428571428571,
+  "tile": 5.125,
+  "tileNoise": 7.625,
+  "moved": 0,
+  "movedNoise": 0,
+  "elements": 24,
+  "checks": 0,
+  "checksPassed": 0,
+  "reasons": []
+ },
+ {
   "id": "basic/position",
   "group": "basic",
-  "status": "minor",
-  "pixels": 0.05457142857142857,
+  "status": "correct",
+  "pixels": 0.0024285714285714284,
   "noise": 0.12142857142857143,
-  "tile": 11.4375,
+  "tile": 0.3125,
   "tileNoise": 6.25,
-  "moved": 1,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 16,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: 1 moved, first span x-30.0 y-10.0 h+20.0"
-  ]
+  "reasons": []
  },
  {
   "id": "basic/rtl",
   "group": "basic",
   "status": "broken",
-  "pixels": 0.5654285714285714,
+  "pixels": 0.5434285714285715,
   "noise": 0.12271428571428572,
-  "tile": 12.375,
+  "tile": 13,
   "tileNoise": 6.5625,
   "moved": 6,
   "movedNoise": 1,
@@ -170,7 +173,7 @@
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: content differs in 4: table,td",
+   "page: content differs in 6: table,tbody,tr",
    "page: 6 moved, first table x+4.0 w-4.0"
   ]
  },
@@ -215,18 +218,17 @@
   "id": "basic/tables",
   "group": "basic",
   "status": "broken",
-  "pixels": 0.9781428571428571,
+  "pixels": 0.7255714285714285,
   "noise": 0.09785714285714285,
-  "tile": 18.75,
+  "tile": 15.375,
   "tileNoise": 5.8125,
-  "moved": 27,
+  "moved": 12,
   "movedNoise": 0,
   "elements": 42,
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: content differs in 3: td",
-   "page: 27 moved, first thead x-24.5 y-24.5 w-951.0 h-37.0"
+   "page: 12 moved, first table.s h-19.5"
   ]
  },
  {
@@ -237,13 +239,13 @@
   "noise": 1.3118571428571428,
   "tile": 24,
   "tileNoise": 15.5625,
-  "moved": 38,
+  "moved": 24,
   "movedNoise": 1,
   "elements": 39,
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: 38 moved, first p h-2.5"
+   "page: 24 moved, first p h-2.5"
   ]
  },
  {
@@ -267,19 +269,17 @@
  {
   "id": "screens/dashboard",
   "group": "screens",
-  "status": "broken",
-  "pixels": 0.16942857142857143,
+  "status": "correct",
+  "pixels": 0.015428571428571429,
   "noise": 0.185,
-  "tile": 9.3125,
+  "tile": 3.0625,
   "tileNoise": 6.875,
-  "moved": 23,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 67,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: 23 moved, first strong y-4.0 h+8.0"
-  ]
+  "reasons": []
  },
  {
   "id": "screens/landing",
@@ -304,47 +304,41 @@
  {
   "id": "screens/settings",
   "group": "screens",
-  "status": "broken",
-  "pixels": 1.1551428571428572,
+  "status": "minor",
+  "pixels": 0.15828571428571428,
   "noise": 0.5444285714285715,
-  "tile": 39.125,
+  "tile": 5.9375,
   "tileNoise": 14.25,
-  "moved": 8,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 28,
   "checks": 1,
   "checksPassed": 1,
   "reasons": [
-   "start: content differs in 2: img,input#mail",
-   "start: 1.0% of pixels differ",
-   "start: spot at 760,520",
-   "start: 8 moved, first section h-12.0",
-   "changed: content differs in 3: img,div.row,input#sound",
-   "changed: 1.2% of pixels differ",
-   "changed: spot at 760,520",
-   "changed: 8 moved, first section h-12.0"
+   "start: content differs in 1: img",
+   "changed: content differs in 1: img"
   ]
  },
  {
   "id": "screens/table10k",
   "group": "screens",
-  "status": "broken",
+  "status": "minor",
   "pixels": 1.336,
   "noise": 0.28885714285714287,
   "tile": 13.875,
   "tileNoise": 2.6875,
-  "moved": 2787,
+  "moved": 4,
   "movedNoise": 0,
-  "elements": 213,
+  "elements": 314,
   "checks": 1,
   "checksPassed": 1,
   "reasons": [
    "top: 1.0% of pixels differ",
-   "top: 2787 moved, first 3000 elements instead of 213",
+   "top: 1 moved, first 214 elements instead of 213",
    "middle: 1.3% of pixels differ",
-   "middle: 66 moved, first 248 elements instead of 314",
+   "middle: 4 moved, first 310 elements instead of 314",
    "updated: 1.3% of pixels differ",
-   "updated: 66 moved, first 248 elements instead of 314"
+   "updated: 4 moved, first 310 elements instead of 314"
   ]
  },
  {
@@ -399,7 +393,7 @@
   "id": "components/bento",
   "group": "components",
   "status": "minor",
-  "pixels": 0.37942857142857145,
+  "pixels": 0.3262857142857143,
   "noise": 0.041428571428571426,
   "tile": 37.0625,
   "tileNoise": 4.125,
@@ -550,20 +544,17 @@
  {
   "id": "components/neon-gradient-card",
   "group": "components",
-  "status": "broken",
-  "pixels": 0.8737142857142857,
+  "status": "correct",
+  "pixels": 0.43714285714285717,
   "noise": 0.05757142857142857,
-  "tile": 26.6875,
+  "tile": 22.125,
   "tileNoise": 2.4375,
-  "moved": 1,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 4,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: content differs in 1: span.pointer-events-none",
-   "page: 1 moved, first span.pointer-events-none y+6.0 h-11.0"
-  ]
+  "reasons": []
  },
  {
   "id": "components/globe",
