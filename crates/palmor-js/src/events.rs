@@ -1,7 +1,7 @@
 //! Conversion of Blitz DOM events to JS events.
 
 use crate::natives::Id;
-use crate::runtime::Shared;
+use crate::runtime::{DomLink, Shared};
 use blitz_dom::{Document, EventHandler, NodeId};
 use blitz_traits::events::{
     BlitzKeyEvent, BlitzPointerEvent, BlitzWheelDelta, DomEvent, DomEventData, EventState,
@@ -9,10 +9,11 @@ use blitz_traits::events::{
 use keyboard_types::Modifiers;
 use rquickjs::Ctx;
 use rquickjs::convert::List;
+use std::rc::Rc;
 
 pub(crate) struct JsEventHandler<'js, 's> {
     pub ctx: &'s Ctx<'js>,
-    pub shared: &'s Shared,
+    pub shared: &'s Rc<Shared>,
 }
 
 impl EventHandler for JsEventHandler<'_, '_> {
@@ -24,7 +25,9 @@ impl EventHandler for JsEventHandler<'_, '_> {
         state: &mut EventState,
     ) {
         deliver(self.ctx, self.shared, chain, event, state);
-        self.shared.host.after_event(chain, event, state);
+        self.shared
+            .host
+            .after_event(&DomLink(self.shared.clone()), chain, event, state);
     }
 }
 

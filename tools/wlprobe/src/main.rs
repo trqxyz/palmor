@@ -76,7 +76,9 @@ impl Shot {
         };
         // Allow a small tolerance: GPU blending and colour management may be off by one or two
         self.bytes()
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .filter(|p| (0..3).all(|i| p[i].abs_diff(want[i]) <= 3))
             .count()
     }
@@ -247,7 +249,7 @@ impl Probe {
         let shot = self.shot.as_ref().unwrap();
         let mut rgb = Vec::with_capacity(shot.w * shot.h * 3);
         for row in shot.bytes().chunks_exact(shot.stride) {
-            for p in row[..shot.w * 4].chunks_exact(4) {
+            for p in row[..shot.w * 4].as_chunks::<4>().0 {
                 rgb.extend_from_slice(&if shot.bgr {
                     [p[2], p[1], p[0]]
                 } else {

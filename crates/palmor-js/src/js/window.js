@@ -378,6 +378,12 @@ g.__palmor = {
     invoke: (command, args = {}) => pending((id) => { const r = n.invoke(id, String(command), args); if (r !== undefined) settle(id, r[0], r[1]); }).catch((e) => { e.name = "CommandError"; e.command = command; throw e; }),
     listen(name, f) { let s = listeners.get(name); if (!s) listeners.set(name, (s = new Set())); s.add(f); return () => s.delete(f); },
     once(name, f) { const off = g.__palmor.listen(name, (p) => { off(); f(p); }); return off; },
+    fs: {
+        readBytes: (path) => g.__palmor.invoke("palmor:read", { path }),
+        readText: async (path) => new TextDecoder().decode(await g.__palmor.invoke("palmor:read", { path })),
+        write: (path, data) => g.__palmor.invoke("palmor:write", { path, data: typeof data === "string" ? new TextEncoder().encode(data) : data }),
+    },
+    run: (program, args = []) => g.__palmor.invoke("palmor:run", { program, args }),
     emit: (name, payload = null) => n.emit(String(name), payload),
     appWindow: { setTitle: (t) => n.setTitle(String(t)), minimize: () => n.window("minimize"), toggleMaximize: () => n.window("maximize"), close: () => n.window("close"), startDragging: () => n.window("drag"), setDecorations: (v) => n.window(v ? "decorate" : "undecorate") },
 };
@@ -490,6 +496,11 @@ n.install({
     },
     documentEvent(type) { const e = new Event(type, { bubbles: true }); document.dispatchEvent(e); },
     windowEvent(type) { g.dispatchEvent(new Event(type)); },
+    nativeChanges(removed, inserted) {
+        for (const id of removed) detached(null, id, true);
+        for (const id of inserted) if (n.connected(id)) parsed(wrap(n.parent(id)), [id]);
+    },
+    navigate,
     timer: fireTimer, frame: runFrame, afterLayout, resized, settle, receive, checkMedia,
     fail(what, error) { reportError(error); },
     namedGlobals() { for (const id of n.queryAll(document.$, "[id]")) { const k = n.attr(id, "id"); if (k && !(k in g)) Object.defineProperty(g, k, { get: () => document.getElementById(k), set(v) { Object.defineProperty(g, k, { value: v, writable: true, configurable: true, enumerable: true }); }, configurable: true }); } },

@@ -100,7 +100,7 @@ fn is_fragment(node: &Node) -> bool {
         .is_some_and(|e| &*e.name.local == FRAGMENT)
 }
 
-fn walk(doc: &BaseDocument, root: NodeId, mut f: impl FnMut(&Node)) {
+pub(crate) fn walk(doc: &BaseDocument, root: NodeId, mut f: impl FnMut(&Node)) {
     let mut stack = vec![root];
     while let Some(id) = stack.pop() {
         if let Some(node) = doc.get_node(id) {
@@ -493,6 +493,7 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
         // The wrapper was collected: free the node's tree if it is detached and unreferenced
         unwrap = |s, id: Id| {
             s.wrapped.borrow_mut().remove(&id.0);
+            s.caret_at_end.borrow_mut().remove(&id.0);
             let mut doc = s.doc.borrow_mut();
             if doc.get_node(id.0).is_none_or(|n| n.flags.is_in_document()) {
                 return;
@@ -757,6 +758,9 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
             {
                 let mut doc = s.doc.borrow_mut();
                 doc.resolve_at_frame_time();
+                if s.caret_at_end.borrow_mut().remove(&id.0) {
+                    doc.with_text_input(id.0, |mut d| d.move_to_text_end());
+                }
                 doc.set_focus_to(id.0);
                 if !prevent_scroll && doc.get_focussed_node_id() == Some(id.0) {
                     let nearest = ScrollLogicalPosition::Nearest;
@@ -801,30 +805,19 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
                 None => attr(&doc, id.0, "value").unwrap_or_default(),
             }
         };
-        setValue = |s, id: Id, value: String| set_value(&mut s.doc.borrow_mut(), id.0, &value);
+        setValue = |s, id: Id, value: String| {
+            let mut doc = s.doc.borrow_mut();
+            set_value(&mut doc, id.0, &value);
+            if doc.get_node(id.0).and_then(|n| n.element_data()).is_some_and(|e| e.text_input_data().is_none()) {
+                s.caret_at_end.borrow_mut().insert(id.0);
+            }
+        };
         checked = |s, id: Id| {
             let doc = s.doc.borrow();
             let element = doc.get_node(id.0).and_then(|n| n.element_data());
             element.is_some_and(|e| e.checkbox_input_checked().unwrap_or_else(|| e.attr(local_name!("checked")).is_some()))
         };
-        setChecked = |s, id: Id, on: bool| {
-            let mut doc = s.doc.borrow_mut();
-            let Some(element) = doc.get_node(id.0).and_then(|n| n.element_data()) else { return };
-            if element.checkbox_input_checked() == Some(on) {
-                return;
-            }
-            let group = element.attr(local_name!("name")).map(str::to_string);
-            let is_radio = element.attr(local_name!("type")) == Some("radio");
-            match group {
-                Some(group) if is_radio && on => doc.toggle_radio(group, id.0),
-                _ => doc.snapshot_node_and(id.0, style_dom::ElementState::CHECKED, |node| {
-                    if let Some(e) = node.element_data_mut() {
-                        e.set_checkbox_input_checked(on);
-                    }
-                    node.mark_ancestors_dirty();
-                }),
-            }
-        };
+        setChecked = |s, id: Id, on: bool| s.doc.borrow_mut().set_checked(id.0, on);
         selection = |s, id: Id| {
             let doc = s.doc.borrow();
             let input = doc.get_node(id.0).and_then(|n| n.element_data()).and_then(|e| e.text_input_data());
@@ -864,7 +857,7 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
 }
 
 /// Dispatch queued events now: `focus()` and `blur()` fire theirs synchronously
-fn flush(ctx: &Ctx<'_>, shared: &Shared) {
+fn flush(ctx: &Ctx<'_>, shared: &Rc<Shared>) {
     let mut doc = shared.doc.clone();
     EventDriver::new(&mut doc, JsEventHandler { ctx, shared }).flush_pending_events();
 }

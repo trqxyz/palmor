@@ -16,7 +16,7 @@ serde_json = "1"
 url = "2.5"
 base64 = "0.22"
 getrandom = "0.3"
-style_dom = { version = "0.26", package = "stylo_dom" }
+
 kurbo = "0.13"
 keyboard-types = "0.8"
 

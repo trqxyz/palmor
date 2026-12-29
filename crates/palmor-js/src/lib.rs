@@ -11,6 +11,7 @@ mod runtime;
 mod value;
 
 pub use runtime::{
-    Clock, FetchRequest, FetchResponse, Host, JsRuntime, LogLevel, RuntimeOptions, WindowCommand,
+    Clock, DomLink, FetchRequest, FetchResponse, Host, JsRuntime, LogLevel, RuntimeOptions,
+    WindowCommand,
 };
 pub use value::{Args, Reply};

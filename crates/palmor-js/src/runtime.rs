@@ -32,7 +32,7 @@ pub(crate) const STYLESHEETS_JS: &str = concat!(
     "\n})();\n"
 );
 pub(crate) const GEOMETRY_JS: &str = include_str!("js/geometry.js");
-const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow } = p;\nexport default p;\n";
+const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow, fs, run } = p;\nexport default p;\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogLevel {
@@ -104,8 +104,40 @@ pub trait Host {
         let _ = url;
     }
     /// Called for every DOM event after the JS listeners ran
-    fn after_event(&self, chain: &[NodeId], event: &mut DomEvent, state: &mut EventState) {
-        let _ = (chain, event, state);
+    fn after_event(
+        &self,
+        link: &DomLink,
+        chain: &[NodeId],
+        event: &mut DomEvent,
+        state: &mut EventState,
+    ) {
+        let _ = (link, chain, event, state);
+    }
+}
+
+/// Lets native code change the page while JavaScript holds references to its nodes
+#[derive(Clone)]
+pub struct DomLink(pub(crate) Rc<Shared>);
+
+impl DomLink {
+    /// Remove a node from the page, and free it unless JavaScript refers to it
+    pub fn remove(&self, id: NodeId) {
+        let mut doc = self.0.doc.borrow_mut();
+        let mut in_use = false;
+        natives::walk(&doc, id, |n| {
+            in_use |= self.0.wrapped.borrow().contains(&n.id)
+        });
+        if in_use {
+            doc.mutate().remove_node(id);
+            self.0.removed.borrow_mut().push(id);
+        } else if doc.get_node(id).is_some() {
+            doc.mutate().remove_and_drop_node(id);
+        }
+    }
+
+    /// Nodes were parsed from HTML and inserted
+    pub fn inserted(&self, ids: &[NodeId]) {
+        self.0.inserted.borrow_mut().extend_from_slice(ids);
     }
 }
 
@@ -152,6 +184,8 @@ pub(crate) struct Shared {
     pub listened: RefCell<HashSet<String>>,
     /// Nodes that have a JS wrapper and therefore must not be freed
     pub wrapped: RefCell<HashSet<NodeId>>,
+    /// Inputs whose value was set before they had an editor: the caret goes to the end
+    pub caret_at_end: RefCell<HashSet<NodeId>>,
     pub ready_state: Cell<&'static str>,
     pub current_script: Cell<Option<NodeId>>,
     pub visible: Cell<bool>,
@@ -159,6 +193,9 @@ pub(crate) struct Shared {
     pub warned: RefCell<HashSet<String>>,
     pub errors: RefCell<Vec<String>>,
     pub entry: RefCell<Option<Entry>>,
+    /// Changes made by native code that the prelude has not seen yet
+    pub removed: RefCell<Vec<NodeId>>,
+    pub inserted: RefCell<Vec<NodeId>>,
 }
 
 /// The functions that the prelude exports to Rust
@@ -214,6 +251,23 @@ impl Shared {
                 }
                 None
             }
+        }
+    }
+    /// Tell the prelude about nodes that native code has removed or inserted
+    fn sync(&self, ctx: &Ctx<'_>) {
+        if self.removed.borrow().is_empty() && self.inserted.borrow().is_empty() {
+            return;
+        }
+        let ids = |list: &RefCell<Vec<NodeId>>| {
+            std::mem::take(&mut *list.borrow_mut())
+                .into_iter()
+                .map(natives::Id)
+                .collect()
+        };
+        let (removed, inserted): (Vec<_>, Vec<_>) = (ids(&self.removed), ids(&self.inserted));
+        if let Some(f) = self.entry_fn(ctx, "nativeChanges") {
+            let result = f.call::<_, ()>((removed, inserted));
+            self.catch(ctx, result);
         }
     }
     pub fn drain_jobs(&self, ctx: &Ctx<'_>) {
@@ -324,6 +378,7 @@ impl JsRuntime {
             watch_layout: Cell::new(false),
             listened: RefCell::default(),
             wrapped: RefCell::default(),
+            caret_at_end: RefCell::default(),
             ready_state: Cell::new("loading"),
             current_script: Cell::new(None),
             visible: Cell::new(true),
@@ -331,6 +386,8 @@ impl JsRuntime {
             warned: RefCell::default(),
             errors: RefCell::default(),
             entry: RefCell::default(),
+            removed: RefCell::default(),
+            inserted: RefCell::default(),
         });
         runtime.set_loader(ModuleResolver(shared.clone()), ModuleLoader(shared.clone()));
         let context = Context::full(&runtime).expect("QuickJS context");
@@ -355,6 +412,7 @@ impl JsRuntime {
     /// Run `f` with the context, then microtasks
     fn with<T>(&self, f: impl for<'js> FnOnce(&Ctx<'js>, &Shared) -> T) -> T {
         self.context.with(|ctx| {
+            self.shared.sync(&ctx);
             let result = f(&ctx, &self.shared);
             self.shared.drain_jobs(&ctx);
             result
@@ -371,6 +429,20 @@ impl JsRuntime {
                 .catch(ctx, result)
                 .is_some_and(|v| v.as_bool().unwrap_or(false))
         })
+    }
+
+    pub fn link(&self) -> DomLink {
+        DomLink(self.shared.clone())
+    }
+
+    /// Follow a link within the page
+    pub fn navigate(&mut self, url: &str) {
+        self.call_entry("navigate", url);
+    }
+
+    /// Notify `matchMedia` listeners after the window or the color scheme changed
+    pub fn check_media(&mut self) {
+        self.call_entry("checkMedia", ());
     }
 
     /// Execute the document's `<script>` elements in order, then fire
@@ -446,11 +518,14 @@ impl JsRuntime {
         &self,
         f: impl for<'d, 'js, 's> FnOnce(&mut EventDriver<'d, JsEventHandler<'js, 's>>),
     ) {
-        self.with(|ctx, shared| {
-            let mut doc = shared.doc.clone();
+        self.with(|ctx, _| {
+            let mut doc = self.shared.doc.clone();
             f(&mut EventDriver::new(
                 &mut doc,
-                JsEventHandler { ctx, shared },
+                JsEventHandler {
+                    ctx,
+                    shared: &self.shared,
+                },
             ));
         });
     }
