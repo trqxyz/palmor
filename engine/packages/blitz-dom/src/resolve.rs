@@ -30,7 +30,7 @@ use crate::{
             ConstructionTask, ConstructionTaskData, ConstructionTaskResult,
             ConstructionTaskResultData, LayoutChildren, collect_layout_children,
         },
-        damage::{ALL_DAMAGE, CONSTRUCT_BOX, CONSTRUCT_DESCENDENT, CONSTRUCT_FC},
+        damage::{ALL_DAMAGE, CONSTRUCT_BOX, CONSTRUCT_DESCENDENT, CONSTRUCT_FC, LAYOUT_DAMAGE},
         inline::build_inline_layout_into,
     },
     node::TextBrush,
@@ -118,15 +118,28 @@ impl BaseDocument {
         }
 
         // Propagate damage flags (from mutation and restyles) up and down the tree
-        self.propagate_damage_flags(root_node_id);
+        let damage = self.propagate_damage_flags(root_node_id);
         timer.record_time("damage");
 
+        // Both passes below visit every box of the document (the second one to round
+        // positions), so skip them if nothing that affects layout has changed.
+        let layout_viewport = self.stylist.device().au_viewport_size();
+        let needs_layout = damage.intersects(LAYOUT_DAMAGE)
+            || self
+                .root_node()
+                .damage()
+                .is_some_and(|damage| damage.intersects(LAYOUT_DAMAGE))
+            || self.last_layout_viewport != Some(layout_viewport);
+
         // Fix up tree for layout (insert anonymous blocks as necessary, etc)
-        self.resolve_layout_children();
+        if needs_layout {
+            self.resolve_layout_children();
+        }
         #[cfg(debug_assertions)]
         self.assert_layout_parents_consistent();
         timer.record_time("construct");
 
+        let needs_layout = needs_layout || !self.deferred_construction_nodes.is_empty();
         self.resolve_deferred_tasks();
         // Flush background/mask images from style to dedicated storage on the
         // nodes whose style changed (queued by the style traversal and by
@@ -135,7 +148,10 @@ impl BaseDocument {
         timer.record_time("pconstruct");
 
         // Next we resolve layout with the data resolved by stlist
-        self.resolve_layout();
+        if needs_layout {
+            self.resolve_layout();
+            self.last_layout_viewport = Some(layout_viewport);
+        }
         self.clamp_viewport_scroll();
         self.clamp_scroll_animation();
         self.queue_scrollend_events();

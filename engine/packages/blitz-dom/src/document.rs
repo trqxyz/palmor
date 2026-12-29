@@ -414,6 +414,8 @@ pub struct BaseDocument {
     pub(crate) has_changes: bool,
     /// Set of changed nodes for updating the accessibility tree
     pub(crate) deferred_construction_nodes: Vec<ConstructionTask>,
+    /// The size of the viewport in the last layout pass, `None` before the first one
+    pub(crate) last_layout_viewport: Option<euclid::default::Size2D<app_units::Au>>,
 
     /// Nodes that contain custom widgets
     #[cfg(feature = "custom-widget")]
@@ -621,6 +623,7 @@ impl BaseDocument {
 
             has_changes: false,
             deferred_construction_nodes: Vec::new(),
+            last_layout_viewport: None,
             image_cache: HashMap::new(),
             pending_images: HashMap::new(),
             responsive_images: HashMap::new(),

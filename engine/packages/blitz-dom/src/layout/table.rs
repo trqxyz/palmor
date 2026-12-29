@@ -87,10 +87,18 @@ impl TableTreeWrapper<'_, '_> {
             return None;
         }
         let mut columns: Vec<ColumnWidth> = Vec::with_capacity(n);
+        // `min-width` of the `<col>`s
+        let mut floors: Vec<f32> = Vec::with_capacity(n);
         for track in tracks.iter() {
             let taffy::GridTemplateComponent::Single(track) = track else {
                 return None;
             };
+            let floor = track.min.into_raw();
+            floors.push(if floor.tag() == taffy::CompactLength::LENGTH_TAG {
+                floor.value()
+            } else {
+                0.0
+            });
             let max = track.max.into_raw();
             columns.push(match max.tag() {
                 taffy::CompactLength::LENGTH_TAG => ColumnWidth::Fixed(max.value()),
@@ -126,6 +134,16 @@ impl TableTreeWrapper<'_, '_> {
                 taffy::BoxSizing::BorderBox => width,
             })
         });
+
+        let content_width = |size: taffy::LengthPercentageAuto| {
+            let width = size.maybe_resolve(parent_width, resolve_calc_value)?;
+            Some(match style.box_sizing {
+                taffy::BoxSizing::ContentBox => width - gaps,
+                taffy::BoxSizing::BorderBox => width - extras - gaps,
+            })
+        };
+        let max_width = content_width(style.max_size.width);
+        let min_width = content_width(style.min_size.width);
 
         // Min- and max-content widths of the columns, from the cells that span
         // one column; then widened for the cells that span several.
@@ -197,6 +215,9 @@ impl TableTreeWrapper<'_, '_> {
             widen(&mut min[range.clone()], cell_min, colspan);
             widen(&mut max[range], cell_max, colspan);
         }
+        for (min, &floor) in min.iter_mut().zip(&floors) {
+            *min = min.max(floor);
+        }
         for ((max, &min), column) in max.iter_mut().zip(&min).zip(&columns) {
             *max = match *column {
                 ColumnWidth::Fixed(f) => min.max(f),
@@ -219,6 +240,15 @@ impl TableTreeWrapper<'_, '_> {
             }
             (None, None) => (available_width - extras - gaps).min(wanted).max(sum_min),
         };
+        // The table's `min-width` and `max-width`, unless the parent has fixed its width
+        if inputs.known_dimensions.width.is_none() {
+            if let Some(max_width) = max_width {
+                available = available.min(max_width);
+            }
+            if let Some(min_width) = min_width {
+                available = available.max(min_width);
+            }
+        }
         let mut style = self.ctx.style.clone();
         if available + 0.01 < sum_min {
             // Narrower than its columns' min-content widths: browsers widen
@@ -667,7 +697,15 @@ fn table_height_is_a_minimum(style: &mut taffy::Style<Atom>) {
     let height = style.size.height.into_raw();
     let max = style.max_size.height.into_raw();
     let min = style.min_size.height.into_raw();
-    if height.tag() != CompactLength::AUTO_TAG {
+    // Keywords such as `stretch` are not valid minimum heights, leave them alone
+    let is_length = matches!(
+        height.tag(),
+        CompactLength::LENGTH_TAG | CompactLength::PERCENT_TAG
+    ) || height.is_plain_calc();
+    if height.tag() != CompactLength::AUTO_TAG && !is_length {
+        return;
+    }
+    if is_length {
         let mut floor = height;
         if height.tag() == CompactLength::LENGTH_TAG && max.tag() == CompactLength::LENGTH_TAG {
             floor = CompactLength::length(height.value().min(max.value()));

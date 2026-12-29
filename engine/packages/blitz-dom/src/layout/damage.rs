@@ -43,6 +43,10 @@ pub(crate) const CONSTRUCT_FC: RestyleDamage =
 pub(crate) const CONSTRUCT_DESCENDENT: RestyleDamage =
     RestyleDamage::from_bits_retain(0b_0000_0000_1000_0000);
 
+/// Damage after which boxes have to be constructed or laid out again.
+pub(crate) const LAYOUT_DAMAGE: RestyleDamage =
+    RestyleDamage::from_bits_retain(0b_0000_0000_1111_1000);
+
 pub(crate) const ALL_DAMAGE: RestyleDamage =
     RestyleDamage::from_bits_retain(0b_0000_0000_1110_1111);
 
@@ -129,6 +133,7 @@ impl BaseDocument {
                 .is_element_with_tag_name(&local_name!("svg"))
         {
             damage.insert(CONSTRUCT_BOX);
+            damage_for_parent.insert(CONSTRUCT_DESCENDENT);
         }
 
         // Reconstruction replaces the anonymous boxes with freshly styled ones.
