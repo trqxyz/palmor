@@ -633,11 +633,102 @@ pub(crate) fn handle_pointerup(
     }
 }
 
+/// The checkbox or radio button that a click event is about to change.
+///
+/// As the HTML standard has it ("legacy-pre-activation behavior"), the new state is already
+/// visible to the listeners of the `click` event, and is undone if one of them prevents the
+/// default action.
+pub(crate) struct ClickActivation {
+    input: NodeId,
+    was_checked: bool,
+    /// The radio button of the same group that was checked before
+    previous: Option<NodeId>,
+}
+
+impl ClickActivation {
+    pub(crate) fn begin(doc: &mut BaseDocument, target: NodeId) -> Option<Self> {
+        let input = doc.node_chain(target).into_iter().find(|id| {
+            doc.nodes[*id].element_data().is_some_and(|el| {
+                el.has_attr(local_name!("disabled"))
+                    || el.checkbox_input_checked().is_some()
+                    || matches!(el.name.local, local_name!("button") | local_name!("label"))
+                    || (el.name.local == local_name!("a") && el.has_attr(local_name!("href")))
+            })
+        })?;
+        let el = doc.nodes[input].element_data()?;
+        if el.has_attr(local_name!("disabled")) {
+            return None;
+        }
+        let was_checked = el.checkbox_input_checked()?;
+        let is_radio = el.attr(local_name!("type")) == Some("radio");
+        let group = el
+            .attr(local_name!("name"))
+            .filter(|_| is_radio)
+            .map(str::to_string);
+
+        let mut previous = None;
+        if let Some(group) = group {
+            previous = doc.nodes.iter().find_map(|(id, node)| {
+                let el = node.data.downcast_element()?;
+                (el.attr(local_name!("name")) == Some(&group)
+                    && el.attr(local_name!("type")) == Some("radio")
+                    && el.checkbox_input_checked() == Some(true))
+                .then_some(id)
+            });
+            doc.toggle_radio(group, input);
+        } else {
+            Self::set_checked(doc, input, is_radio || !was_checked);
+        }
+        Some(Self {
+            input,
+            was_checked,
+            previous,
+        })
+    }
+
+    pub(crate) fn finish(
+        self,
+        doc: &mut BaseDocument,
+        default_prevented: bool,
+        timestamp: Timestamp,
+    ) {
+        let Some(el) = doc.get_node(self.input).and_then(|n| n.element_data()) else {
+            return;
+        };
+        let is_radio = el.attr(local_name!("type")) == Some("radio");
+        if default_prevented {
+            Self::set_checked(doc, self.input, self.was_checked);
+            if let Some(previous) = self.previous.filter(|id| doc.get_node(*id).is_some()) {
+                Self::set_checked(doc, previous, true);
+            }
+        } else if !(is_radio && self.was_checked) {
+            let value = el.checkbox_input_checked().unwrap_or(false).to_string();
+            let input = BlitzInputEvent {
+                value: value.clone(),
+            };
+            doc.queue_ua_event(self.input, DomEventData::Input(input), timestamp);
+            let change = BlitzInputEvent { value };
+            doc.queue_ua_event(self.input, DomEventData::Change(change), timestamp);
+        }
+    }
+
+    fn set_checked(doc: &mut BaseDocument, id: NodeId, checked: bool) {
+        doc.snapshot_node_and(id, ElementState::CHECKED, |node| {
+            if let Some(el) = node.element_data_mut() {
+                el.set_checkbox_input_checked(checked);
+            }
+            node.mark_ancestors_dirty();
+        });
+    }
+}
+
 pub(crate) fn handle_click(
     doc: &mut BaseDocument,
     target: NodeId,
     event: &BlitzPointerEvent,
     timestamp: Timestamp,
+    // `element.click()` does not move the focus
+    move_focus: bool,
 ) {
     let double_click_event = event.clone();
 
@@ -671,65 +762,11 @@ pub(crate) fn handle_click(
             }
 
             match el.name.local {
-                local_name!("input") if el.attr(local_name!("type")) == Some("checkbox") => {
-                    let mut is_checked = false;
-                    doc.snapshot_node_and(node_id, ElementState::CHECKED, |node| {
-                        if let Some(el) = node.element_data_mut() {
-                            is_checked = BaseDocument::toggle_checkbox(el);
-                        }
-                        node.mark_ancestors_dirty();
-                    });
-                    let value = is_checked.to_string();
-                    doc.queue_ua_event(
-                        node_id,
-                        DomEventData::Input(BlitzInputEvent {
-                            value: value.clone(),
-                        }),
-                        timestamp,
-                    );
-                    doc.queue_ua_event(
-                        node_id,
-                        DomEventData::Change(BlitzInputEvent { value }),
-                        timestamp,
-                    );
-                    doc.set_focus_to_at(node_id, timestamp);
-                    break 'matched;
-                }
-                local_name!("input") if el.attr(local_name!("type")) == Some("radio") => {
-                    let was_checked = el.checkbox_input_checked().unwrap_or(false);
-                    if let Some(radio_set) = el.attr(local_name!("name")).map(str::to_string) {
-                        BaseDocument::toggle_radio(doc, radio_set, node_id);
-                    } else if el.checkbox_input_checked().is_some() {
-                        doc.snapshot_node_and(node_id, ElementState::CHECKED, |node| {
-                            if let Some(el) = node.element_data_mut() {
-                                el.set_checkbox_input_checked(true);
-                            }
-                            node.mark_ancestors_dirty();
-                        });
+                // `ClickActivation` has changed the state and queued the events already
+                local_name!("input") if el.checkbox_input_checked().is_some() => {
+                    if move_focus {
+                        doc.set_focus_to_at(node_id, timestamp);
                     }
-
-                    let is_checked = doc.nodes[node_id]
-                        .element_data()
-                        .and_then(|el| el.checkbox_input_checked())
-                        .unwrap_or(false);
-                    if !was_checked && is_checked {
-                        let value = String::from("true");
-                        doc.queue_ua_event(
-                            node_id,
-                            DomEventData::Input(BlitzInputEvent {
-                                value: value.clone(),
-                            }),
-                            timestamp,
-                        );
-                        doc.queue_ua_event(
-                            node_id,
-                            DomEventData::Change(BlitzInputEvent { value }),
-                            timestamp,
-                        );
-                    }
-
-                    doc.set_focus_to_at(node_id, timestamp);
-
                     break 'matched;
                 }
                 // Activating the first <summary> of a <details> element toggles
@@ -758,15 +795,22 @@ pub(crate) fn handle_click(
                     if let Some(target_node_id) =
                         doc.label_bound_input_element(node_id).map(|n| n.id)
                     {
-                        // Apply default click event action for target node
+                        // The click came from the control itself or from inside it
+                        if doc.node_chain(target).contains(&target_node_id) {
+                            break 'matched;
+                        }
                         let target_node = doc.get_node_mut(target_node_id).unwrap();
                         let disabled = target_node
                             .element_data()
                             .is_some_and(|el| el.has_attr(local_name!("disabled")));
-                        let syn_event = target_node.synthetic_click_event_data(event.mods);
-                        handle_click(doc, target_node_id, &syn_event, timestamp);
                         if !disabled {
-                            doc.set_focus_to_at(target_node_id, timestamp);
+                            // The control gets a click event of its own, whose default
+                            // action does the rest
+                            let click = target_node.synthetic_click_event(event.mods);
+                            doc.queue_ua_event(target_node_id, click, timestamp);
+                            if move_focus {
+                                doc.set_focus_to_at(target_node_id, timestamp);
+                            }
                         }
                         break 'matched;
                     }

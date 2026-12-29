@@ -282,6 +282,7 @@ pub(crate) fn handle_dom_event(
     }
 
     let timestamp = event.timestamp;
+    let is_user_click = event.is_trusted();
     match &event.data {
         DomEventData::PointerMove(event) => {
             let changed = handle_pointermove(doc, target_node_id, event, timestamp);
@@ -309,7 +310,7 @@ pub(crate) fn handle_dom_event(
             // Do nothing (active state is reset in the event driver)
         }
         DomEventData::Click(event) => {
-            handle_click(doc, target_node_id, event, timestamp);
+            handle_click(doc, target_node_id, event, timestamp, is_user_click);
         }
         DomEventData::KeyDown(event) => {
             handle_key_or_input_event(

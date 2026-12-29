@@ -1,3 +1,4 @@
+use super::pointer::ClickActivation;
 use crate::Document;
 use blitz_traits::events::{
     BlitzClipboardEvent, BlitzDragDataStoreMode, BlitzDragEvent, BlitzDragOperation,
@@ -548,8 +549,18 @@ impl<'doc, Handler: EventHandler> EventDriver<'doc, Handler> {
     }
 
     fn dispatch_event(&mut self, mut event: DomEvent) {
+        let activation = match event.data {
+            DomEventData::Click(_) => {
+                ClickActivation::begin(&mut self.doc.inner_mut(), event.target)
+            }
+            _ => None,
+        };
         let event_state = self.run_handler_event(&mut event, EventState::default());
         let default_prevented = is_default_prevented(&event, &event_state);
+        if let Some(activation) = activation {
+            let mut doc = self.doc.inner_mut();
+            activation.finish(&mut doc, default_prevented, event.timestamp);
+        }
         self.run_default_action(&mut event, default_prevented);
     }
 
