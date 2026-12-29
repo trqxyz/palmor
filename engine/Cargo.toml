@@ -341,3 +341,8 @@ wgpu_context = { workspace = true }
 # [patch."https://github.com/linebender/parley"]
 # parley = { path = "../parley/parley" }
 # fontique = { path = "../parley/fontique" }
+
+# Fixes that are not in a release yet, see docs/UPSTREAM.md
+[patch.crates-io]
+fontique = { path = "../vendor/fontique" }
+parley = { path = "../vendor/parley" }

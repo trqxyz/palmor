@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "examples/*", "tools/wlprobe"]
-exclude = ["engine", "bench/apps"]
+members = ["crates/*", "examples/*", "tools/shot", "tools/wlprobe"]
+exclude = ["vendor", "engine", "bench/apps"]
 
 [workspace.package]
 version = "0.1.0"
@@ -33,3 +33,9 @@ inherits = "release"
 lto = false
 codegen-units = 16
 incremental = true
+strip = false
+
+# Fixes that are not in a release yet, see docs/UPSTREAM.md
+[patch.crates-io]
+fontique = { path = "vendor/fontique" }
+parley = { path = "vendor/parley" }
