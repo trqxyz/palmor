@@ -71,6 +71,7 @@ mod inline_svg_restyle;
 mod inline_svg_serialize;
 mod inner_html_leak;
 mod input_colors;
+mod input_text_align;
 mod interaction_state_canonicalization;
 mod interaction_state_teardown;
 mod keypress;
