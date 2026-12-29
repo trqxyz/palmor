@@ -139,6 +139,7 @@ mod text_offset_map;
 mod table_column_widths;
 mod table_cell_line_height;
 mod table_height_minimum;
+mod table_fixed_overfull_percent;
 mod text_selection_anonymous_block;
 mod text_transform;
 mod textarea_sync;
