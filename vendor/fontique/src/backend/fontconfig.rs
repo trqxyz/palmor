@@ -672,6 +672,32 @@ impl SystemFonts {
             }
         }
 
+        // Fonts with the widths of others that a system often doesn't have. Fontconfig lists
+        // them in `30-metric-aliases.conf`, and browsers use them too.
+        for (names, substitutes) in [
+            (
+                &["Arial", "Helvetica"][..],
+                &["Liberation Sans", "Arimo"][..],
+            ),
+            (
+                &["Times New Roman", "Times"],
+                &["Liberation Serif", "Tinos"],
+            ),
+            (&["Courier New", "Courier"], &["Liberation Mono", "Cousine"]),
+            (&["Calibri"], &["Carlito"]),
+            (&["Cambria"], &["Caladea"]),
+            (&["Georgia"], &["Gelasio"]),
+        ] {
+            let id = substitutes
+                .iter()
+                .find_map(|substitute| name_map.get(substitute))
+                .map(FamilyName::id);
+            if let Some(id) = id {
+                // Does nothing if there is a font with this name
+                names.iter().for_each(|name| name_map.add_alias(id, name));
+            }
+        }
+
         // Populate the generic family map.
         let mut generic_families = GenericFamilyMap::default();
         for (generic_family, name) in GENERIC_FAMILY_NAMES.iter().copied() {
