@@ -1,0 +1,23 @@
+[package]
+name = "js-engines"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+boa = ["dep:boa_engine"]
+quickjs = ["dep:rquickjs"]
+v8 = ["dep:v8"]
+
+[dependencies]
+boa_engine = { version = "0.22", git = "https://github.com/DioxusLabs/boa", rev = "781f6b1329e340febcc1ef38e760e717b3f322cd", features = ["annex-b"], optional = true }
+rquickjs = { version = "*", optional = true }
+v8 = { version = "*", optional = true }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

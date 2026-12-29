@@ -1,0 +1,45 @@
+# Unmodified upstream Blitz, pinned by git revision so later changes in engine/
+# never leak into the baseline numbers.
+[package]
+name = "blitz-base"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+js = ["dep:blitz-vibey-script"]
+vello = ["dep:anyrender_vello"]
+vello-gpu = ["dep:anyrender_vello_gpu"]
+vello-cpu-pixels = ["dep:anyrender_vello_cpu", "anyrender_vello_cpu/pixels_window_renderer"]
+vello-cpu-softbuffer = ["dep:anyrender_vello_cpu", "anyrender_vello_cpu/softbuffer_window_renderer"]
+skia = ["dep:anyrender_skia"]
+skia-pixels = ["dep:anyrender_skia", "anyrender_skia/pixels_window_renderer"]
+skia-softbuffer = ["dep:anyrender_skia", "anyrender_skia/softbuffer_window_renderer"]
+skia-raster = []
+
+[dependencies]
+blitz-dom = { git = "https://github.com/DioxusLabs/blitz", rev = "b439e7440eabbc74e69a6ec311c3311ba12943ee" }
+blitz-html = { git = "https://github.com/DioxusLabs/blitz", rev = "b439e7440eabbc74e69a6ec311c3311ba12943ee" }
+blitz-paint = { git = "https://github.com/DioxusLabs/blitz", rev = "b439e7440eabbc74e69a6ec311c3311ba12943ee", features = ["svg"] }
+blitz-shell = { git = "https://github.com/DioxusLabs/blitz", rev = "b439e7440eabbc74e69a6ec311c3311ba12943ee" }
+blitz-traits = { git = "https://github.com/DioxusLabs/blitz", rev = "b439e7440eabbc74e69a6ec311c3311ba12943ee" }
+blitz-vibey-script = { git = "https://github.com/DioxusLabs/blitz", rev = "b439e7440eabbc74e69a6ec311c3311ba12943ee", optional = true }
+anyrender = "0.16.0"
+anyrender_vello = { version = "0.17.0", optional = true }
+anyrender_vello_gpu = { version = "0.13.0", optional = true }
+anyrender_vello_cpu = { version = "0.20.0", optional = true, default-features = false }
+anyrender_skia = { version = "0.14.0", optional = true, default-features = false }
+winit = "=0.31.0-beta.5"
+winit-core = "=0.31.0-beta.5"
+dpi = "0.1.2"
+
+[profile.production]
+inherits = "release"
+opt-level = 3
+debug = false
+lto = true
+codegen-units = 1
+strip = true
+incremental = false

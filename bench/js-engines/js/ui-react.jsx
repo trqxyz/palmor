@@ -1,0 +1,10 @@
+import "./dom.js";
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+const Row = React.memo(({ r, sel }) => <tr className={sel ? "danger" : ""}><td>{r.id}</td><td><a onClick={() => r.id}>{r.label}</a></td><td><span className="x" /></td></tr>);
+const App = ({ rows, sel }) => <table><tbody>{rows.map((r) => <Row key={r.id} r={r} sel={r.id === sel} />)}</tbody></table>;
+let rows = []; const root = createRoot(document.body); const show = (e) => { flushSync(() => root.render(e)); __drain(); };
+globalThis.create = () => { rows = Array.from({ length: 1000 }, (_, i) => ({ id: i, label: "row " + i })); show(<App rows={rows} sel={-1} />); return document.body.textContent.length; };
+globalThis.update = () => { rows = rows.map((r, i) => (i % 10 ? r : { ...r, label: r.label + "!" })); show(<App rows={rows} sel={5} />); return document.body.textContent.length; };
+globalThis.clear = () => { show(null); return 0; };

@@ -10,3 +10,4 @@ dist/
 /tests/out/
 /wpt-checkout/
 __pycache__/
+/bench/js-engines/tasks/ui-*.js
