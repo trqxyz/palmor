@@ -9,8 +9,8 @@ use crate::value::{Args, buffer_bytes, bytes_of, to_json};
 use base64::Engine as _;
 use blitz_dom::node::NodeData;
 use blitz_dom::{
-    BaseDocument, BoundingRect, CssomError, EventDriver, LocalName, Namespace, Node, NodeId,
-    QualName, ScrollBehavior, ScrollLogicalPosition, local_name,
+    BaseDocument, BoundingRect, CssomError, EventDriver, FocusOptions, FocusSource, LocalName,
+    Namespace, Node, NodeId, QualName, ScrollBehavior, ScrollLogicalPosition, local_name,
 };
 use blitz_traits::events::{BlitzPointerId, DomEvent, EventDispatchSource};
 use kurbo::{ParamCurve, ParamCurveArclen, Shape};
@@ -769,18 +769,16 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
             boxes
         };
 
-        focus = |s, ctx: Ctx<'_>, id: Id, prevent_scroll: bool| {
+        focus = |s, ctx: Ctx<'_>, id: Id, prevent_scroll: bool, focus_visible: Option<bool>| {
             {
                 let mut doc = s.doc.borrow_mut();
                 doc.resolve_at_frame_time();
                 if s.caret_at_end.borrow_mut().remove(&id.0) {
                     doc.with_text_input(id.0, |mut d| d.move_to_text_end());
                 }
-                doc.set_focus_to(id.0);
-                if !prevent_scroll && doc.get_focussed_node_id() == Some(id.0) {
-                    let nearest = ScrollLogicalPosition::Nearest;
-                    doc.scroll_into_view(id.0, ScrollBehavior::Auto, nearest, nearest);
-                }
+                // Scrolls to the element too
+                let options = FocusOptions { prevent_scroll, focus_visible };
+                doc.set_focus_to_with_options(id.0, FocusSource::Script, options);
             }
             flush(&ctx, &s);
         };
@@ -833,6 +831,11 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
             element.is_some_and(|e| e.checkbox_input_checked().unwrap_or_else(|| e.attr(local_name!("checked")).is_some()))
         };
         setChecked = |s, id: Id, on: bool| s.doc.borrow_mut().set_checked(id.0, on);
+        indeterminate = |s, id: Id| {
+            let doc = s.doc.borrow();
+            doc.get_node(id.0).and_then(|n| n.element_data()).is_some_and(|e| e.checkbox_indeterminate())
+        };
+        setIndeterminate = |s, id: Id, on: bool| s.doc.borrow_mut().set_checkbox_indeterminate(id.0, on);
         // Whether an option is selected. The attributes of new options are looked at first.
         selected = |s, select: Option<Id>, option: Id| {
             let mut doc = s.doc.borrow_mut();

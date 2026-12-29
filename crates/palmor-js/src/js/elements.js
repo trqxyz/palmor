@@ -206,7 +206,7 @@ const htmlOrSvg = {
     get dataset() { return (this.$ds ??= datasetOf(this)); },
     get tabIndex() { const v = parseInt(this.getAttribute("tabindex"), 10); return Number.isNaN(v) ? (/^(a|button|input|select|textarea|summary)$/.test(this.localName) ? 0 : -1) : v; },
     set tabIndex(v) { this.setAttribute("tabindex", v); },
-    focus(o) { n.focus(this.$, !!o?.preventScroll); },
+    focus(o) { n.focus(this.$, !!o?.preventScroll, o?.focusVisible === undefined ? null : !!o.focusVisible); },
     blur() { if (n.active() === this.$) n.blur(); },
     get nonce() { return ""; },
 };
@@ -289,7 +289,7 @@ tag("HTMLInputElement", "input", {
     get value() { const v = n.value(this.$); return v === "" && /^(checkbox|radio)$/.test(this.type) && !this.hasAttribute("value") ? "on" : v; }, set value(v) { n.setValue(this.$, v == null ? "" : String(v)); },
     get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); }, set valueAsNumber(v) { this.value = v; },
     get checked() { return n.checked(this.$); }, set checked(v) { n.setChecked(this.$, !!v); },
-    get indeterminate() { return !!this.$ind; }, set indeterminate(v) { this.$ind = !!v; },
+    get indeterminate() { return n.indeterminate(this.$); }, set indeterminate(v) { n.setIndeterminate(this.$, !!v); },
     get defaultValue() { return this.getAttribute("value") ?? ""; }, set defaultValue(v) { const cur = n.value(this.$), dirty = cur !== this.defaultValue; this.setAttribute("value", v); if (dirty) n.setValue(this.$, cur); },
     get defaultChecked() { return this.hasAttribute("checked"); }, set defaultChecked(v) { const c = this.checked; this.toggleAttribute("checked", !!v); n.setChecked(this.$, c); },
     get files() { return this.type === "file" ? [] : null; },
