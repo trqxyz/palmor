@@ -23,7 +23,7 @@ pub(crate) use wheel::WheelGesture;
 
 use wheel::handle_wheel;
 
-use crate::BaseDocument;
+use crate::{BaseDocument, FocusSource};
 
 fn adjust_coords_for_subdocument(
     coords: &mut PointerCoords,
@@ -257,7 +257,7 @@ pub(crate) fn handle_dom_event(
         }
 
         if set_focus {
-            doc.set_focus_to_at(target_node_id, event.timestamp);
+            doc.set_focus_to_with_source_at(target_node_id, FocusSource::Pointer, event.timestamp);
         }
 
         return;
@@ -295,7 +295,7 @@ pub(crate) fn handle_dom_event(
         }
 
         if set_focus {
-            doc.set_focus_to_at(target_node_id, event.timestamp);
+            doc.set_focus_to_with_source_at(target_node_id, FocusSource::Pointer, event.timestamp);
         }
 
         return;

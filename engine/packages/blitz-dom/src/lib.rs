@@ -115,7 +115,10 @@ pub use blitz_traits::node_id::NodeId;
 // `Node::final_layout`)
 pub use config::{DocumentConfig, StyleThreading};
 pub use controls::{RANGE_THUMB_SIZE, RangeState, SelectPopup, SelectRow};
-pub use document::{BaseDocument, BoundingRect, DocGuard, DocGuardMut, Document, PlainDocument};
+pub use document::{
+    BaseDocument, BoundingRect, DocGuard, DocGuardMut, Document, FocusOptions, FocusSource,
+    PlainDocument,
+};
 pub use markup5ever::{
     ExpandedName, LocalName, Namespace, NamespaceStaticSet, Prefix, PrefixStaticSet, QualName,
     local_name, namespace_prefix, namespace_url, ns,

@@ -17,7 +17,7 @@ use taffy::AbsoluteAxis;
 
 use crate::RangeState;
 use crate::{
-    BaseDocument,
+    BaseDocument, FocusSource,
     node::{ScrollbarRef, SpecialElementData},
     scrolling::{FlingState, ScrollAnimationState},
 };
@@ -579,7 +579,7 @@ pub(crate) fn handle_pointerdown(
                     (false, None)
                 };
 
-            doc.set_focus_to_at(hit.node_id, timestamp);
+            doc.set_focus_to_with_source_at(hit.node_id, FocusSource::Pointer, timestamp);
             if let Some(selection) = selection {
                 doc.queue_ua_event(actual_target, DomEventData::Select(selection), timestamp);
             }
@@ -783,7 +783,7 @@ pub(crate) fn handle_click(
                 // `ClickActivation` has changed the state and queued the events already
                 local_name!("input") if el.checkbox_input_checked().is_some() => {
                     if move_focus {
-                        doc.set_focus_to_at(node_id, timestamp);
+                        doc.set_focus_to_with_source_at(node_id, FocusSource::Pointer, timestamp);
                     }
                     break 'matched;
                 }
@@ -792,7 +792,7 @@ pub(crate) fn handle_click(
                 local_name!("summary") => {
                     if let Some(details_id) = doc.summarized_details(node_id) {
                         doc.toggle_details_open(details_id);
-                        doc.set_focus_to_at(node_id, timestamp);
+                        doc.set_focus_to_with_source_at(node_id, FocusSource::Pointer, timestamp);
                         break 'matched;
                     }
                 }
@@ -815,7 +815,11 @@ pub(crate) fn handle_click(
                             let click = target_node.synthetic_click_event(event.mods);
                             doc.queue_ua_event(target_node_id, click, timestamp);
                             if move_focus {
-                                doc.set_focus_to_at(target_node_id, timestamp);
+                                doc.set_focus_to_with_source_at(
+                                    target_node_id,
+                                    FocusSource::Pointer,
+                                    timestamp,
+                                );
                             }
                         }
                         break 'matched;
