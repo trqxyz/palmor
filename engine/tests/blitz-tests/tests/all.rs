@@ -138,6 +138,7 @@ mod text_input_fragments;
 mod text_offset_map;
 mod table_column_widths;
 mod table_cell_line_height;
+mod table_height_minimum;
 mod text_selection_anonymous_block;
 mod text_transform;
 mod textarea_sync;
