@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inline boxes</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  p { margin: 0 0 16px; line-height: 28px; }
+  .badge { padding: 3px 10px; border-radius: 999px; background: #dcfce7; color: #166534; font-size: 13px; }
+  .outline { padding: 2px 8px; border: 1px solid #94a3b8; border-radius: 6px; }
+  code { padding: 2px 6px; border-radius: 4px; background: #f1f5f9; font-size: 14px; }
+  kbd { padding: 1px 6px; border: 1px solid #cbd5e1; border-bottom-width: 3px; border-radius: 4px; font-size: 13px; }
+  .mark { padding: 2px 6px; border: 2px solid #f59e0b; border-radius: 8px; background: #fef3c7; }
+  .grad { background: linear-gradient(90deg, #ec4899, #6366f1); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; font-size: 24px; }
+  .link { padding: 4px 12px; border-radius: 6px; background: #1e293b; color: #fff; text-decoration: none; box-shadow: 0 2px 6px rgb(0 0 0 / .4); }
+  .under { padding: 0 12px; margin: 0 20px; background: #e0e7ff; text-decoration: underline; }
+  .outer { padding: 2px 10px; background: #fecaca; } .outer b { padding: 0 8px; background: #fff; }
+  .narrow { width: 260px; } .icon { width: 14px; height: 14px; }
+</style>
+</head>
+<body>
+<p>Status: <span class="badge">Active</span> <span class="badge">3 new</span> and <span class="outline">Draft</span>, then text.</p>
+<p>Run <code>cargo build</code>, press <kbd>Ctrl</kbd>+<kbd>K</kbd> (<code>x</code>).</p>
+<p class="narrow">A long line with <span class="mark">highlighted words that go on over several lines</span> in it.</p>
+<p>The <span class="grad">gradient headline</span> and plain text.</p>
+<p><a class="link" href="#">Open file</a> <a class="link" href="#"><svg class="icon" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#4ade80"/></svg> With icon</a></p>
+<p>Before<span class="under">underlined</span>after, <span class="outer"><b>nested</b> box <b>end</b></span>.</p>
+<p style="direction: rtl">שלום <span class="outline" style="padding-left: 30px">עולם</span> סוף</p>
+</body>
+</html>
