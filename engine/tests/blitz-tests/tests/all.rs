@@ -90,6 +90,7 @@ mod link_cursor;
 mod link_rel_attribute;
 mod measure_clobber;
 mod mix_blend_mode;
+mod multi_click_selection;
 mod native_pointer_capture;
 mod native_pointer_id;
 mod native_wheel_data;

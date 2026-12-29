@@ -12,7 +12,7 @@ use blitz_traits::{
     time::Timestamp,
 };
 use markup5ever::local_name;
-use style::values::computed::{Overflow, TouchAction, UserSelect};
+use style::values::computed::{Overflow, TouchAction};
 use taffy::AbsoluteAxis;
 
 use crate::RangeState;
@@ -243,21 +243,22 @@ pub(crate) fn handle_pointermove(
         if dx.abs() > 2.0 || dy.abs() > 2.0 {
             match event.id.kind() {
                 PointerKind::Mouse | PointerKind::Pen => {
+                    // After a double or triple click has selected a word or line, a
+                    // drag would extend the selection by characters from the pointer and
+                    // shrink it, so it doesn't start one (browsers extend by whole words
+                    // or lines, which Blitz doesn't yet).
                     let selection_target = doc.mousedown_node_id.filter(|&id| {
                         let node = &doc.nodes[id];
-                        !node.element_data().is_some_and(|el| {
-                            matches!(el.special_data, SpecialElementData::TextInput(_))
-                        }) && node
-                            .primary_styles()
-                            .is_some_and(|style| style.clone_user_select() == UserSelect::Auto)
-                            && node.parent.is_some_and(|parent| {
-                                doc.nodes[parent].primary_styles().is_some_and(|style| {
-                                    style.clone_user_select() != UserSelect::None
-                                })
+                        doc.click_count < 2
+                            && node.is_user_selectable()
+                            && !node.element_data().is_some_and(|el| {
+                                matches!(el.special_data, SpecialElementData::TextInput(_))
                             })
                     });
                     if let Some(target) = selection_target {
                         doc.drag_mode = DragMode::PendingSelection { x, y };
+                        // A press after a drag is not a part of a double click
+                        doc.last_mousedown_time = None;
                         doc.queue_ua_event_front(target, DomEventData::SelectStart, timestamp);
                     }
                 }
@@ -417,14 +418,16 @@ pub(crate) fn record_pointerdown(
         .is_some_and(|last| timestamp >= last && (timestamp - last) < MULTI_CLICK_INTERVAL)
         && (doc.mousedown_position.x - x).abs() <= 2.0
         && (doc.mousedown_position.y - y).abs() <= 2.0
+        && doc.last_mousedown_button == Some(event.button)
     {
-        doc.click_count + 1
+        doc.click_count.saturating_add(1)
     } else {
         1
     };
 
     // Update mousedown tracking for next click and selection drag detection
     doc.last_mousedown_time = Some(timestamp);
+    doc.last_mousedown_button = Some(event.button);
     doc.mousedown_position = taffy::Point { x, y };
     doc.drag_mode = DragMode::None;
     doc.scroll_animation = ScrollAnimationState::None;
@@ -536,8 +539,14 @@ pub(crate) fn handle_pointerdown(
     match click_target {
         ClickTarget::Disabled => (),
         ClickTarget::SelectableText => {
-            // Handle text selection for non-input elements
-            if let Some((inline_root_id, byte_offset)) = doc.find_text_position(x, y) {
+            // Handle text selection for non-input elements: a double click selects a
+            // word, a triple click a line.
+            if button == MouseEventButton::Main
+                && doc.click_count >= 2
+                && doc.select_text_unit_at_point(x, y, doc.click_count)
+            {
+                doc.shell_provider.request_redraw();
+            } else if let Some((inline_root_id, byte_offset)) = doc.find_text_position(x, y) {
                 doc.set_text_selection(inline_root_id, byte_offset, inline_root_id, byte_offset);
                 doc.shell_provider.request_redraw();
             } else {
