@@ -70,10 +70,10 @@
   "id": "basic/flex",
   "group": "basic",
   "status": "correct",
-  "pixels": 0.009857142857142858,
-  "noise": 0.048285714285714286,
-  "tile": 4.3125,
-  "tileNoise": 7.3125,
+  "pixels": 0,
+  "noise": 0,
+  "tile": 0,
+  "tileNoise": 0,
   "moved": 0,
   "movedNoise": 0,
   "elements": 37,
@@ -85,7 +85,7 @@
   "id": "basic/forms",
   "group": "basic",
   "status": "broken",
-  "pixels": 2.167,
+  "pixels": 2.1474285714285712,
   "noise": 1.558,
   "tile": 42.6875,
   "tileNoise": 19.8125,
@@ -182,14 +182,14 @@
   "noise": 0.03685714285714286,
   "tile": 12.5,
   "tileNoise": 3.75,
-  "moved": 2,
+  "moved": 1,
   "movedNoise": 0,
   "elements": 30,
   "checks": 5,
   "checksPassed": 5,
   "reasons": [
-   "inner: 2 moved, first div#v y-150.0",
-   "page: 2 moved, first 28 elements instead of 30"
+   "inner: 1 moved, first h3 y-150.0",
+   "page: 1 moved, first 29 elements instead of 30"
   ]
  },
  {
@@ -215,26 +215,25 @@
   "id": "basic/tables",
   "group": "basic",
   "status": "broken",
-  "pixels": 3.008,
+  "pixels": 0.9781428571428571,
   "noise": 0.09785714285714285,
-  "tile": 22.5,
+  "tile": 18.75,
   "tileNoise": 5.8125,
-  "moved": 40,
+  "moved": 27,
   "movedNoise": 0,
   "elements": 42,
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: content differs in 5: th,td",
-   "page: 3.0% of pixels differ",
-   "page: 40 moved, first table.c h+10.0"
+   "page: content differs in 3: td",
+   "page: 27 moved, first thead x-24.5 y-24.5 w-951.0 h-37.0"
   ]
  },
  {
   "id": "basic/typography",
   "group": "basic",
   "status": "broken",
-  "pixels": 1.7385714285714287,
+  "pixels": 1.7327142857142857,
   "noise": 1.3118571428571428,
   "tile": 24,
   "tileNoise": 15.5625,
@@ -251,36 +250,35 @@
   "id": "screens/chat",
   "group": "screens",
   "status": "minor",
-  "pixels": 0.4672857142857143,
+  "pixels": 0.44042857142857145,
   "noise": 0.11671428571428571,
   "tile": 20,
   "tileNoise": 5.75,
-  "moved": 1,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 44,
   "checks": 2,
   "checksPassed": 2,
   "reasons": [
    "start: content differs in 2: img",
-   "long: content differs in 2: img",
-   "long: 1 moved, first div#log y-724.0"
+   "long: content differs in 2: img"
   ]
  },
  {
   "id": "screens/dashboard",
   "group": "screens",
   "status": "broken",
-  "pixels": 0.24671428571428572,
+  "pixels": 0.16942857142857143,
   "noise": 0.185,
-  "tile": 9.9375,
+  "tile": 9.3125,
   "tileNoise": 6.875,
-  "moved": 25,
+  "moved": 23,
   "movedNoise": 0,
   "elements": 67,
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: 25 moved, first strong y-4.0 h+8.0"
+   "page: 23 moved, first strong y-4.0 h+8.0"
   ]
  },
  {
@@ -331,61 +329,53 @@
   "id": "screens/table10k",
   "group": "screens",
   "status": "broken",
-  "pixels": 100,
-  "noise": 0.27514285714285713,
-  "tile": 100,
+  "pixels": 1.336,
+  "noise": 0.28885714285714287,
+  "tile": 13.875,
   "tileNoise": 2.6875,
-  "moved": 314,
+  "moved": 2787,
   "movedNoise": 0,
-  "elements": 314,
+  "elements": 213,
   "checks": 1,
-  "checksPassed": 0,
+  "checksPassed": 1,
   "reasons": [
-   "hung for 60 s",
-   "top: 1.9% of pixels differ",
-   "top: 213 moved, first 0 elements instead of 213",
-   "middle: 100.0% of pixels differ",
-   "middle: spot at undefined",
-   "middle: 314 moved, first 0 elements instead of 314",
-   "updated: 100.0% of pixels differ",
-   "updated: spot at undefined",
-   "updated: 314 moved, first 0 elements instead of 314",
-   "document.querySelectorAll('.sel').length is undefined, not 1"
+   "top: 1.0% of pixels differ",
+   "top: 2787 moved, first 3000 elements instead of 213",
+   "middle: 1.3% of pixels differ",
+   "middle: 66 moved, first 248 elements instead of 314",
+   "updated: 1.3% of pixels differ",
+   "updated: 66 moved, first 248 elements instead of 314"
   ]
  },
  {
   "id": "components/border-beam",
   "group": "components",
-  "status": "minor",
-  "pixels": 0.06471428571428571,
+  "status": "correct",
+  "pixels": 0.053285714285714283,
   "noise": 0.10928571428571429,
-  "tile": 4.5625,
+  "tile": 4.125,
   "tileNoise": 7,
   "moved": 1,
   "movedNoise": 1,
   "elements": 19,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: content differs in 2: input#email,input#password"
-  ]
+  "reasons": []
  },
  {
   "id": "components/shine-border",
   "group": "components",
-  "status": "minor",
-  "pixels": 0.04428571428571428,
+  "status": "correct",
+  "pixels": 0.03528571428571429,
   "noise": 0.08671428571428572,
-  "tile": 7.5625,
+  "tile": 7,
   "tileNoise": 6.875,
   "moved": 0,
   "movedNoise": 0,
   "elements": 17,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: content differs in 2: div.grid,input#email"
-  ]
+  "reasons": []
  },
  {
   "id": "components/marquee",
@@ -444,20 +434,17 @@
  {
   "id": "components/magic-card",
   "group": "components",
-  "status": "minor",
-  "pixels": 0.06771428571428571,
+  "status": "correct",
+  "pixels": 0.04757142857142857,
   "noise": 0.12857142857142856,
-  "tile": 6.4375,
+  "tile": 4.875,
   "tileNoise": 5.6875,
   "moved": 0,
   "movedNoise": 0,
   "elements": 20,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "start: content differs in 2: div.grid,input#email",
-   "spot: content differs in 1: input#email"
-  ]
+  "reasons": []
  },
  {
   "id": "components/animated-gradient-text",
@@ -615,7 +602,7 @@
   "id": "components/dialog",
   "group": "components",
   "status": "broken",
-  "pixels": 84.54714285714286,
+  "pixels": 84.54057142857143,
   "noise": 0.028857142857142856,
   "tile": 100,
   "tileNoise": 3,
