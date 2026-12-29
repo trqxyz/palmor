@@ -1961,7 +1961,7 @@ impl BaseDocument {
         );
 
         // Cache the image
-        self.image_cache.insert(request_url.as_str(), &image);
+        self.image_cache.insert(&request_url, &image);
 
         let timestamp = self.frame_time();
 
