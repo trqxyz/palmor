@@ -24,6 +24,7 @@ mod click_activation;
 mod clipboard;
 mod comment_layout;
 mod composition_events;
+mod cursor_inheritance;
 mod custom_widget_layout;
 mod detached_attribute;
 mod details_element;
