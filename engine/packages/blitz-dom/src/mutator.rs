@@ -329,6 +329,8 @@ impl DocumentMutator<'_> {
     pub fn set_attribute(&mut self, node_id: NodeId, name: QualName, value: &str) {
         let node_is_in_document = self.doc.nodes[node_id].flags.is_in_document();
         if node_is_in_document {
+            self.doc
+                .invalidate_relative_selectors_for_attribute(node_id, &name, Some(value));
             self.doc.snapshot_node(node_id, &name.local);
 
             self.restyle_for_attribute_change(node_id, &name.local);
@@ -511,6 +513,8 @@ impl DocumentMutator<'_> {
     pub fn clear_attribute(&mut self, node_id: NodeId, name: QualName) {
         let node_is_in_document = self.doc.nodes[node_id].flags.is_in_document();
         if node_is_in_document {
+            self.doc
+                .invalidate_relative_selectors_for_attribute(node_id, &name, None);
             self.doc.snapshot_node(node_id, &name.local);
 
             self.restyle_for_attribute_change(node_id, &name.local);
@@ -710,6 +714,9 @@ impl DocumentMutator<'_> {
     pub fn remove_node(&mut self, node_id: NodeId) {
         let node_is_in_document = self.doc.nodes[node_id].flags.is_in_document();
         let is_comment = matches!(self.doc.nodes[node_id].data, NodeData::Comment { .. });
+        if node_is_in_document {
+            self.doc.invalidate_relative_selectors_for_removal(node_id);
+        }
         // Process the subtree *before* severing the parent link so that
         // interaction state referencing removed nodes can retarget to the
         // nearest surviving ancestor.
@@ -748,6 +755,9 @@ impl DocumentMutator<'_> {
     ) -> Option<Node> {
         let node_is_in_document = self.doc.nodes[node_id].flags.is_in_document();
         let is_comment = matches!(self.doc.nodes[node_id].data, NodeData::Comment { .. });
+        if node_is_in_document {
+            self.doc.invalidate_relative_selectors_for_removal(node_id);
+        }
         self.process_removed_subtree(node_id);
 
         let node = self.doc.drop_node_ignoring_parent_with(node_id, on_drop);
@@ -776,8 +786,15 @@ impl DocumentMutator<'_> {
     }
 
     pub fn remove_and_drop_all_children(&mut self, node_id: NodeId) {
+        let parent_is_in_doc = self.doc.nodes[node_id].flags.is_in_document();
+        if parent_is_in_doc {
+            // A clear breaks the same relationships that appending these children to
+            // an empty parent would create. Inspect the range while it is attached.
+            let len = self.doc.nodes[node_id].children.len();
+            self.doc
+                .invalidate_relative_selectors_for_range(node_id, 0..len);
+        }
         let parent = &mut self.doc.nodes[node_id];
-        let parent_is_in_doc = parent.flags.is_in_document();
         let children = mem::take(&mut parent.children);
         let has_non_comment = children
             .iter()
@@ -995,6 +1012,10 @@ impl DocumentMutator<'_> {
                 focus_within_old_chain = Some(self.doc.maybe_node_element_ancestors(child.parent));
             }
 
+            let child_was_in_doc = self.doc.nodes[child_id].flags.is_in_document();
+            if child_was_in_doc {
+                self.doc.invalidate_relative_selectors_for_removal(child_id);
+            }
             let child = &mut self.doc.nodes[child_id];
             let child_is_comment = matches!(child.data, NodeData::Comment { .. });
             let child_was_in_doc = child.flags.is_in_document();
@@ -1058,6 +1079,13 @@ impl DocumentMutator<'_> {
             } else if !new_parent_is_in_document && child_was_in_doc {
                 self.process_removed_subtree(child_id);
             }
+        }
+
+        // Once all the children are attached (so their siblings are in place),
+        // invalidate the `:has()` anchors that may now match.
+        if new_parent_is_in_document {
+            self.doc
+                .invalidate_relative_selectors_for_range(parent_id, index..index + child_ids.len());
         }
 
         // Transfer :focus-within from the old ancestor chain to the new one (the

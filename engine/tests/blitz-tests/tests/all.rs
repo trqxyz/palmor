@@ -53,6 +53,8 @@ mod form_change_event;
 mod fragment_navigation;
 mod gradient_tile_count;
 mod harness_smoke;
+mod has_selector;
+mod has_selector_invalidation;
 mod hidden_box_in_anonymous_block;
 mod hidden_checkbox_input;
 mod hit_inline_embedded_box;
