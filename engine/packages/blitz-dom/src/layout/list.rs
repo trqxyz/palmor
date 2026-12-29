@@ -145,6 +145,7 @@ fn marker_for_style(list_style_type: &ListStyleType, index: i64) -> Option<Marke
                 Marker::String(format!("{}. ", marker.to_ascii_uppercase()))
             }
             "decimal" => Marker::String(format!("{}. ", index + 1)),
+            "decimal-leading-zero" => Marker::String(format!("{:02}. ", index + 1)),
             "cjk-decimal" => Marker::String(cjk_decimal_marker(index + 1)),
             "disc" => Marker::Char('•'),
             "circle" => Marker::Char('◦'),
@@ -262,6 +263,17 @@ mod tests {
             assert_eq!(
                 marker_for_style(&list_style(style), -3),
                 Some(Marker::String("-2. ".into()))
+            );
+        }
+    }
+
+    #[test]
+    fn test_marker_for_decimal_leading_zero() {
+        let style = list_style("decimal-leading-zero");
+        for (index, expected) in [(0, "01. "), (8, "09. "), (9, "10. "), (99, "100. ")] {
+            assert_eq!(
+                marker_for_style(&style, index),
+                Some(Marker::String(expected.into()))
             );
         }
     }

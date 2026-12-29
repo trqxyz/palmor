@@ -910,7 +910,7 @@ pub(crate) fn build_table_context(
         })
         .collect();
 
-    let gap = match border_collapse {
+    let gap: taffy::Size<taffy::LengthPercentage> = match border_collapse {
         BorderCollapse::Separate => {
             // In the separated borders model, `border-spacing` also applies between
             // the table border and the outermost cells, in addition to between cells.
