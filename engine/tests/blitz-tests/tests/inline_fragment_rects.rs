@@ -198,3 +198,134 @@ fn empty_inline_uses_transformed_content_origin() {
     assert_eq!(fragments.len(), 1);
     assert_eq!((fragments[0].x, fragments[0].y), (rect.x, rect.y));
 }
+
+fn doc_of(body: &str) -> HtmlDocument {
+    let html = format!(
+        "<!DOCTYPE html><style>body {{ margin: 0; font-size: 16px; line-height: 20px }}</style>{body}"
+    );
+    let mut doc = HtmlDocument::from_html(
+        &html,
+        DocumentConfig {
+            viewport: Some(Viewport::new(400, 300, 1.0, ColorScheme::Light)),
+            html_parser_provider: Some(Arc::new(HtmlProvider) as _),
+            ..Default::default()
+        },
+    );
+    doc.resolve_at_time_origin();
+    doc
+}
+
+fn rect(doc: &BaseDocument, selector: &str) -> [f64; 4] {
+    let rect = doc
+        .get_client_bounding_rect(node(doc, selector))
+        .expect("a rectangle");
+    [rect.x, rect.y, rect.width, rect.height]
+}
+
+#[track_caller]
+fn assert_near(value: f64, expected: f64) {
+    assert!((value - expected).abs() < 0.1, "{value} is not {expected}");
+}
+
+/// The margin, border and padding of an inline element move the text after it.
+#[test]
+fn inline_edges_take_up_space() {
+    let plain = doc_of("<p>a<span>bb</span><i>c</i></p>");
+    let spaced = doc_of(
+        "<p>a<span style='margin: 0 5px 0 7px; border: 2px solid; padding: 3px 10px'>bb</span><i>c</i></p>",
+    );
+    let [x, y, width, height] = rect(&plain, "span");
+    let [spaced_x, spaced_y, spaced_width, spaced_height] = rect(&spaced, "span");
+    assert_near(spaced_x, x + 7.0);
+    assert_near(spaced_width, width + 24.0);
+    assert_near(spaced_y, y - 5.0);
+    assert_near(spaced_height, height + 10.0);
+    assert_near(rect(&spaced, "i")[0], rect(&plain, "i")[0] + 36.0);
+    // The height of the line does not change
+    assert_near(rect(&spaced, "p")[3], rect(&plain, "p")[3]);
+}
+
+/// The rectangle of an inline element leaves out the space of the elements around it.
+#[test]
+fn nested_inline_edges() {
+    let doc = doc_of("<p><b style='padding: 0 10px'><i style='padding: 0 4px'>x</i></b></p>");
+    let [outer_x, _, outer_width, _] = rect(&doc, "b");
+    let [inner_x, _, inner_width, _] = rect(&doc, "i");
+    assert_near(outer_x, 0.0);
+    assert_near(inner_x, 10.0);
+    assert_near(outer_width, inner_width + 20.0);
+}
+
+/// No line can end between the padding and the text, so both go to the next line.
+#[test]
+fn inline_edges_count_for_line_breaks() {
+    let html = |padding: u32| {
+        format!("<p style='width: 100px'>aaaa <span style='padding: 0 {padding}px'>bbbb</span></p>")
+    };
+    assert_near(rect(&doc_of(&html(0)), "p")[3], 20.0);
+    assert_near(rect(&doc_of(&html(25)), "p")[3], 40.0);
+    // An inline block is as wide as its content with the padding
+    let doc = doc_of(
+        "<div style='display: inline-block'><span style='padding: 0 25px'>bbbb</span></div>",
+    );
+    assert_near(rect(&doc, "div")[2], rect(&doc, "span")[2]);
+    assert_near(rect(&doc, "div")[3], 20.0);
+}
+
+/// In right-to-left text, an element starts on the right.
+#[test]
+fn inline_edges_of_right_to_left_text() {
+    let doc = doc_of(
+        "<p dir=rtl style='width: 300px'><span style='padding-right: 30px'>שלום</span><i>עולם</i></p>",
+    );
+    let [x, _, width, _] = rect(&doc, "span");
+    assert_near(x + width, 300.0);
+    let [next_x, _, next_width, _] = rect(&doc, "i");
+    assert_near(next_x + next_width, x);
+}
+
+/// White space at the end of a line hangs outside of the element.
+#[test]
+fn hanging_white_space_is_outside() {
+    let doc = doc_of(
+        "<p style='width: 50px'><span>aaaa bbbb</span></p><em style='font-style: normal'>aaaa</em>",
+    );
+    let rects = doc.node_client_rects(node(&doc, "span"));
+    assert_eq!(rects.len(), 2);
+    assert_near(rects[0].width, rect(&doc, "em")[2]);
+}
+
+/// Changing the padding of an inline element moves the text after it.
+#[test]
+fn inline_edges_can_change() {
+    let mut doc = doc_of("<p>a<span>bb</span><i>c</i></p>");
+    let before = rect(&doc, "i")[0];
+    let span = node(&doc, "span");
+    doc.mutate()
+        .set_style_property(span, "padding-left", "12px");
+    doc.resolve_at_time_origin();
+    assert_near(rect(&doc, "i")[0], before + 12.0);
+}
+
+/// A space at the start or end of an element is inside its padding, one next to it is not.
+#[test]
+fn spaces_at_inline_edges() {
+    let gap = |html: &str| {
+        let doc = doc_of(&format!("<p>{html}</p>"));
+        let ([a, _, a_width, _], [b, _, _, _]) = (rect(&doc, "#a"), rect(&doc, "#b"));
+        (a_width, b - a - a_width)
+    };
+    let span = "<span id=a style='padding: 0 10px'>";
+    let (width, between) = gap(&format!("{span}x</span><i id=b>y</i>"));
+    assert_near(between, 0.0);
+    let (outside_width, outside_gap) = gap(&format!("{span}x</span> <i id=b>y</i>"));
+    assert_near(outside_width, width);
+    assert!(outside_gap > 2.0);
+    let (inside_width, inside_gap) = gap(&format!("{span}x </span> <i id=b>y</i>"));
+    assert_near(inside_width, width + outside_gap);
+    assert_near(inside_gap, 0.0);
+    let (start_width, _) = gap(&format!("z{span} x</span><i id=b>y</i>"));
+    assert_near(start_width, inside_width);
+    let (removed_width, _) = gap(&format!("z {span} x</span><i id=b>y</i>"));
+    assert_near(removed_width, width);
+}

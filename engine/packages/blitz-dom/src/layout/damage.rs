@@ -393,6 +393,23 @@ pub(crate) fn compute_layout_damage(old: &ComputedValues, new: &ComputedValues) 
             return true;
         }
 
+        // So is the space around the text of an inline element
+        if new_box.display.is_inline_flow() {
+            let borders = |style: &ComputedValues| {
+                let border = style.get_border();
+                [
+                    (border.border_left_width.0, border.border_left_style),
+                    (border.border_right_width.0, border.border_right_style),
+                ]
+            };
+            if old.get_padding() != new.get_padding()
+                || old.get_margin() != new.get_margin()
+                || borders(old) != borders(new)
+            {
+                return true;
+            }
+        }
+
         if new_box.display.outside() == DisplayOutside::Block
             && new_box.display.inside() == DisplayInside::Flow
         {

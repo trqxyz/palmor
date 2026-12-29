@@ -2046,50 +2046,68 @@ impl Node {
             });
         }
 
+        // The border and padding above and below the content area
+        let layout = &inline_layout.layout;
+        let [frame_top, frame_bottom] = self.primary_styles().map_or([0.0; 2], |style| {
+            crate::text::parley::block_axis_frame(&style).map(|width| width * scale)
+        });
+
         // One rect per line box: the union of all of the target's fragments on that line
         Some(layout.lines().filter_map(move |line| {
-            let line_metrics = line.metrics();
             let mut line_rect: Option<taffy::Rect<f32>> = None;
+            // The content area is as tall as the element's own font, not its line height
+            let mut own_text: Option<[f32; 2]> = None;
+            let insets =
+                |text, is_rtl| inline_layout.border_box_insets(self.tree(), self.id, text, is_rtl);
 
             for item in line.items() {
                 match item {
                     PositionedLayoutItem::GlyphRun(glyph_run) => {
-                        if !is_in_target(glyph_run.style().brush.id) {
+                        let id = glyph_run.style().brush.id;
+                        if !is_in_target(id) {
                             continue;
                         }
-                        let x0 = glyph_run.offset();
-                        let x1 = x0 + glyph_run.advance();
-                        // Use the line box's block extent rather than the
-                        // run's font ascent/descent: fonts with small
-                        // typographic metrics would otherwise produce rects
-                        // that clip the rendered glyphs. This matches the
-                        // geometry used for text selection highlights.
-                        let y0 = line_metrics.block_min_coord;
-                        let y1 = line_metrics.block_max_coord;
+                        let [y0, y1] = crate::text::parley::content_area(&glyph_run, scale);
+                        if id == self.id && own_text.is_none() {
+                            own_text = Some([y0, y1]);
+                        }
+                        let [left, right] =
+                            insets(glyph_run.text_range(), glyph_run.run().is_rtl());
+                        let x0 = glyph_run.offset() + left;
+                        let x1 = glyph_run.offset() + glyph_run.advance() - right;
                         union(&mut line_rect, x0, y0, x1, y1);
                     }
                     PositionedLayoutItem::InlineBox(inline_box) => {
-                        if !is_in_target(NodeId::from_u64(inline_box.id)) {
+                        let id = NodeId::from_u64(inline_box.id);
+                        if !is_in_target(id) {
                             continue;
                         }
-                        let x0 = inline_box.x;
-                        let y0 = inline_box.y;
+                        let (space, text) = inline_layout.space_around_box(id);
+                        let [left, right] = insets(text, false);
                         union(
                             &mut line_rect,
-                            x0,
-                            y0,
-                            x0 + inline_box.width,
-                            y0 + inline_box.height,
+                            inline_box.x - space[0] + left,
+                            inline_box.y,
+                            inline_box.x + inline_box.width + space[1] - right,
+                            inline_box.y + inline_box.height,
                         );
                     }
                 }
             }
 
-            line_rect.map(|rect| taffy::Rect {
+            let mut rect = line_rect?;
+            let [start, end] = inline_layout.line_content_limits(self.tree(), &line);
+            rect.left = rect.left.max(start).min(rect.right);
+            rect.right = rect.right.min(end).max(rect.left);
+            if let Some([top, bottom]) = own_text {
+                rect.top = top;
+                rect.bottom = bottom;
+            }
+            Some(taffy::Rect {
                 left: origin_x + rect.left / scale,
-                top: origin_y + rect.top / scale,
+                top: origin_y + (rect.top - frame_top) / scale,
                 right: origin_x + rect.right / scale,
-                bottom: origin_y + rect.bottom / scale,
+                bottom: origin_y + (rect.bottom + frame_bottom) / scale,
             })
         }))
     }

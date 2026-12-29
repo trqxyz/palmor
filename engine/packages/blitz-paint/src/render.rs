@@ -3,6 +3,7 @@ mod border;
 pub(crate) mod box_shadow;
 mod clip_path;
 mod form_controls;
+mod inline_box;
 mod mask;
 pub(crate) mod text_input;
 
@@ -400,6 +401,39 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         );
     }
 
+    /// The text of the inline element `node_id` in the inline root `root_id`, in black.
+    fn draw_inline_text_mask(
+        &self,
+        scene: &mut impl PaintScene,
+        root_id: NodeId,
+        node_id: NodeId,
+        transform: Affine,
+    ) {
+        let root = &self.dom.as_ref().tree()[root_id];
+        let Some(layout) = root
+            .element_data()
+            .and_then(|element| element.inline_layout_data.as_ref())
+        else {
+            return;
+        };
+        crate::text::stroke_text(
+            scene,
+            layout.layout.lines(),
+            self.dom,
+            transform,
+            TextPaintOptions {
+                scale: self.scale,
+                brush_override: Some(Color::BLACK),
+                hint: self.visual_zoom == 1.0,
+                only_inside: Some(node_id),
+            },
+            root_id,
+            // The context's own one is in use while the text of the root is painted
+            &mut DrawTextContext::default(),
+            &[],
+        );
+    }
+
     fn draw_text_mask(
         &self,
         scene: &mut impl PaintScene,
@@ -448,6 +482,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                     scale: self.scale,
                     brush_override: Some(Color::BLACK),
                     hint: self.visual_zoom == 1.0,
+                    only_inside: None,
                 };
                 let mut draw_text_context = self.draw_text_context.borrow_mut();
                 crate::text::stroke_text(
@@ -938,6 +973,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             devtools: self.dom.devtools(),
             custom_widget_scene,
             text_overflow_cuts: OnceCell::new(),
+            inline_text: None,
         }
     }
 }
@@ -994,6 +1030,8 @@ struct ElementCx<'dom, 'a> {
     custom_widget_scene: Option<&'a Scene>,
     /// See [`ElementCx::text_overflow_cuts`].
     text_overflow_cuts: OnceCell<Vec<(usize, TextOverflowCut)>>,
+    /// For the box of an inline element: its inline root and the transform of the text in it
+    inline_text: Option<(NodeId, Affine)>,
 }
 
 impl ElementCx<'_, '_> {
@@ -1263,14 +1301,7 @@ impl ElementCx<'_, '_> {
             let transform =
                 self.transform * Affine::translate((pos.x * self.scale, pos.y * self.scale));
 
-            crate::text::draw_inline_box_decorations(
-                scene,
-                &text_layout.layout,
-                self.context.dom,
-                transform,
-                self.node.id,
-                self.scale,
-            );
+            self.draw_inline_boxes(scene, text_layout, transform);
 
             // Render text selection highlight (if any) using cached selection ranges
             if let Some(&(sel_start, sel_end)) = self.context.selection_ranges.get(&self.node.id) {
@@ -1288,6 +1319,7 @@ impl ElementCx<'_, '_> {
                 scale: self.scale,
                 brush_override: None,
                 hint: self.visual_zoom == 1.0,
+                only_inside: None,
             };
             let mut draw_text_context = self.context.draw_text_context.borrow_mut();
             // Cull lines that fall entirely outside the clip rectangle (a long paragraph that
@@ -1382,6 +1414,7 @@ impl ElementCx<'_, '_> {
                     scale: self.scale,
                     brush_override: None,
                     hint: self.visual_zoom == 1.0,
+                    only_inside: None,
                 },
                 self.node.id,
                 &mut draw_text_context,

@@ -1,11 +1,16 @@
 use blitz_traits::node_id::NodeId;
 use markup5ever::local_name;
-use parley::{FloatedBox, FontContext, InlineBox, LayoutContext, WhiteSpaceCollapse};
+use parley::{EdgeGap, FloatedBox, FontContext, InlineBox, LayoutContext, WhiteSpaceCollapse};
 use style::{
-    computed_values::position::T as PositionProperty,
+    computed_values::{direction, position::T as PositionProperty},
+    properties::ComputedValues,
     values::{
-        computed::{Display, Float},
-        specified::box_::{DisplayInside, DisplayOutside},
+        computed::{BorderSideWidth, Display, Float, Length, Margin, NonNegativeLengthPercentage},
+        generics::length::GenericMargin,
+        specified::{
+            BorderStyle,
+            box_::{DisplayInside, DisplayOutside},
+        },
     },
 };
 use stylo_taffy::CopyStyleGetters;
@@ -18,7 +23,7 @@ use crate::{
         InlineLayoutBox, InlineLayoutBoxKind, ListItemLayout, ListItemLayoutPosition, Marker,
         TextBrush, TextLayout,
     },
-    text::parley::stylo_to_parley,
+    text::parley::{InlineEdges, stylo_to_parley},
 };
 use parley_web::{CaseTransform, InlineBuilder, InlineBuilderScratch};
 
@@ -103,9 +108,37 @@ pub(crate) fn build_inline_layout_into(
     let boxes = &mut text_layout.boxes;
     boxes.clear();
 
-    build_inline_children(&mut builder, boxes, nodes, root_node);
+    let mut edges = std::mem::take(&mut text_layout.inline_edges);
+    edges.clear();
+
+    build_inline_children(&mut builder, boxes, &mut edges, scale, nodes, root_node);
 
     let (text, offset_map) = builder.build_into(&mut text_layout.layout);
+    // White space is only added to the text once other text follows it
+    let has_space = |index: usize| text.as_bytes().get(index) == Some(&b' ');
+    edges.retain_mut(|edges| {
+        if edges.space_before && !edges.text.is_empty() && has_space(edges.text.start) {
+            edges.text.start += 1;
+        }
+        if edges.space_at_end && has_space(edges.text.end) {
+            edges.text.end += 1;
+        }
+        !edges.text.is_empty()
+    });
+    if !edges.is_empty() {
+        let mut gaps = Vec::with_capacity(edges.len() * 2);
+        for edges in &edges {
+            for (side, index) in [edges.text.start, edges.text.end].into_iter().enumerate() {
+                gaps.push(EdgeGap {
+                    index,
+                    is_end: side == 1,
+                    width: edges.margin[side] + edges.frame[side],
+                });
+            }
+        }
+        text_layout.layout.set_edge_gaps(&gaps);
+    }
+    text_layout.inline_edges = edges;
     text_layout.text = text;
     text_layout.offset_map = offset_map;
     return;
@@ -113,23 +146,27 @@ pub(crate) fn build_inline_layout_into(
     fn build_inline_children(
         builder: &mut Builder,
         boxes: &mut Vec<InlineLayoutBox>,
+        edges: &mut Vec<InlineEdges>,
+        scale: f32,
         nodes: &crate::NodeTree,
         node: &crate::Node,
     ) {
         if let Some(before_id) = node.before() {
-            build_inline_layout_recursive(builder, boxes, nodes, before_id);
+            build_inline_layout_recursive(builder, boxes, edges, scale, nodes, before_id);
         }
         for &child_id in node.children.iter() {
-            build_inline_layout_recursive(builder, boxes, nodes, child_id);
+            build_inline_layout_recursive(builder, boxes, edges, scale, nodes, child_id);
         }
         if let Some(after_id) = node.after() {
-            build_inline_layout_recursive(builder, boxes, nodes, after_id);
+            build_inline_layout_recursive(builder, boxes, edges, scale, nodes, after_id);
         }
     }
 
     fn build_inline_layout_recursive(
         builder: &mut Builder,
         boxes: &mut Vec<InlineLayoutBox>,
+        edges: &mut Vec<InlineEdges>,
+        scale: f32,
         nodes: &crate::NodeTree,
         node_id: NodeId,
     ) {
@@ -173,7 +210,7 @@ pub(crate) fn build_inline_layout_into(
                         });
                         builder
                             .push_modified_span(properties.into_iter().flatten(), text_transform);
-                        build_inline_children(builder, boxes, nodes, node);
+                        build_inline_children(builder, boxes, edges, scale, nodes, node);
                         builder.pop_span();
                     }
                     (DisplayOutside::Inline, DisplayInside::Flow)
@@ -186,6 +223,15 @@ pub(crate) fn build_inline_layout_into(
                             || !node.children.is_empty()
                             || node.after().is_some()
                         {
+                            let own_edges = style.and_then(|s| edges_of(node_id, s, scale));
+                            let has_edges = own_edges.is_some();
+                            let index = edges.len();
+                            if let Some(mut own_edges) = own_edges {
+                                builder.push_shaping_split();
+                                own_edges.text.start = builder.text().len();
+                                own_edges.space_before = builder.has_pending_whitespace();
+                                edges.push(own_edges);
+                            }
                             let style = style
                                 .map(|s| stylo_to_parley::style(node.id, s))
                                 .unwrap_or_else(|| parley::TextStyle {
@@ -193,8 +239,15 @@ pub(crate) fn build_inline_layout_into(
                                     ..Default::default()
                                 });
                             builder.push_span(style, text_transform);
-                            build_inline_children(builder, boxes, nodes, node);
+                            build_inline_children(builder, boxes, edges, scale, nodes, node);
                             builder.pop_span();
+                            if has_edges {
+                                builder.push_shaping_split();
+                                let edges = &mut edges[index];
+                                edges.text.end = builder.text().len();
+                                edges.space_at_end = builder.has_pending_whitespace()
+                                    && !(edges.space_before && edges.text.is_empty());
+                            }
                         }
                     }
                     (_, _) => {
@@ -245,4 +298,45 @@ pub(crate) fn build_inline_layout_into(
             NodeData::Document(_) => unreachable!(),
         }
     }
+}
+
+/// The margin, border and padding on the start and end side of an inline element, if any.
+/// Percentages, which depend on the width of the container, count as zero.
+fn edges_of(node_id: NodeId, style: &ComputedValues, scale: f32) -> Option<InlineEdges> {
+    let (margin, padding, border) = (style.get_margin(), style.get_padding(), style.get_border());
+    let margin_width = |margin: &Margin| match margin {
+        GenericMargin::LengthPercentage(value) => value.resolve(Length::new(0.0)).px(),
+        _ => 0.0,
+    };
+    let border_width = |width: &BorderSideWidth, style: BorderStyle| match style.none_or_hidden() {
+        true => 0.0,
+        false => width.0.to_f32_px(),
+    };
+    let mut margins = [
+        margin_width(&margin.margin_left),
+        margin_width(&margin.margin_right),
+    ];
+    let padding_width =
+        |padding: &NonNegativeLengthPercentage| padding.0.resolve(Length::new(0.0)).px();
+    let mut frame = [
+        padding_width(&padding.padding_left)
+            + border_width(&border.border_left_width, border.border_left_style),
+        padding_width(&padding.padding_right)
+            + border_width(&border.border_right_width, border.border_right_style),
+    ];
+    if margins == [0.0; 2] && frame == [0.0; 2] {
+        return None;
+    }
+    if style.clone_direction() == direction::T::Rtl {
+        margins.reverse();
+        frame.reverse();
+    }
+    Some(InlineEdges {
+        node_id,
+        text: 0..0,
+        space_before: false,
+        space_at_end: false,
+        margin: margins.map(|width| width * scale),
+        frame: frame.map(|width| width * scale),
+    })
 }

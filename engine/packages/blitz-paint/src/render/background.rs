@@ -255,8 +255,13 @@ impl ElementCx<'_, '_> {
             None,
             None,
         );
-        self.context
-            .draw_text_mask(scene, self.node.id, self.transform, true);
+        if let Some((root_id, transform)) = self.inline_text {
+            self.context
+                .draw_inline_text_mask(scene, root_id, self.node.id, transform);
+        } else {
+            self.context
+                .draw_text_mask(scene, self.node.id, self.transform, true);
+        }
         scene.pop_layer();
         scene.pop_layer();
     }

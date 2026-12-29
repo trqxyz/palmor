@@ -7,8 +7,8 @@ mod text_overflow;
 
 use blitz_traits::node_id::NodeId;
 
-pub use inline::{INLINE_BOX_CHAR, TextLayout, TextOffsetMap};
-pub(crate) use inline::{InlineLayoutBox, InlineLayoutBoxKind};
+pub use inline::{INLINE_BOX_CHAR, TextLayout, TextOffsetMap, block_axis_frame, content_area};
+pub(crate) use inline::{InlineEdges, InlineLayoutBox, InlineLayoutBoxKind};
 pub use parley_web::text_overflow::{Cut as TextOverflowCut, TextOverflowLayout};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]

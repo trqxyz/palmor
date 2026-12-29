@@ -1,7 +1,9 @@
 use blitz_traits::node_id::NodeId;
-use parley::ContentWidths;
+use parley::{ContentWidths, GlyphRun, PositionedLayoutItem};
 
 use super::TextBrush;
+use crate::CopyStyleGetters as _;
+use style::computed_values::white_space_collapse::T as WhiteSpaceCollapse;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum InlineLayoutBoxKind {
@@ -40,9 +42,126 @@ pub struct TextLayout {
     pub text_overflow: Option<Box<parley_web::text_overflow::TextOverflowLayout<TextBrush>>>,
     /// Maps DOM offsets in the formatting context to byte offsets in `text`.
     pub offset_map: TextOffsetMap,
+    /// The inline elements that have a margin, border or padding on their left or right
+    pub(crate) inline_edges: Vec<InlineEdges>,
+}
+
+/// The space an inline element takes up before and after its content, in device pixels
+#[derive(Clone, Debug)]
+pub(crate) struct InlineEdges {
+    pub(crate) node_id: NodeId,
+    /// The element's content, as a range of [`TextLayout::text`]
+    pub(crate) text: std::ops::Range<usize>,
+    /// Whether collapsible white space came right before the element
+    pub(crate) space_before: bool,
+    /// Whether the element ends with collapsible white space
+    pub(crate) space_at_end: bool,
+    /// The margin on its start and end side
+    pub(crate) margin: [f32; 2],
+    /// The border and padding on its start and end side
+    pub(crate) frame: [f32; 2],
 }
 
 impl TextLayout {
+    /// How far the border box of the inline element `target` is inside of the left and right end
+    /// of a run of its text. A run includes the space of the elements that start or end with it:
+    /// that of the ancestors of `target`, and its own margin, are outside of its border box.
+    pub fn border_box_insets(
+        &self,
+        nodes: &crate::NodeTree,
+        target: NodeId,
+        text: std::ops::Range<usize>,
+        is_rtl: bool,
+    ) -> [f32; 2] {
+        let mut insets = [0.0; 2];
+        for edges in &self.inline_edges {
+            let at = [edges.text.start == text.start, edges.text.end == text.end];
+            if at == [false; 2] {
+                continue;
+            }
+            let is_own = edges.node_id == target;
+            if !is_own && !is_inside(nodes, target, edges.node_id) {
+                continue;
+            }
+            for side in 0..2 {
+                if at[side] {
+                    insets[side] += edges.margin[side];
+                    if !is_own {
+                        insets[side] += edges.frame[side];
+                    }
+                }
+            }
+        }
+        if is_rtl {
+            insets.reverse();
+        }
+        insets
+    }
+
+    /// Where the content of a line starts and ends. Other browsers remove the collapsible space at
+    /// its end, while Parley lets it hang. Spaces that are preserved do hang.
+    pub fn line_content_limits(
+        &self,
+        nodes: &crate::NodeTree,
+        line: &parley::Line<'_, TextBrush>,
+    ) -> [f32; 2] {
+        let mut hanging = line.metrics().hanging_advance;
+        if hanging == 0.0 {
+            return [f32::NEG_INFINITY, f32::INFINITY];
+        }
+        let is_removed = self.text[line.text_range()].ends_with(' ')
+            && line.items().any(|item| match item {
+                PositionedLayoutItem::GlyphRun(run) => {
+                    run.text_range().end == line.text_range().end
+                        && nodes
+                            .get(run.style().brush.id)
+                            .and_then(|node| node.primary_styles())
+                            .is_some_and(|style| {
+                                style.clone_white_space_collapse() == WhiteSpaceCollapse::Collapse
+                            })
+                }
+                PositionedLayoutItem::InlineBox(_) => false,
+            });
+        if !is_removed {
+            hanging = 0.0;
+        }
+        let mut limits = [f32::INFINITY, f32::NEG_INFINITY];
+        for item in line.items() {
+            let (start, width) = match &item {
+                PositionedLayoutItem::GlyphRun(run) => (run.offset(), run.advance()),
+                PositionedLayoutItem::InlineBox(inline_box) => (inline_box.x, inline_box.width),
+            };
+            limits = [limits[0].min(start), limits[1].max(start + width)];
+        }
+        if self.layout.is_rtl() {
+            limits[0] += hanging;
+        } else {
+            limits[1] -= hanging;
+        }
+        limits
+    }
+
+    /// The space on the left and right of the inline box `node_id` that belongs to inline
+    /// elements that start or end with it.
+    pub fn space_around_box(&self, node_id: NodeId) -> ([f32; 2], std::ops::Range<usize>) {
+        let index = self
+            .boxes
+            .iter()
+            .find(|inline_box| inline_box.node_id == node_id)
+            .map_or(0, |inline_box| inline_box.text_index);
+        let text = index..index + '\u{FFFC}'.len_utf8();
+        let mut space = [0.0; 2];
+        for edges in &self.inline_edges {
+            if edges.text.start == text.start {
+                space[0] += edges.margin[0] + edges.frame[0];
+            }
+            if edges.text.end == text.end {
+                space[1] += edges.margin[1] + edges.frame[1];
+            }
+        }
+        (space, text)
+    }
+
     pub fn new() -> Self {
         Default::default()
     }
@@ -86,4 +205,51 @@ impl std::fmt::Debug for TextLayout {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "TextLayout")
     }
+}
+
+fn is_inside(nodes: &crate::NodeTree, node_id: NodeId, ancestor_id: NodeId) -> bool {
+    let mut current = nodes.get(node_id).and_then(|node| node.parent);
+    while let Some(id) = current {
+        if id == ancestor_id {
+            return true;
+        }
+        current = nodes.get(id).and_then(|node| node.parent);
+    }
+    false
+}
+
+/// The width of the border and padding at the top and bottom of an inline element, in CSS pixels.
+/// Percentages count as zero.
+pub fn block_axis_frame(style: &style::properties::ComputedValues) -> [f32; 2] {
+    let (border, padding) = (style.get_border(), style.get_padding());
+    let border_width = |width: &style::values::computed::BorderSideWidth,
+                        line: style::values::specified::BorderStyle| {
+        match line.none_or_hidden() {
+            true => 0.0,
+            false => width.0.to_f32_px(),
+        }
+    };
+    let padding_width = |padding: &style::values::computed::NonNegativeLengthPercentage| {
+        padding
+            .0
+            .resolve(style::values::computed::Length::new(0.0))
+            .px()
+    };
+    [
+        border_width(&border.border_top_width, border.border_top_style)
+            + padding_width(&padding.padding_top),
+        border_width(&border.border_bottom_width, border.border_bottom_style)
+            + padding_width(&padding.padding_bottom),
+    ]
+}
+
+/// The top and bottom of the content area of a run of text: that of its font, with the ascent and
+/// descent rounded to whole CSS pixels as in other browsers.
+pub fn content_area(glyph_run: &GlyphRun<'_, TextBrush>, scale: f32) -> [f32; 2] {
+    let metrics = glyph_run.run().font_metrics();
+    let round = |length: f32| (length / scale).round() * scale;
+    [
+        glyph_run.baseline() - round(metrics.ascent),
+        glyph_run.baseline() + round(metrics.descent),
+    ]
 }

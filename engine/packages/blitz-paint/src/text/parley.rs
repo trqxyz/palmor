@@ -1,218 +1,18 @@
-use anyrender::{AntiAliasing, BoxShadowKind, GlyphPixelSnap, PaintScene};
-use blitz_dom::CopyStyleGetters;
+use anyrender::{AntiAliasing, GlyphPixelSnap, PaintScene};
 use blitz_dom::node::{TextBrush, TextOverflowCut};
 use blitz_dom::{BaseDocument, NodeId};
 use kurbo::{Affine, Rect};
 use parley::{Affinity, Cursor, GlyphRun, Layout, Line, PositionedLayoutItem, Selection};
 use peniko::Fill;
-use std::collections::HashMap;
 use std::sync::Arc;
-use style::values::computed::{BoxDecorationBreak, DirectionProperty};
 
-use crate::color::{Color, ToColorColor as _};
-use crate::render::box_shadow::ResolvedBoxShadow;
+use crate::color::Color;
 use crate::text_decorations::{
     DecorationRunGeometry, DecorationStackEntry, LineDecoration, ResolvedDecoration,
     ResolvedTextShadow, WinAscentCache, draw_line_text_shadows, flush_line_decorations,
     resolve_decoration_entry,
 };
 use crate::{FONT_EMBOLDEN_ENABLED, SELECTION_COLOR};
-
-pub(crate) fn draw_inline_box_decorations(
-    scene: &mut impl PaintScene,
-    layout: &Layout<TextBrush>,
-    doc: &BaseDocument,
-    transform: Affine,
-    inline_root_id: NodeId,
-    scale: f64,
-) {
-    let mut boxes = Vec::<InlineBoxDecoration>::new();
-    let mut box_indices = HashMap::<NodeId, Option<usize>>::new();
-    let mut path = Vec::new();
-    let root_parent = doc
-        .get_node(inline_root_id)
-        .filter(|node| node.is_anonymous())
-        .and_then(|node| node.parent);
-    for (line_index, line) in layout.lines().enumerate() {
-        for item in line.items() {
-            let PositionedLayoutItem::GlyphRun(glyph_run) = item else {
-                continue;
-            };
-            let node_id = glyph_run.style().brush.id;
-            if node_id == inline_root_id || glyph_run.advance() <= 0.0 {
-                continue;
-            }
-
-            path.clear();
-            let mut ancestor = doc.get_node(node_id);
-            while let Some(node) = ancestor {
-                if node.id == inline_root_id || Some(node.id) == root_parent {
-                    break;
-                }
-                path.push(node);
-                ancestor = node.parent.and_then(|id| doc.get_node(id));
-            }
-
-            let rect = glyph_run_rect(&glyph_run);
-            for node in path.iter().rev() {
-                let index = *box_indices.entry(node.id).or_insert_with(|| {
-                    let styles = node.primary_styles()?;
-                    if !styles.get_box().display.is_inline_flow() {
-                        return None;
-                    }
-                    let current_color = styles.clone_color();
-                    let background = styles
-                        .get_background()
-                        .background_color
-                        .resolve_to_absolute(&current_color)
-                        .as_srgb_color();
-                    let shadows = &styles.get_effects().box_shadow.0;
-                    let shadows = shadows
-                        .iter()
-                        .rev()
-                        .filter_map(|shadow| {
-                            ResolvedBoxShadow::resolve(shadow, &current_color, scale)
-                        })
-                        .collect::<Vec<_>>();
-                    if background.components[3] == 0.0 && shadows.is_empty() {
-                        return None;
-                    }
-                    let index = boxes.len();
-                    boxes.push(InlineBoxDecoration {
-                        background,
-                        shadows,
-                        slice: styles.get_border().box_decoration_break
-                            == BoxDecorationBreak::Slice,
-                        rtl: styles.clone_direction() == DirectionProperty::Rtl,
-                        fragments: Vec::new(),
-                    });
-                    Some(index)
-                });
-                if let Some(index) = index {
-                    boxes[index].add_run(line_index, rect, node.id == node_id);
-                }
-            }
-        }
-    }
-    for decoration in boxes {
-        decoration.draw(scene, transform);
-    }
-}
-
-struct InlineFragment {
-    line_index: usize,
-    rect: Rect,
-    has_own_run: bool,
-}
-
-struct InlineBoxDecoration {
-    background: Color,
-    shadows: Vec<ResolvedBoxShadow>,
-    slice: bool,
-    rtl: bool,
-    fragments: Vec<InlineFragment>,
-}
-
-impl InlineBoxDecoration {
-    fn add_run(&mut self, line_index: usize, rect: Rect, own_run: bool) {
-        if let Some(fragment) = self
-            .fragments
-            .last_mut()
-            .filter(|f| f.line_index == line_index)
-        {
-            fragment.rect.x0 = fragment.rect.x0.min(rect.x0);
-            fragment.rect.x1 = fragment.rect.x1.max(rect.x1);
-            if own_run && !fragment.has_own_run {
-                fragment.rect.y0 = rect.y0;
-                fragment.rect.y1 = rect.y1;
-                fragment.has_own_run = true;
-            }
-        } else {
-            self.fragments.push(InlineFragment {
-                line_index,
-                rect,
-                has_own_run: own_run,
-            });
-        }
-    }
-
-    fn draw(&self, scene: &mut impl PaintScene, transform: Affine) {
-        self.draw_shadows(scene, transform, BoxShadowKind::Outset);
-        if self.background.components[3] != 0.0 {
-            for fragment in &self.fragments {
-                scene.fill(
-                    Fill::NonZero,
-                    transform,
-                    self.background,
-                    None,
-                    &fragment.rect,
-                    AntiAliasing::Enabled,
-                );
-            }
-        }
-        self.draw_shadows(scene, transform, BoxShadowKind::Inset);
-    }
-
-    fn draw_shadows(&self, scene: &mut impl PaintScene, transform: Affine, kind: BoxShadowKind) {
-        let shadows = self
-            .shadows
-            .iter()
-            .filter(|shadow| shadow.inset == (kind == BoxShadowKind::Inset));
-        if shadows.clone().next().is_none() {
-            return;
-        }
-        let slice = self.slice && self.fragments.len() > 1;
-        if !slice {
-            for fragment in &self.fragments {
-                for shadow in shadows.clone() {
-                    shadow.draw(scene, transform, &fragment.rect.into(), kind);
-                }
-            }
-            return;
-        }
-
-        let total_width = self.fragments.iter().map(|f| f.rect.width()).sum::<f64>();
-        let mut preceding_width = 0.0;
-        for (index, fragment) in self.fragments.iter().enumerate() {
-            let rect = fragment.rect;
-            let (cut_left, cut_right) = if self.rtl {
-                (index + 1 != self.fragments.len(), index != 0)
-            } else {
-                (index != 0, index + 1 != self.fragments.len())
-            };
-            // Position the unbroken box relative to this fragment, then clip
-            // the shadow at the broken edges, keeping overflow on true edges.
-            let left = if self.rtl {
-                total_width - preceding_width - rect.width()
-            } else {
-                preceding_width
-            };
-            let x0 = rect.x0 - left;
-            let box_shape = Rect::new(x0, rect.y0, x0 + total_width, rect.y1).into();
-            for shadow in shadows.clone() {
-                let reach = shadow.outset_reach();
-                let clip = Rect::new(
-                    if cut_left {
-                        rect.x0
-                    } else {
-                        rect.x0 - reach.x - 1.0
-                    },
-                    rect.y0 - reach.y - 1.0,
-                    if cut_right {
-                        rect.x1
-                    } else {
-                        rect.x1 + reach.x + 1.0
-                    },
-                    rect.y1 + reach.y + 1.0,
-                );
-                scene.push_clip_layer(Fill::NonZero, transform, &clip);
-                shadow.draw(scene, transform, &box_shape, kind);
-                scene.pop_layer();
-            }
-            preceding_width += rect.width();
-        }
-    }
-}
 
 /// Per glyph run values recorded while walking a line, so the line can be painted in
 /// passes (shadows beneath, then glyphs) without re-resolving styles.
@@ -237,6 +37,8 @@ pub(crate) struct TextPaintOptions {
     pub scale: f64,
     pub brush_override: Option<Color>,
     pub hint: bool,
+    /// Only paint the text of this inline element
+    pub only_inside: Option<NodeId>,
 }
 
 /// Paints the text of `lines`. `text_overflow_cuts` is where `text-overflow` cuts the lines it
@@ -256,6 +58,7 @@ pub(crate) fn stroke_text<'a>(
         scale,
         brush_override,
         hint,
+        only_inside,
     } = options;
     let DrawTextContext {
         stack,
@@ -342,11 +145,21 @@ pub(crate) fn stroke_text<'a>(
                 .unwrap_or((Color::BLACK, None));
             let fill_color = brush_override.unwrap_or(fill_color);
             let shadows = shadows.filter(|_| brush_override.is_none());
+            // The second pass expects a record for each run
+            let is_left_out = only_inside.is_some_and(|id| !path_scratch.contains(&id));
+            let fill_color = if is_left_out {
+                Color::TRANSPARENT
+            } else {
+                fill_color
+            };
             line_has_shadows |= shadows.is_some();
             run_records.push(RunRecord {
                 fill_color,
                 shadows,
             });
+            if is_left_out {
+                continue;
+            }
 
             // Accumulate this run's contribution to each decorating box on its ancestor
             // path. The decoration is drawn once per box after the whole line has been
@@ -366,6 +179,10 @@ pub(crate) fn stroke_text<'a>(
             let run_node_id = style.brush.id;
             let mut run_x0 = glyph_run.offset() as f64;
             let mut run_x1 = run_x0 + glyph_run.advance() as f64;
+            // Lines are drawn along the text, not the padding of the elements around it
+            let [gap_left, gap_right] = glyph_run.edge_gaps();
+            run_x0 += gap_left as f64;
+            run_x1 -= gap_right as f64;
             // Decorations stop at the cut. The marker itself is not decorated, as in Chrome.
             if let Some(cut) = cut {
                 let Some((x0, x1)) = cut.clamp(run_x0 as f32, run_x1 as f32) else {
@@ -547,6 +364,7 @@ pub(crate) fn draw_glyph_run(
 
 /// The layout-space box covered by a glyph run: its advance horizontally and the font's
 /// ascent/descent vertically.
+/// The content area of a glyph run: as wide as its text and as tall as its font.
 pub(crate) fn glyph_run_rect(glyph_run: &GlyphRun<'_, TextBrush>) -> Rect {
     let metrics = glyph_run.run().font_metrics();
     let x0 = glyph_run.offset() as f64;

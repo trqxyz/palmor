@@ -14,6 +14,7 @@ mod text;
 
 pub use crate::text::parley::{
     INLINE_BOX_CHAR, TextBrush, TextLayout, TextOffsetMap, TextOverflowCut, TextOverflowLayout,
+    block_axis_frame, content_area,
 };
 pub(crate) use crate::text::parley::{InlineLayoutBox, InlineLayoutBoxKind};
 pub use attributes::{Attribute, Attributes};
