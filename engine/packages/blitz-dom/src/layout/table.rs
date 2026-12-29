@@ -94,11 +94,13 @@ impl TableTreeWrapper<'_, '_> {
                 return None;
             };
             let floor = track.min.into_raw();
-            floors.push(if floor.tag() == taffy::CompactLength::LENGTH_TAG {
-                floor.value()
-            } else {
-                0.0
-            });
+            floors.push(
+                if track.max.is_auto() && floor.tag() == taffy::CompactLength::LENGTH_TAG {
+                    floor.value()
+                } else {
+                    0.0
+                },
+            );
             let max = track.max.into_raw();
             columns.push(match max.tag() {
                 taffy::CompactLength::LENGTH_TAG => ColumnWidth::Fixed(max.value()),

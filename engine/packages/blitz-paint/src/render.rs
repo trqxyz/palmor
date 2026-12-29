@@ -662,10 +662,6 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                 // If the element has a CSS `mask`, then push an isolation layer for the
                 // masked content. The mask is applied when the layer is popped below.
                 let mask_layer_pushed = cx.maybe_push_css_mask_layer(scene);
-                cx.draw_outline(scene);
-                if paints_own_box {
-                    cx.draw_outset_box_shadow(scene);
-                }
                 // `cx.transform` is mutated to apply scroll offsets while drawing content.
                 // Save it so that the mask can be drawn untransformed by scroll offsets.
                 let unscrolled_transform = cx.transform;
@@ -764,7 +760,6 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                         if paints_own_box {
                             cx.draw_border(scene);
                         }
-                        cx.draw_outline(scene);
                         cx.stroke_devtools(scene);
 
                         // TODO: allow layers with opacity to be unclipped (overflow: visible)
@@ -802,6 +797,10 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                                 cx.draw_children(scene, cx.transform, child_clip_rect);
                             },
                         );
+
+                        // Outlines go above the content, which can cover an inset one
+                        cx.transform = unscrolled_transform;
+                        cx.draw_outline(scene);
 
                         // Overlay scrollbars, drawn unscrolled above the
                         // clipped content.

@@ -38,7 +38,7 @@ fn doc() -> HtmlDocument {
 #[test]
 fn detached_node_does_not_keep_a_freed_layout_parent() {
     let mut doc = doc();
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
 
     let inline_id = doc
         .query_selector("#inline")
@@ -58,7 +58,7 @@ fn detached_node_does_not_keep_a_freed_layout_parent() {
 
     // Detach #inline but keep it alive, as script does with removeChild.
     doc.mutate().remove_node(inline_id);
-    doc.resolve(0.0);
+    doc.resolve_at_frame_time();
 
     // The old anonymous block is gone (or its slot now holds another node).
     // Either way #inline must not still claim it as its layout parent.

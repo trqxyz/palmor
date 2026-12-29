@@ -123,7 +123,8 @@ fn filter_and_backdrop_filter_layer_bounds() {
             _ => None,
         })
         .expect("filter layer");
-    assert_eq!(f_layer.clip.to_svg(), "M-12,-12 L72,-12 L72,72 L-12,72 Z");
+    // A layer that doesn't clip its overflow reaches the edges of the viewport
+    assert_eq!(f_layer.clip.to_svg(), "M-30,-30 L90,-30 L90,90 L-30,90 Z");
 
     let pop_idx = f_scene.commands[idx..]
         .iter()
