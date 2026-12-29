@@ -63,7 +63,7 @@ mod imp {
             E(rt, c)
         }
         fn jobs(&self) {
-            while let Ok(true) = self.0.execute_pending_job() {}
+            let _ = self.1.with(|c| c.drain_jobs().map_err(|_| ()));
         }
     }
     impl super::Engine for E {

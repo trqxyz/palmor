@@ -1,0 +1,247 @@
+{
+ "machine": {
+  "cpu": "AMD Ryzen 5 7500F 6-Core Processor",
+  "gpu": "Advanced Micro Devices, Inc. [AMD/ATI] Navi 21 [Radeon RX 6900 XT] (rev c0)",
+  "kernel": "7.3.8-1-cachyos",
+  "os": "CachyOS",
+  "governor": "",
+  "mesa": "3:26.3.2-1",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "ram_kb": 32211300,
+  "date": "2026-12-29 18:59"
+ },
+ "runs": 5,
+ "engines": {
+  "boa": {
+   "binary_bytes": 8613144,
+   "tasks": {
+    "compute.js": {
+     "start_ms": 0.29,
+     "load_ms": 0.422,
+     "context_kb": 2676,
+     "end_kb": 15272,
+     "fns": {
+      "loop": {
+       "ms": 37.195,
+       "result": 42
+      },
+      "sort": {
+       "ms": 74.982,
+       "result": 3833344
+      },
+      "json": {
+       "ms": 93.81,
+       "result": 10000
+      },
+      "string": {
+       "ms": 14.085,
+       "result": 168890
+      },
+      "map": {
+       "ms": 22.781,
+       "result": 487497500
+      },
+      "host": {
+       "ms": 15.469,
+       "result": 200000
+      }
+     }
+    },
+    "ui-preact.js": {
+     "start_ms": 0.292,
+     "load_ms": 4.871,
+     "context_kb": 2649,
+     "end_kb": 32101,
+     "fns": {
+      "create": {
+       "ms": 251.473,
+       "result": 9780
+      },
+      "update": {
+       "ms": 215.808,
+       "result": 9880
+      },
+      "clear": {
+       "ms": 5.928,
+       "result": 0
+      }
+     }
+    },
+    "ui-react.js": {
+     "start_ms": 0.296,
+     "load_ms": 114.777,
+     "context_kb": 2905,
+     "end_kb": 36377,
+     "fns": {
+      "create": {
+       "ms": 265.701,
+       "result": 9780
+      },
+      "update": {
+       "ms": 59.775,
+       "result": 9780
+      },
+      "clear": {
+       "ms": 21.752,
+       "result": 0
+      }
+     }
+    }
+   }
+  },
+  "quickjs": {
+   "binary_bytes": 1698616,
+   "tasks": {
+    "compute.js": {
+     "start_ms": 0.177,
+     "load_ms": 0.102,
+     "context_kb": 972,
+     "end_kb": 4557,
+     "fns": {
+      "loop": {
+       "ms": 22.257,
+       "result": 42
+      },
+      "sort": {
+       "ms": 19.101,
+       "result": 3833344
+      },
+      "json": {
+       "ms": 15.36,
+       "result": 10000
+      },
+      "string": {
+       "ms": 6.946,
+       "result": 168890
+      },
+      "map": {
+       "ms": 9.438,
+       "result": 487497500
+      },
+      "host": {
+       "ms": 12.571,
+       "result": 200000
+      }
+     }
+    },
+    "ui-preact.js": {
+     "start_ms": 0.19,
+     "load_ms": 0.954,
+     "context_kb": 936,
+     "end_kb": 17544,
+     "fns": {
+      "create": {
+       "ms": 52.483,
+       "result": 9780
+      },
+      "update": {
+       "ms": 37.194,
+       "result": 9880
+      },
+      "clear": {
+       "ms": 1.913,
+       "result": 0
+      }
+     }
+    },
+    "ui-react.js": {
+     "start_ms": 0.152,
+     "load_ms": 12.07,
+     "context_kb": 941,
+     "end_kb": 20425,
+     "fns": {
+      "create": {
+       "ms": 56.634,
+       "result": 9780
+      },
+      "update": {
+       "ms": 13.345,
+       "result": 9780
+      },
+      "clear": {
+       "ms": 8.631,
+       "result": 0
+      }
+     }
+    }
+   }
+  },
+  "v8": {
+   "binary_bytes": 49794480,
+   "tasks": {
+    "compute.js": {
+     "start_ms": 4.514,
+     "load_ms": 0.126,
+     "context_kb": 9241,
+     "end_kb": 37732,
+     "fns": {
+      "loop": {
+       "ms": 2.603,
+       "result": 42
+      },
+      "sort": {
+       "ms": 8.421,
+       "result": 3833344
+      },
+      "json": {
+       "ms": 2.824,
+       "result": 10000
+      },
+      "string": {
+       "ms": 2.932,
+       "result": 168890
+      },
+      "map": {
+       "ms": 5.549,
+       "result": 487497500
+      },
+      "host": {
+       "ms": 2.981,
+       "result": 200000
+      }
+     }
+    },
+    "ui-preact.js": {
+     "start_ms": 4.484,
+     "load_ms": 0.678,
+     "context_kb": 9370,
+     "end_kb": 120281,
+     "fns": {
+      "create": {
+       "ms": 7.643,
+       "result": 9780
+      },
+      "update": {
+       "ms": 3.178,
+       "result": 9880
+      },
+      "clear": {
+       "ms": 0.268,
+       "result": 0
+      }
+     }
+    },
+    "ui-react.js": {
+     "start_ms": 4.568,
+     "load_ms": 10.016,
+     "context_kb": 9422,
+     "end_kb": 123093,
+     "fns": {
+      "create": {
+       "ms": 4.334,
+       "result": 9780
+      },
+      "update": {
+       "ms": 0.715,
+       "result": 9780
+      },
+      "clear": {
+       "ms": 2.372,
+       "result": 0
+      }
+     }
+    }
+   }
+  }
+ }
+}

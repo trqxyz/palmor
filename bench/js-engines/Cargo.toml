@@ -13,8 +13,8 @@ v8 = ["dep:v8"]
 
 [dependencies]
 boa_engine = { version = "0.22", git = "https://github.com/DioxusLabs/boa", rev = "781f6b1329e340febcc1ef38e760e717b3f322cd", features = ["annex-b"], optional = true }
-rquickjs = { version = "*", optional = true }
-v8 = { version = "*", optional = true }
+rquickjs = { version = "0.15", optional = true }
+v8 = { version = "158", optional = true }
 
 [profile.release]
 lto = true
