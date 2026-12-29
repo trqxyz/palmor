@@ -78,6 +78,7 @@ mod input_colors;
 mod input_text_align;
 mod interaction_state_canonicalization;
 mod interaction_state_teardown;
+mod keyboard_activation;
 mod keypress;
 mod label_interaction_state;
 mod lang_attribute;

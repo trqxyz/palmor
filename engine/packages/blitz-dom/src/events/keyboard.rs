@@ -134,6 +134,13 @@ pub(crate) fn handle_key_or_input_event(
         }
     }
 
+    if let KeyboardOrTextInputEvent::KeyPress(event) = &event
+        && let Some(node_id) = doc.focus_node_id
+        && handle_activation_keydown(doc, node_id, event, timestamp)
+    {
+        return;
+    }
+
     if let KeyboardOrTextInputEvent::KeyDown(key_event)
     | KeyboardOrTextInputEvent::KeyPress(key_event) = &event
     {
@@ -367,6 +374,99 @@ pub(crate) fn handle_before_input_event(
         }
     }
     doc.finish_ime_commit(target, event, timestamp);
+}
+
+/// Whether Enter and Space activate the element, as `(enter, space)`. Browsers activate on
+/// Enter's keydown and Space's keyup, with a click whose default action does the rest.
+fn activation_keys(doc: &BaseDocument, node_id: NodeId) -> (bool, bool) {
+    let Some(el) = doc.get_node(node_id).and_then(|node| node.element_data()) else {
+        return (false, false);
+    };
+    // A text input needs its keys, whatever its `type` attribute says
+    if el.text_input_data().is_some() {
+        return (false, false);
+    }
+    if el.can_be_disabled() && el.has_attr(local_name!("disabled")) {
+        return (false, false);
+    }
+
+    match el.name.local {
+        local_name!("button") => (true, true),
+        local_name!("summary") => {
+            let toggles = doc.summarized_details(node_id).is_some();
+            (toggles, toggles)
+        }
+        local_name!("input") => match el.attr(local_name!("type")) {
+            Some("submit" | "reset" | "button" | "image") => (true, true),
+            Some("checkbox" | "radio") => (false, true),
+            _ => (false, false),
+        },
+        _ => (el.is_link(), false),
+    }
+}
+
+fn is_space(event: &BlitzKeyEvent) -> bool {
+    matches!(&event.key, Key::Character(c) if c == " ")
+}
+
+fn dispatch_activation_click(
+    doc: &mut BaseDocument,
+    node_id: NodeId,
+    mods: Modifiers,
+    timestamp: Timestamp,
+) {
+    // A key press ends any run of mouse clicks, so this click can't make a `dblclick`
+    doc.click_count = 0;
+    let click = doc.nodes[node_id].synthetic_click_event(mods);
+    doc.queue_ua_event(node_id, click, timestamp);
+}
+
+/// Returns whether the keydown was used to activate the focused element
+fn handle_activation_keydown(
+    doc: &mut BaseDocument,
+    node_id: NodeId,
+    event: &BlitzKeyEvent,
+    timestamp: Timestamp,
+) -> bool {
+    if !event.state.is_pressed() || event.is_composing {
+        return false;
+    }
+
+    let (enter, space) = activation_keys(doc, node_id);
+    if enter && event.key == Key::Named(NamedKey::Enter) {
+        dispatch_activation_click(doc, node_id, event.modifiers, timestamp);
+        return true;
+    }
+    if space && is_space(event) {
+        doc.space_activation_target = Some(node_id);
+        return true;
+    }
+    false
+}
+
+/// Releasing Space ends the press armed by its keydown, which activates the element unless
+/// the keyup was cancelled
+pub(crate) fn handle_keyup(
+    doc: &mut BaseDocument,
+    target: NodeId,
+    event: &BlitzKeyEvent,
+    default_prevented: bool,
+    timestamp: Timestamp,
+) {
+    if !is_space(event) {
+        return;
+    }
+
+    // Any focus change disarms Space, so only the element that kept the focus matches
+    let armed = doc.space_activation_target.take();
+    if default_prevented || armed != Some(target) {
+        return;
+    }
+    // It may have been disabled while Space was held
+    let (_, space) = activation_keys(doc, target);
+    if space {
+        dispatch_activation_click(doc, target, event.modifiers, timestamp);
+    }
 }
 
 impl BaseDocument {
