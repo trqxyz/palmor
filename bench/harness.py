@@ -150,10 +150,10 @@ def intervals_ms(reply):
 
 
 def run_app(comp, cmd, *, idle=0.0, click=None, clicks=0, scroll=0, animate=0, shot=None,
-            env=None, cwd=None, timeout=20000, min_px=200):
+            env=None, cwd=None, timeout=20000, min_px=200, marker=MARKER):
     """Launch once and measure. Returns a dict of raw numbers; `error` is set on failure."""
     out = {}
-    assert comp.ask(f"wait_color {MARKER} {min_px} {timeout}") == "armed"
+    assert comp.ask(f"wait_color {marker} {min_px} {timeout}") == "armed"
     start = time.monotonic_ns()
     proc = subprocess.Popen(cmd, env={**comp.env, **(env or {})}, cwd=cwd, start_new_session=True,
                             stdout=subprocess.DEVNULL, stderr=subprocess.PIPE if shot else subprocess.DEVNULL)
