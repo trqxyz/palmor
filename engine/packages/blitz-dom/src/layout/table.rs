@@ -28,6 +28,7 @@ use taffy::{
 
 use crate::BaseDocument;
 use crate::layout::LayoutPassState;
+use crate::node::SpecialElementData;
 
 use super::damage::{CONSTRUCT_BOX, CONSTRUCT_DESCENDENT, CONSTRUCT_FC};
 use super::resolve_calc_value;
@@ -1358,6 +1359,94 @@ fn collect_table_cells(
         DisplayInside::None => {
             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
             // Ignore
+        }
+    }
+}
+
+impl TableContext {
+    /// How far the border box of a cell reaches outside of its grid area on each side. In the
+    /// collapsed borders model, that is to the middle of the borders around it, which are laid
+    /// out as gutters.
+    pub(crate) fn cell_outset(&self) -> taffy::Size<f32> {
+        match self.border_collapse {
+            BorderCollapse::Separate => taffy::Size::ZERO,
+            BorderCollapse::Collapse => self.style.gap.map(|gap| {
+                gap.map_or(0.0, |gap| {
+                    gap.resolve_or_zero(None, resolve_calc_value) / 2.0
+                })
+            }),
+        }
+    }
+}
+
+impl BaseDocument {
+    /// Give the rows and row groups of a table, which take no part in its layout, the size and
+    /// position that scripts expect to find.
+    pub(crate) fn set_table_row_layouts(&mut self, table_id: NodeId, table: &TableContext) {
+        let grid_info = table.computed_grid_info.borrow();
+        let Some(grid_info) = &*grid_info else {
+            return;
+        };
+        let outset = table.cell_outset();
+        let columns = &grid_info.columns.positions;
+        let (Some(first), Some(last)) = (columns.first(), columns.last()) else {
+            return;
+        };
+        let (left, right) = (
+            first.start.min(last.start) - outset.width,
+            first.end.max(last.end) + outset.width,
+        );
+        let row_tracks = grid_info
+            .rows
+            .positions
+            .iter()
+            .skip(grid_info.rows.negative_implicit_tracks as usize);
+
+        let mut set_layout = |node_id: NodeId, top: f32, bottom: f32| {
+            let Some(node) = self.nodes.get_mut(node_id) else {
+                return;
+            };
+            node.layout_parent.set(Some(table_id));
+            let layout = node.unrounded_layout_mut();
+            layout.location = taffy::Point { x: left, y: top };
+            layout.size = taffy::Size {
+                width: right - left,
+                height: bottom - top,
+            };
+        };
+        let mut group: Option<(NodeId, f32, f32)> = None;
+        for (row, track) in table.rows.iter().zip(row_tracks) {
+            let (top, bottom) = (track.start - outset.height, track.end + outset.height);
+            set_layout(row.node_id, top, bottom);
+            match (&mut group, row.group) {
+                (Some((id, _, end)), Some(row_group)) if *id == row_group => *end = bottom,
+                (_, row_group) => {
+                    if let Some((id, start, end)) = group.take() {
+                        set_layout(id, start, end);
+                    }
+                    group = row_group.map(|id| (id, top, bottom));
+                }
+            }
+        }
+        if let Some((id, start, end)) = group {
+            set_layout(id, start, end);
+        }
+    }
+
+    /// See [`TableContext::cell_outset`]. Zero for everything but table cells.
+    pub(crate) fn table_cell_outset(&self, node_id: NodeId) -> taffy::Size<f32> {
+        let node = &self.nodes[node_id];
+        let is_cell = node
+            .display_style()
+            .is_some_and(|display| display.inside() == DisplayInside::TableCell);
+        let table = node
+            .layout_parent
+            .get()
+            .filter(|_| is_cell)
+            .and_then(|id| self.nodes.get(id)?.element_data());
+        match table.map(|table| &table.special_data) {
+            Some(SpecialElementData::TableRoot(table)) => table.cell_outset(),
+            _ => taffy::Size::ZERO,
         }
     }
 }

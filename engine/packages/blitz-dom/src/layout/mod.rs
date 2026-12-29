@@ -657,6 +657,9 @@ impl LayoutPassState<'_> {
                     // Absolutely positioned children take no part in the table grid. Their
                     // static position is the top-left of the table's content box.
                     let context = table_wrapper.ctx;
+                    if inputs.run_mode == RunMode::PerformLayout {
+                        self.set_table_row_layouts(dom_node_id(node_id), &context);
+                    }
                     if inputs.run_mode == RunMode::PerformLayout && !context.oof_children.is_empty()
                     {
                         let style = &context.style;

@@ -329,3 +329,31 @@ fn spaces_at_inline_edges() {
     let (removed_width, _) = gap(&format!("z {span} x</span><i id=b>y</i>"));
     assert_near(removed_width, width);
 }
+
+/// Rows and row groups reach from the first to the last column. With collapsed borders, boxes
+/// meet in the middle of the borders.
+#[test]
+fn table_rows_have_rectangles() {
+    for (model, border, step) in [
+        ("separate; border-spacing: 4px", 4.0, 4.0),
+        ("collapse", 1.0, 0.0),
+    ] {
+        let doc = doc_of(&format!(
+            "<style>td {{ border: 2px solid; padding: 0; width: 30px; height: 20px }}</style>
+             <table style='border-collapse: {model}'><tbody id=g>
+             <tr id=r><td id=a><td id=b></tr><tr id=s><td id=c><td></tr></tbody></table>"
+        ));
+        let [a, b, c, row, next, group] =
+            ["#a", "#b", "#c", "#r", "#s", "#g"].map(|selector| rect(&doc, selector));
+        assert_near(a[0], border);
+        assert_near(b[0], a[0] + a[2] + step);
+        assert_near(c[1], a[1] + a[3] + step);
+        assert_eq!(row, [a[0], a[1], b[0] + b[2] - a[0], a[3]], "{model}");
+        assert_near(next[1], c[1]);
+        assert_eq!(
+            group,
+            [a[0], a[1], row[2], next[1] + next[3] - a[1]],
+            "{model}"
+        );
+    }
+}

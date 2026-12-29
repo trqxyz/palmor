@@ -3327,7 +3327,13 @@ impl BaseDocument {
             pos.y += node.unrounded_layout().location.y - scroll_y;
             current = node.containing_block();
         }
-        (pos, *self.nodes[node_id].unrounded_layout())
+        let mut layout = *self.nodes[node_id].unrounded_layout();
+        let outset = self.table_cell_outset(node_id);
+        pos.x -= outset.width;
+        pos.y -= outset.height;
+        layout.size.width += outset.width * 2.0;
+        layout.size.height += outset.height * 2.0;
+        (pos, layout)
     }
 
     /// The page scroll to take off a node's position to get client coordinates. Zero for a
