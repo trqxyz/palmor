@@ -341,6 +341,8 @@ struct BlockItem {
     /// Compressible replaced items resolve an auto width to their intrinsic size rather than
     /// being stretch-sized <https://www.w3.org/TR/CSS22/visudet.html#block-replaced-width>
     is_compressible_replaced: bool,
+    /// Whether an automatic width is `fit-content`, as that of buttons is
+    auto_width_is_fit_content: bool,
 
     /// For compressible replaced items, the cap on their min-content contribution from a
     /// percentage `width` or `max-width` resolved against zero
@@ -990,6 +992,7 @@ fn generate_item_list(
                 order: order as u32,
                 is_table,
                 is_compressible_replaced,
+                auto_width_is_fit_content: child_style.auto_width_is_fit_content(),
                 min_content_width_cap,
                 is_in_same_bfc,
                 #[cfg(feature = "float_layout")]
@@ -1476,7 +1479,7 @@ fn perform_final_layout_on_in_flow_children<Tree: LayoutBlockContainer>(
                     children_margins_adjoin_own_edges,
                     parent_size,
                     is_stretch,
-                    non_stretch_justify_self.is_some(),
+                    non_stretch_justify_self.is_some() || (item.auto_width_is_fit_content && !is_stretch),
                 ),
                 known_dimensions_are_definite: Size { width: true, height: true },
                 parent_size,

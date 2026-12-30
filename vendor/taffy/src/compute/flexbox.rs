@@ -55,6 +55,8 @@ struct FlexItem {
     overflow: Point<Overflow>,
     /// The contain style of the item
     contain: Contain,
+    /// Whether the item is a picture or the like, whose size can depend on that of the container
+    is_compressible_replaced: bool,
     /// The width of the scrollbars (if it has any)
     scrollbar_width: f32,
     /// The flex shrink style of the item
@@ -435,6 +437,15 @@ fn compute_preliminary(tree: &mut impl LayoutFlexboxContainer, node: NodeId, inp
             .main(constants.dir)
             .resolve_or_zero(Some(inner_container_size), |val, basis| tree.calc(val, basis));
         constants.gap.set_main(constants.dir, new_gap);
+
+        drop(style);
+
+        // A picture with a ratio but no size adds nothing to the container, but fills it
+        for line in flex_lines.iter_mut() {
+            if line.items.iter().any(|item| item.is_compressible_replaced && item.size.main(constants.dir).is_none()) {
+                determine_flex_base_size(tree, &constants, available_space, line.items);
+            }
+        }
     }
 
     // If only the container's main size has been requested then we are done, as nothing below changes it. This
@@ -900,6 +911,7 @@ fn generate_anonymous_flex_items(
                     .resolve_self_relative(child_style.direction(), constants.layout_direction, constants.is_column),
                 overflow: child_style.overflow(),
                 contain: child_style.contain(),
+                is_compressible_replaced: child_style.is_compressible_replaced(),
                 scrollbar_width: child_style.scrollbar_width(),
                 flex_grow: child_style.flex_grow(),
                 flex_shrink: child_style.flex_shrink(),
@@ -1187,6 +1199,12 @@ fn determine_flex_base_size(
                     ),
                 )
                 .with_cross(dir, cross_axis_available_space);
+
+            // A picture with a ratio but no size fills the container
+            let mut child_parent_size = child_parent_size;
+            if child.is_compressible_replaced {
+                child_parent_size.set_main(dir, constants.node_inner_size.main(dir));
+            }
 
             debug_log!("COMPUTE CHILD BASE SIZE:");
             break 'flex_basis tree.measure_child_size(

@@ -33,6 +33,12 @@ pub trait BlockItemStyle: CoreStyle {
         false
     }
 
+    /// Whether an automatic width is `fit-content`, as that of buttons is
+    #[inline(always)]
+    fn auto_width_is_fit_content(&self) -> bool {
+        false
+    }
+
     /// How an out-of-flow (absolutely positioned) child is aligned in the block axis of its
     /// static-position rectangle (`align-self`). `None` corresponds to `normal`/`auto`.
     #[inline(always)]
