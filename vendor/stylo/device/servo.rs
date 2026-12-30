@@ -433,7 +433,12 @@ impl Device {
             return supports_dark_mode;
         }
 
-        // If either both or none are supported, then use the preferred color scheme
+        // palmor: `color-scheme: normal` is light, as in Chromium and as our canvas
+        if !supports_dark_mode {
+            return false;
+        }
+
+        // If both are supported, then use the preferred color scheme
         // to determine whether the user wants dark mode.
         return self.color_scheme() == PrefersColorScheme::Dark;
     }
@@ -451,7 +456,7 @@ impl Device {
         // <https://www.w3.org/TR/css-color-4/#css-system-colors>
         if self.is_dark_color_scheme(color_scheme_flags) {
             match system_color {
-                SystemColor::Accentcolor => srgb(10, 132, 255),
+                SystemColor::Accentcolor => srgb(0, 117, 255),
                 SystemColor::Accentcolortext => srgb(255, 255, 255),
                 SystemColor::Activetext => srgb(255, 0, 0),
                 SystemColor::Linktext => srgb(158, 158, 255),
@@ -470,7 +475,7 @@ impl Device {
                 | SystemColor::Threedface
                 | SystemColor::Threedhighlight
                 | SystemColor::Threedlightshadow => srgb(107, 107, 107),
-                SystemColor::Buttontext => srgb(245, 245, 245),
+                SystemColor::Buttontext => srgb(255, 255, 255),
                 SystemColor::Canvas
                 // Deprecated system colors (CSS Color 4) mapped to Canvas.
                 | SystemColor::Activecaption
@@ -480,30 +485,30 @@ impl Device {
                 | SystemColor::Infobackground
                 | SystemColor::Menu
                 | SystemColor::Scrollbar
-                | SystemColor::Window => srgb(30, 30, 30),
+                | SystemColor::Window => srgb(18, 18, 18),
                 SystemColor::Canvastext
                 // Deprecated system colors (CSS Color 4) mapped to Canvastext.
                 | SystemColor::Captiontext
                 | SystemColor::Infotext
                 | SystemColor::Menutext
-                | SystemColor::Windowtext => srgb(232, 232, 232),
-                SystemColor::Field => srgb(45, 45, 45),
-                SystemColor::Fieldtext => srgb(240, 240, 240),
+                | SystemColor::Windowtext => srgb(255, 255, 255),
+                SystemColor::Field => srgb(59, 59, 59),
+                SystemColor::Fieldtext => srgb(255, 255, 255),
                 SystemColor::Graytext
                 // Deprecated system colors (CSS Color 4) mapped to Graytext.
-                | SystemColor::Inactivecaptiontext => srgb(155, 155, 155),
-                SystemColor::Highlight => srgb(38, 79, 120),
+                | SystemColor::Inactivecaptiontext => srgb(128, 128, 128),
+                SystemColor::Highlight => srgb(0, 65, 198),
                 SystemColor::Highlighttext => srgb(255, 255, 255),
-                SystemColor::Mark => srgb(102, 92, 0),
-                SystemColor::Marktext => srgb(255, 255, 255),
+                SystemColor::Mark => srgb(255, 255, 0),
+                SystemColor::Marktext => srgb(0, 0, 0),
                 SystemColor::Selecteditem => srgb(153, 200, 255),
                 SystemColor::Selecteditemtext => srgb(59, 59, 59),
             }
         } else {
             match system_color {
-                SystemColor::Accentcolor => srgb(0, 102, 204),
+                SystemColor::Accentcolor => srgb(0, 117, 255),
                 SystemColor::Accentcolortext => srgb(255, 255, 255),
-                SystemColor::Activetext => srgb(238, 0, 0),
+                SystemColor::Activetext => srgb(255, 0, 0),
                 SystemColor::Linktext => srgb(0, 0, 238),
                 SystemColor::Visitedtext => srgb(85, 26, 139),
                 SystemColor::Buttonborder
@@ -512,14 +517,14 @@ impl Device {
                 | SystemColor::Inactiveborder
                 | SystemColor::Threeddarkshadow
                 | SystemColor::Threedshadow
-                | SystemColor::Windowframe => srgb(169, 169, 169),
+                | SystemColor::Windowframe => srgb(0, 0, 0),
                 SystemColor::Buttonface
                 // Deprecated system colors (CSS Color 4) mapped to Buttonface.
                 | SystemColor::Buttonhighlight
                 | SystemColor::Buttonshadow
                 | SystemColor::Threedface
                 | SystemColor::Threedhighlight
-                | SystemColor::Threedlightshadow => srgb(220, 220, 220),
+                | SystemColor::Threedlightshadow => srgb(239, 239, 239),
                 SystemColor::Buttontext => srgb(0, 0, 0),
                 SystemColor::Canvas
                 // Deprecated system colors (CSS Color 4) mapped to Canvas.
@@ -541,12 +546,12 @@ impl Device {
                 SystemColor::Fieldtext => srgb(0, 0, 0),
                 SystemColor::Graytext
                 // Deprecated system colors (CSS Color 4) mapped to Graytext.
-                | SystemColor::Inactivecaptiontext => srgb(109, 109, 109),
+                | SystemColor::Inactivecaptiontext => srgb(128, 128, 128),
                 SystemColor::Highlight => srgb(0, 65, 198),
-                SystemColor::Highlighttext => srgb(0, 0, 0),
+                SystemColor::Highlighttext => srgb(255, 255, 255),
                 SystemColor::Mark => srgb(255, 255, 0),
                 SystemColor::Marktext => srgb(0, 0, 0),
-                SystemColor::Selecteditem => srgb(0, 102, 204),
+                SystemColor::Selecteditem => srgb(25, 103, 210),
                 SystemColor::Selecteditemtext => srgb(255, 255, 255),
             }
         }
