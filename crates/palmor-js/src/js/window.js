@@ -44,13 +44,13 @@ class Document extends Node {
     createElement(name) {
         name = String(name).toLowerCase();
         if (!/^[a-z_][^\s/>]*$/i.test(name)) throw new DOMException(`"${name}" is not a valid tag name`, "InvalidCharacterError");
-        const el = wrap(n.createElement(name, HTML_NS));
+        const el = make(n.createHtml(name), htmlClass(name), false, name, HTML_NS);
         if (name === "script") el.$made = true;
         if (customCount && byName.has(name)) upgrade(el);
         return el;
     }
     createElementNS(ns, name) { return ns === HTML_NS || !ns ? this.createElement(name) : wrap(n.createElement(String(name), String(ns))); }
-    createTextNode(s) { return wrap(n.createText(String(s))); }
+    createTextNode(s) { return make(n.createText(String(s)), Text, false); }
     createComment(s) { return wrap(n.createComment(String(s))); }
     createDocumentFragment() { return wrap(n.createElement("#document-fragment", HTML_NS)); }
     createAttribute(name) { return { name, value: "" }; }

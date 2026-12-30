@@ -89,7 +89,8 @@ fn ids(list: impl IntoIterator<Item = NodeId>) -> Vec<Id> {
     list.into_iter().map(Id).collect()
 }
 
-fn html_name(local: &str) -> QualName {
+/// The name of an attribute
+fn attr_name(local: &str) -> QualName {
     QualName::new(None, markup5ever::ns!(), LocalName::from(local))
 }
 
@@ -349,7 +350,7 @@ fn set_value(doc: &mut BaseDocument, id: NodeId, value: &str) {
             .iter()
             .find(is_value)
             .map(|a| a.value.clone());
-        doc.mutate().set_attribute(id, html_name("value"), value);
+        doc.mutate().set_attribute(id, attr_name("value"), value);
         if let Some(element) = doc.get_node_mut(id).and_then(|n| n.element_data_mut()) {
             match (old, element.attrs.iter().position(|a| is_value(&a))) {
                 (Some(old), Some(i)) => element.attrs[i].value = old,
@@ -371,7 +372,7 @@ fn set_value(doc: &mut BaseDocument, id: NodeId, value: &str) {
         let text = m.create_text_node(value);
         m.append_children(id, &[text]);
     } else {
-        doc.mutate().set_attribute(id, html_name("value"), value);
+        doc.mutate().set_attribute(id, attr_name("value"), value);
     }
 }
 
@@ -541,7 +542,18 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
             let name = QualName::new(None, Namespace::from(ns), LocalName::from(name));
             Id(s.doc.borrow_mut().mutate().create_element(name, vec![]))
         };
-        createText = |s, text: String| Id(s.doc.borrow_mut().mutate().create_text_node(&text));
+        // These two are for a caller that makes the wrapper without calling `wrap`
+        createHtml = |s, name: String| {
+            let name = QualName::new(None, markup5ever::ns!(html), LocalName::from(name));
+            let id = s.doc.borrow_mut().mutate().create_element(name, vec![]);
+            s.wrapped.borrow_mut().insert(id);
+            Id(id)
+        };
+        createText = |s, text: String| {
+            let id = s.doc.borrow_mut().mutate().create_text_node(&text);
+            s.wrapped.borrow_mut().insert(id);
+            Id(id)
+        };
         createComment = |s, text: String| Id(s.doc.borrow_mut().mutate().create_comment_node(&text));
         clone = |s, id: Id, deep: bool| {
             enum Source { Element(QualName, Vec<blitz_dom::Attribute>), Text(String), Comment(String) }
@@ -596,6 +608,21 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
                 None => doc.mutate().append_children(parent.0, &nodes),
             }
         };
+        // The common case of inserting: one node, which is not in a tree yet and is no fragment.
+        // Returns whether it is in the document now, or -1 if this is another case.
+        insertNew = |s, parent: Id, id: Id, before: MaybeId| {
+            let mut doc = s.doc.borrow_mut();
+            let is_new = doc.get_node(id.0).is_some_and(|n| n.parent.is_none() && !is_fragment(n));
+            if !is_new || ancestors(&doc, parent.0).any(|a| a == id.0) {
+                return -1;
+            }
+            s.tree_changed();
+            match before.0 {
+                Some(anchor) => doc.mutate().insert_nodes_before(anchor, &[id.0]),
+                None => doc.mutate().append_children(parent.0, &[id.0]),
+            }
+            i32::from(doc.get_node(id.0).is_some_and(|n| n.flags.is_in_document()))
+        };
         remove = |s, id: Id| {
             s.tree_changed();
             s.doc.borrow_mut().mutate().remove_node(id.0)
@@ -608,10 +635,29 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
             MaybeId(doc.get_node(id.0).and_then(|n| n.children.iter().copied().filter(is_element).nth(i)))
         };
         text = |s, id: Id| s.doc.borrow().get_node(id.0).map(|n| n.text_content()).unwrap_or_default();
-        soleText = |s, id: Id| {
-            let doc = s.doc.borrow();
-            let only = doc.get_node(id.0).filter(|n| n.children.len() == 1).map(|n| n.children[0]);
-            MaybeId(only.filter(|c| doc.get_node(*c).is_some_and(|n| matches!(n.data, NodeData::Text(_)))))
+        // Sets the text of a node without children, or with only a text node that no script holds
+        // (replacing that node is indistinguishable from changing it). Returns whether it could.
+        setSoleText = |s, id: Id, text: String| {
+            let mut doc = s.doc.borrow_mut();
+            let Some(node) = doc.get_node(id.0) else { return false };
+            match node.children[..] {
+                [] if text.is_empty() => true,
+                [] => {
+                    s.tree_changed();
+                    let mut mutator = doc.mutate();
+                    let child = mutator.create_text_node(&text);
+                    mutator.append_children(id.0, &[child]);
+                    true
+                }
+                [only] if !text.is_empty()
+                    && !s.wrapped.borrow().contains(&only)
+                    && doc.get_node(only).is_some_and(|n| matches!(n.data, NodeData::Text(_))) =>
+                {
+                    doc.mutate().set_node_text(only, &text);
+                    true
+                }
+                _ => false,
+            }
         };
         data = |s, id: Id| match s.doc.borrow().get_node(id.0).map(|n| &n.data) {
             Some(NodeData::Text(t)) => t.content.clone(),
@@ -629,9 +675,9 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
         };
         setAttr = |s, id: Id, name: String, value: String| {
             if name == "class" { s.tree_changed(); }
-            s.doc.borrow_mut().mutate().set_attribute(id.0, html_name(&name), &value)
+            s.doc.borrow_mut().mutate().set_attribute(id.0, attr_name(&name), &value)
         };
-        removeAttr = |s, id: Id, name: String| s.doc.borrow_mut().mutate().clear_attribute(id.0, html_name(&name));
+        removeAttr = |s, id: Id, name: String| s.doc.borrow_mut().mutate().clear_attribute(id.0, attr_name(&name));
 
         byId = |s, id: String| MaybeId(s.doc.borrow().get_element_by_id(&id));
         query = |s, id: Id, selector: String| OrNull(s.doc.borrow().query_selector_in(id.0, &selector).ok().map(MaybeId));
@@ -917,7 +963,7 @@ fn styles<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
                 doc.style_attr_set_property(&old, &name, &value, important)
             };
             if let Some(new) = new.filter(|new| *new != old) {
-                doc.mutate().set_attribute(id.0, html_name("style"), &new);
+                doc.mutate().set_attribute(id.0, attr_name("style"), &new);
             }
         };
         computed = |s, id: Id, pseudo: u8, name: String| {

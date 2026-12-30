@@ -659,3 +659,75 @@ fn modal_dialogs_and_popovers() {
         json!(["out", ["open", "closed"]]),
     );
 }
+
+#[test]
+fn created_elements_are_html() {
+    let mut p = page("<table><tbody id=body></tbody></table>");
+    p.run("const tr = document.createElement('tr'), td = document.createElement('td'); td.textContent = 'x'; tr.append(td); body.append(tr)");
+    p.frame();
+    p.eq(
+        "[tr, td].map((e) => [e.namespaceURI, e.constructor.name, getComputedStyle(e).display])",
+        json!([
+            [
+                "http://www.w3.org/1999/xhtml",
+                "HTMLTableRowElement",
+                "table-row"
+            ],
+            [
+                "http://www.w3.org/1999/xhtml",
+                "HTMLTableCellElement",
+                "table-cell"
+            ]
+        ]),
+    );
+    p.eq("body.innerHTML", "<tr><td>x</td></tr>");
+}
+
+#[test]
+fn text_content_replaces_children() {
+    let mut p = page("<p id=a>one</p><p id=b>x<b>y</b></p><p id=c></p>");
+    p.run("const held = a.firstChild; a.textContent = 'two'");
+    p.eq(
+        "[held.data, held.parentNode, a.firstChild.data, a.firstChild === held]",
+        json!(["one", null, "two", false]),
+    );
+    p.run("b.textContent = 'z'; c.textContent = ''; c.textContent = 'new'");
+    p.eq(
+        "[b.innerHTML, b.childNodes.length, c.innerHTML]",
+        json!(["z", 1, "new"]),
+    );
+    p.run("c.textContent = ''");
+    p.eq("c.childNodes.length", 0);
+    p.run("const seen = []; const o = new MutationObserver((r) => seen.push(...r)); o.observe(c, { childList: true }); c.textContent = 'w'");
+    p.eq(
+        "seen.concat(o.takeRecords()).map((r) => r.addedNodes[0].data)",
+        json!(["w"]),
+    );
+}
+
+#[test]
+fn wrappers_live_as_long_as_their_tree() {
+    let mut p = page("<div id=box></div>");
+    p.run("{ const a = document.createElement('p'), b = document.createElement('b'); b.mark = 1; a.append(b); window.a = a; }");
+    p.js.collect_garbage();
+    p.eq("a.firstChild.mark", 1);
+    p.run("box.append(a); a = null");
+    p.js.collect_garbage();
+    p.eq("box.firstChild.firstChild.mark", 1);
+    p.run("window.a = box.firstChild; a.remove()");
+    p.js.collect_garbage();
+    p.eq("a.firstChild.mark", 1);
+    p.run("const outer = document.createElement('div'); outer.append(a); a = null");
+    p.js.collect_garbage();
+    p.eq("outer.firstChild.firstChild.mark", 1);
+}
+
+#[test]
+fn a_node_cannot_be_put_into_itself() {
+    let mut p = page("");
+    p.run("const x = document.createElement('div'), y = document.createElement('div'); x.append(y); const tried = [x, y].map((into) => { try { into.append(x); return 'ok'; } catch (e) { return e.name; } })");
+    p.eq(
+        "tried",
+        json!(["HierarchyRequestError", "HierarchyRequestError"]),
+    );
+}

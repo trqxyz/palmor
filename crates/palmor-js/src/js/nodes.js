@@ -16,18 +16,21 @@ const wrap = (id) => {
     const old = pins.get(id) ?? nodes.get(id)?.deref();
     if (old) return old;
     const [type, name, ns, connected] = n.wrap(id);
-    let Cls;
     switch (type) {
-        case 1: Cls = ns === SVG_NS ? svgClass(name) : customElementClass(name) ?? TAGS[name] ?? (name.includes("-") ? HTMLElement : HTMLUnknownElement); break;
-        case 3: Cls = Text; break;
-        case 8: Cls = Comment; break;
-        case 9: Cls = HTMLDocument; break;
-        case 11: Cls = DocumentFragment; break;
-        default: Cls = Node;
+        case 1: return make(id, ns === SVG_NS ? svgClass(name) : htmlClass(name), connected, name, ns);
+        case 3: return make(id, Text, connected);
+        case 8: return make(id, Comment, connected);
+        case 9: return make(id, HTMLDocument, connected);
+        case 11: return make(id, DocumentFragment, connected);
+        default: return make(id, Node, connected);
     }
+};
+const htmlClass = (name) => customElementClass(name) ?? TAGS[name] ?? (name.includes("-") ? HTMLElement : HTMLUnknownElement);
+// `name` and `ns` are those of an element
+const make = (id, Cls, connected, name, ns) => {
     const w = Object.create(Cls.prototype);
     w.$ = id;
-    if (type === 1) { w.localName = name; w.namespaceURI = ns; }
+    if (name !== undefined) { w.localName = name; w.namespaceURI = ns; }
     register(w, id, connected);
     return w;
 };
@@ -96,14 +99,20 @@ const detached = (parent, child, wasConnected) => {
 };
 const attached = (parent, child, connected) => {
     if (connected) {
-        for (const id of n.wrappedIn(child)) { const m = peek(id); if (m) { pins.set(id, m); m.$g = undefined; } }
+        // All of them are pinned before the first link that keeps another alive goes away
+        const group = n.wrappedIn(child).map(peek);
+        for (const m of group) if (m) pins.set(m.$, m);
+        for (const m of group) if (m) unlink(m);
         if (customCount) upgradeTree(child);
         runInsertedScripts(child);
     } else {
         const w = peek(child);
-        if (w) { w.$p = parent; (parent.$c ??= new Set()).add(w); }
+        if (w) link(parent, w);
     }
 };
+const link = (parent, w) => { w.$p = parent; (parent.$c ??= new Set()).add(w); };
+// Nodes in the document are pinned: they need no links
+const unlink = (w) => { if (w.$c) w.$c = undefined; if (w.$p) w.$p = undefined; if (w.$g) w.$g = undefined; };
 const removeId = (parentId, id) => {
     const connected = n.connected(id);
     const observed = observers.size > 0;
@@ -116,6 +125,11 @@ const removeId = (parentId, id) => {
 // Insert a node (or a fragment's children) before `ref` (-1: append)
 const insert = (parent, child, ref) => {
     const pid = parent.$, cid = idOf(child);
+    if (!observers.size) {
+        const connected = n.insertNew(pid, cid, ref);
+        if (connected === 0) { link(parent, child); return child; }
+        if (connected === 1) { attached(parent, cid, true); return child; }
+    }
     if (n.contains(cid, pid)) throw new DOMException("The new child is an ancestor of the parent", "HierarchyRequestError");
     const ids = child instanceof DocumentFragment ? n.children(cid) : [cid];
     if (ref === cid) ref = n.next(cid);
@@ -195,10 +209,7 @@ class Node extends EventTarget {
     get textContent() { return n.text(this.$); }
     set textContent(v) {
         v = v == null ? "" : String(v);
-        // Replacing the text of an element whose only child is a text node that no script
-        // holds is indistinguishable from updating that text node in place
-        const sole = observers.size ? -1 : n.soleText(this.$);
-        if (sole >= 0 && v !== "" && !peek(sole)) { n.setData(sole, v); return; }
+        if (!observers.size && n.setSoleText(this.$, v)) return;
         clearChildren(this);
         if (v !== "") insert(this, document.createTextNode(v), -1);
     }
