@@ -686,6 +686,7 @@ fn build_into_layout<B: Brush>(
         fcx,
         &lcx.style_table,
         &mut lcx.scx,
+        layout.data.scale,
         options.quantize,
         &mut layout.data.style_metrics,
     );

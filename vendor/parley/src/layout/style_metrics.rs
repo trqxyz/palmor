@@ -96,6 +96,8 @@ pub(crate) struct StyleMetrics {
     pub(crate) parent: u16,
     /// The style's font size, against which `sub`/`super` of children are resolved.
     pub(crate) font_size: f32,
+    /// A CSS pixel in layout units.
+    pub(crate) pixel: f32,
 }
 
 /// Resolve the [`StyleMetrics`] of every style in `styles`, in table order.
@@ -107,6 +109,7 @@ pub(crate) fn resolve_style_metrics<B: Brush>(
     fcx: &mut FontContext,
     styles: &[ResolvedStyle<B>],
     shaper: &mut Shaper,
+    scale: f32,
     quantize: bool,
     out: &mut Vec<StyleMetrics>,
 ) {
@@ -129,6 +132,7 @@ pub(crate) fn resolve_style_metrics<B: Brush>(
 
         let mut metrics = StyleMetrics::from_font(&font_metrics, line_height, quantize);
         metrics.font_size = style.font_size;
+        metrics.pixel = scale;
 
         if index == 0 {
             // The root span box (the strut).
@@ -247,6 +251,7 @@ impl StyleMetrics {
             aligned_subtree_root: 0,
             parent: 0,
             font_size: 0.,
+            pixel: 1.,
         }
     }
 }
@@ -270,8 +275,8 @@ pub(crate) fn shift_from_parent(
     let shift = match align.shift {
         BaselineShift::Length(length) => length,
         // Constants as used by WebKit and Blink.
-        BaselineShift::Sub => -(parent.font_size / 5.),
-        BaselineShift::Super => parent.font_size / 3.,
+        BaselineShift::Sub => -(parent.font_size / 5. + parent.pixel),
+        BaselineShift::Super => parent.font_size / 3. + parent.pixel,
         BaselineShift::Top | BaselineShift::Bottom => 0.,
     };
     alignment + shift
