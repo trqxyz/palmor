@@ -218,6 +218,27 @@ impl LayoutPassState<'_> {
         }
     }
 
+    /// The number of lines that `-webkit-line-clamp` leaves of an inline root
+    // TODO: count the lines of all blocks in the clamped box
+    fn max_lines(&self, node_id: NodeId) -> Option<usize> {
+        let node = &self.nodes[node_id];
+        let owner = if node.is_anonymous() {
+            &self.nodes[node.parent?]
+        } else {
+            node
+        };
+        let style = owner.primary_styles()?;
+        let box_style = style.get_box();
+        // Only what was `-webkit-box` is a flow root here, see Stylo's `StyleAdjuster`
+        if box_style.line_clamp.is_none()
+            || style.clone_display().inside() != DisplayInside::FlowRoot
+        {
+            return None;
+        }
+        let max_lines = box_style.line_clamp.max_lines.lines.as_ref()?;
+        usize::try_from(max_lines.0).ok().filter(|lines| *lines > 0)
+    }
+
     pub(crate) fn compute_inline_layout(
         &mut self,
         node_id: NodeId,
@@ -1093,12 +1114,23 @@ impl LayoutPassState<'_> {
             container_pb.top + float_height_contribution,
         );
 
+        // The last line that `line-clamp` leaves, if there are more
+        let clamped_at = self
+            .max_lines(node_id)
+            .map(|max_lines| max_lines - 1)
+            .filter(|last| last + 1 < inline_layout.layout.len());
+
         // The lines are final, so find the ones that `text-overflow` truncates. This reads the
         // style here rather than at construction, as a style change can relayout without
         // reconstructing.
         if perform_layout {
-            inline_layout.text_overflow =
-                self.compute_text_overflow(node_id, &inline_layout.layout, device_width, scale);
+            inline_layout.text_overflow = self.compute_text_overflow(
+                node_id,
+                &inline_layout.layout,
+                device_width,
+                scale,
+                clamped_at,
+            );
         }
 
         // Parley lays out empty text as a single strut-height line (text-editor semantics),
@@ -1158,6 +1190,12 @@ impl LayoutPassState<'_> {
         } else {
             height
         };
+
+        // The lines that `line-clamp` cuts off still count as overflow
+        let content_height = height;
+        let height = clamped_at
+            .and_then(|last| inline_layout.layout.get(last))
+            .map_or(height, |line| line.metrics().block_max_coord / scale);
 
         // Note: `width` and `height` are content-box measurements of the inline content.
         // `known_dimensions` must not be substituted in here: those are border-box sizes, and
@@ -1460,7 +1498,7 @@ impl LayoutPassState<'_> {
             scrollable_overflow_rect: {
                 let content_extent = taffy::Size {
                     width: content_width,
-                    height: measured_size.height,
+                    height: content_height,
                 } + padding.sum_axes();
                 let mut rect = taffy::Rect {
                     left: 0.0,

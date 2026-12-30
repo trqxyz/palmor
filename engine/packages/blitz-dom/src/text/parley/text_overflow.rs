@@ -1,7 +1,9 @@
 //! `text-overflow`: which lines of an inline formatting context get a marker.
 
 use blitz_traits::node_id::NodeId;
-use parley_web::text_overflow::{TextOverflowLayout, overflowing_lines, shape_marker};
+use parley_web::text_overflow::{
+    TextOverflowLayout, clamp_at_line, overflowing_lines, shape_marker,
+};
 use style::values::computed::Overflow;
 use style::values::specified::box_::DisplayInside;
 use style::values::specified::text::TextOverflowSide;
@@ -19,6 +21,7 @@ impl BaseDocument {
         layout: &parley::Layout<TextBrush>,
         width: f32,
         scale: f32,
+        clamped_at: Option<usize>,
     ) -> Option<Box<TextOverflowLayout<TextBrush>>> {
         // The property applies to the block container. For the anonymous block that wraps inline
         // content next to block siblings that is the parent. The anonymous wrappers around the
@@ -40,7 +43,8 @@ impl BaseDocument {
         }
 
         // Only boxes that clip their inline overflow get a marker.
-        if styles.get_box().overflow_x == Overflow::Visible {
+        let clips = styles.get_box().overflow_x != Overflow::Visible;
+        if !clips && clamped_at.is_none() {
             return None;
         }
 
@@ -53,12 +57,20 @@ impl BaseDocument {
             &text_overflow.second
         };
         let marker_text = match end_side {
+            _ if clamped_at.is_some() => "\u{2026}",
             TextOverflowSide::Clip => return None,
             TextOverflowSide::Ellipsis => "\u{2026}",
             TextOverflowSide::String(string) => string.as_ref(),
         };
 
-        let lines = overflowing_lines(layout, width);
+        let mut lines = if clips && !matches!(end_side, TextOverflowSide::Clip) {
+            overflowing_lines(layout, width)
+        } else {
+            Vec::new()
+        };
+        if let Some(line_index) = clamped_at {
+            clamp_at_line(&mut lines, layout, line_index);
+        }
         if lines.is_empty() {
             return None;
         }

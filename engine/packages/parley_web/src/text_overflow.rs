@@ -37,6 +37,9 @@ pub struct TruncatedLine {
     pub end: f32,
     /// The line's baseline in layout units, before any span-specific vertical alignment.
     pub baseline: f32,
+    /// Whether the lines after this one are cut off (`line-clamp`): the line gets a marker even
+    /// if its own content fits.
+    pub is_clamped: bool,
 }
 
 /// Overflow information computed after layout and reused when painting or scrolling.
@@ -134,10 +137,35 @@ pub fn overflowing_lines<B: Brush>(layout: &Layout<B>, max_width: f32) -> Vec<Tr
                 line_index,
                 end,
                 baseline: metrics.baseline,
+                is_clamped: false,
             });
         }
     }
     lines
+}
+
+/// Adds the last visible line of a clamped layout to the lines of [`overflowing_lines`].
+pub fn clamp_at_line<B: Brush>(
+    lines: &mut Vec<TruncatedLine>,
+    layout: &Layout<B>,
+    line_index: usize,
+) {
+    lines.retain(|line| line.line_index < line_index);
+    let Some(line) = layout.get(line_index) else {
+        return;
+    };
+    let metrics = line.metrics();
+    let end = if layout.is_rtl() {
+        line_left(&line) + metrics.hanging_advance
+    } else {
+        line_left(&line) + metrics.advance - metrics.hanging_advance
+    };
+    lines.push(TruncatedLine {
+        line_index,
+        end,
+        baseline: metrics.baseline,
+        is_clamped: true,
+    });
 }
 
 impl<B: Brush> TextOverflowLayout<B> {
@@ -164,17 +192,28 @@ impl<B: Brush> TextOverflowLayout<B> {
             start = start.max(line_min);
             end = end.min(line_max);
         }
-        if end <= start
-            || if overflow.is_rtl {
-                truncated.end >= start - OVERFLOW_SLACK
-            } else {
-                truncated.end <= end + OVERFLOW_SLACK
-            }
-        {
+        let advance = overflow.marker.full_width();
+        // A clamped line has to leave room for the marker
+        let needed = if truncated.is_clamped { advance } else { 0.0 };
+        let fits = if overflow.is_rtl {
+            truncated.end - needed >= start - OVERFLOW_SLACK
+        } else {
+            truncated.end + needed <= end + OVERFLOW_SLACK
+        };
+        if end <= start || (fits && !truncated.is_clamped) {
             return None;
         }
-
-        let advance = overflow.marker.full_width();
+        if fits {
+            return Some(Cut {
+                cut_x: truncated.end,
+                marker_x: if overflow.is_rtl {
+                    truncated.end - advance
+                } else {
+                    truncated.end
+                },
+                is_rtl: overflow.is_rtl,
+            });
+        }
         let mut first = None;
         let mut fitting = None;
         if overflow.is_rtl {

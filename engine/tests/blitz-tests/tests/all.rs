@@ -88,6 +88,7 @@ mod keypress;
 mod label_interaction_state;
 mod lang_attribute;
 mod line_break;
+mod line_clamp;
 mod link_cursor;
 mod link_rel_attribute;
 mod measure_clobber;
