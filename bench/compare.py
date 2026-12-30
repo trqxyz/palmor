@@ -45,9 +45,10 @@ FRAMEWORKS = {
     "gtk": dict(cmd=lambda a: [BIN / "compare-gtk", a], files=[BIN / "compare-gtk"], packages=["gtk4"]),
     "flutter": dict(cmd=lambda a: [FLUTTER / "compare_flutter", a], files=[FLUTTER], packages=["gtk3"]),
 }
-# Pairs measured one after the other, all pairs at the same time. The frameworks of different
-# pairs have no big libraries in common, because PSS divides a shared page between its users
-LANES = [["palmor-js", "palmor-rust"], ["blitz", "gtk"], ["tauri", "flutter"], ["qt", "egui"], ["electron", "slint"]]
+# Each list is measured one after the other, the lists at the same time. The frameworks of
+# different lists have no big libraries in common, because PSS divides a shared page between its users
+LANES = [["palmor-js"], ["palmor-rust"], ["blitz", "gtk"], ["tauri", "flutter"], ["qt", "egui"],
+         ["electron", "slint"]]
 
 
 def size(path):

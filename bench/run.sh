@@ -8,3 +8,4 @@ python3 bench/compare.py time
 python3 bench/compare.py lang
 python3 bench/compare.py memory
 python3 bench/report.py
+python3 bench/images.py

@@ -27,6 +27,11 @@ STEPS = {
     "step6": "Списки детей не пересоздаются", "after": "Индекс строчных элементов",
 }
 
+CHOICES = {
+    "step6": "Принято: opt-level 3, процессор", "opt-2": "opt-level 2", "opt-s": "opt-level s",
+    "panic-abort": "panic = abort", "gpu": "Рисование на видеокарте",
+}
+
 
 def load(name):
     path = RESULTS / name
@@ -204,6 +209,16 @@ TARGET_COLUMNS = [
     Column("Процессор в покое", "%", lambda r: r["counter"]["idle_cpu_pct"]),
     Column("Файл", "МБ", lambda r: r["binary_bytes"] / 1e6),
 ]
+CHOICE_COLUMNS = [
+    Column("Файл", "МБ", lambda r: r["binary_bytes"] / 1e6),
+    Column("Первый кадр", "мс", lambda r: r["first_frame_ms"], 0),
+    Column("Память счётчика", "МБ", lambda r: r["counter"]["memory_kb"]["pss"] / 1024),
+    Column("Видеопамять", "МБ", lambda r: r["counter"]["memory_kb"]["vram"] / 1024),
+    Column("Прокрутка p50", "мс", lambda r: pct(r["long"]["frame_ms"], 50), 2),
+    Column("Прокрутка p95", "мс", lambda r: pct(r["long"]["frame_ms"], 95), 2),
+    Column("Анимация p50", "мс", lambda r: pct(r["anim500"]["frame_ms"], 50), 2),
+    Column("Анимация p95", "мс", lambda r: pct(r["anim500"]["frame_ms"], 95), 2),
+]
 
 STYLE = """
 :root{color-scheme:light;--bg:#fff;--fg:#111;--dim:#595959;--line:#d9d9d9;--bar:#bdbdbd;--green:#00703a}
@@ -299,6 +314,7 @@ def build():
     lang, languages = language_rows()
     optimisation = (load("optimisation.json") or {"variants": {}})["variants"]
     steps = {k: optimisation[k] for k in STEPS if k in optimisation}
+    choices = {k: optimisation[k] for k in CHOICES if k in optimisation}
     ours = ("palmor-js", "palmor-rust")
     compat, gallery, counts = compatibility()
     text = (ROOT / "bench/report-text.html").read_text()
@@ -318,6 +334,8 @@ def build():
         "steps": table("Шаги по порядку, каждый включает предыдущие", steps, STEP_COLUMNS, STEPS, ("after",), first="После шага"),
         "targets": table("Цели этапа", {k: steps[k] for k in ("before", "after") if k in steps}, TARGET_COLUMNS,
                          {"before": "До", "after": "После"}, ("after",), first=""),
+        "choices": table("Варианты сборки (после шага «Списки детей не пересоздаются»)", choices, CHOICE_COLUMNS, CHOICES,
+                         ("step6",), first="Вариант"),
         "compat": compat, "gallery": gallery,
         "call": number(median(calls), 1),
         "machine": html.escape("; ".join(filter(None, [
@@ -366,6 +384,7 @@ def build():
         "heavy": markdown(rows, heavy, NAMES, "Тяжёлые экраны"),
         "languages": markdown(languages, LANG_COLUMNS, LANGUAGES, "Язык"),
         "steps": markdown(steps, STEP_COLUMNS, STEPS, "После шага"),
+        "choices": markdown(choices, CHOICE_COLUMNS, CHOICES, "Вариант"),
     }
     for path in (ROOT / "README.md", ROOT / "docs/PROGRESS.md"):
         text = path.read_text()

@@ -1,0 +1,277 @@
+{
+ "machine": {
+  "cpu": "AMD Ryzen 5 7500F 6-Core Processor",
+  "gpu": "Advanced Micro Devices, Inc. [AMD/ATI] Navi 21 [Radeon RX 6900 XT] (rev c0)",
+  "kernel": "7.3.8-1-cachyos",
+  "os": "CachyOS",
+  "governor": "",
+  "mesa": "3:26.3.2-1",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "ram_kb": 32211308,
+  "date": "2026-12-31 00:17"
+ },
+ "runs": 3,
+ "idle_seconds": 10,
+ "frameworks": {
+  "palmor-js": {
+   "counter": [
+    {
+     "memory_kb": {
+      "pss": 24715,
+      "anon": 7120,
+      "file": 15719,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24792,
+      "anon": 7120,
+      "file": 15796,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24838,
+      "anon": 7116,
+      "file": 15846,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    }
+   ],
+   "todo": [
+    {
+     "memory_kb": {
+      "pss": 24957,
+      "anon": 7240,
+      "file": 15841,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 25257,
+      "anon": 7248,
+      "file": 16133,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24922,
+      "anon": 7236,
+      "file": 15810,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    }
+   ],
+   "table": [
+    {
+     "memory_kb": {
+      "pss": 248162,
+      "anon": 230304,
+      "file": 15982,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 250520,
+      "anon": 232632,
+      "file": 16012,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 249063,
+      "anon": 231008,
+      "file": 16179,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    }
+   ],
+   "anim": [
+    {
+     "memory_kb": {
+      "pss": 30960,
+      "anon": 14576,
+      "file": 14508,
+      "vram": 0
+     },
+     "idle_cpu_pct": 99.99999999999997,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 30762,
+      "anon": 14576,
+      "file": 14310,
+      "vram": 0
+     },
+     "idle_cpu_pct": 99.99999999999997,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 30754,
+      "anon": 14564,
+      "file": 14314,
+      "vram": 0
+     },
+     "idle_cpu_pct": 99.99999999999997,
+     "processes": 1
+    }
+   ]
+  },
+  "electron": {
+   "counter": [
+    {
+     "memory_kb": {
+      "pss": 243705,
+      "anon": 90495,
+      "file": 152189,
+      "vram": 27376
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 7
+    },
+    {
+     "memory_kb": {
+      "pss": 241140,
+      "anon": 88721,
+      "file": 151396,
+      "vram": 27376
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 7
+    },
+    {
+     "memory_kb": {
+      "pss": 241081,
+      "anon": 90473,
+      "file": 149585,
+      "vram": 27376
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 7
+    }
+   ],
+   "todo": [
+    {
+     "memory_kb": {
+      "pss": 242257,
+      "anon": 89486,
+      "file": 151748,
+      "vram": 29424
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 7
+    },
+    {
+     "memory_kb": {
+      "pss": 245314,
+      "anon": 91901,
+      "file": 152390,
+      "vram": 29424
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 7
+    },
+    {
+     "memory_kb": {
+      "pss": 240611,
+      "anon": 89585,
+      "file": 150003,
+      "vram": 29424
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 7
+    }
+   ],
+   "table": [
+    {
+     "memory_kb": {
+      "pss": 413849,
+      "anon": 256575,
+      "file": 156247,
+      "vram": 33520
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 7
+    },
+    {
+     "memory_kb": {
+      "pss": 348159,
+      "anon": 192153,
+      "file": 154979,
+      "vram": 33520
+     },
+     "idle_cpu_pct": 2.8000000000000003,
+     "processes": 7
+    },
+    {
+     "memory_kb": {
+      "pss": 412857,
+      "anon": 256013,
+      "file": 155817,
+      "vram": 33520
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 7
+    }
+   ],
+   "anim": [
+    {
+     "memory_kb": {
+      "pss": 273039,
+      "anon": 122143,
+      "file": 149879,
+      "vram": 31452
+     },
+     "idle_cpu_pct": 21.800000000000004,
+     "processes": 7
+    },
+    {
+     "memory_kb": {
+      "pss": 272046,
+      "anon": 121318,
+      "file": 149709,
+      "vram": 31452
+     },
+     "idle_cpu_pct": 19.0,
+     "processes": 7
+    },
+    {
+     "memory_kb": {
+      "pss": 271368,
+      "anon": 122005,
+      "file": 148344,
+      "vram": 31452
+     },
+     "idle_cpu_pct": 18.8,
+     "processes": 7
+    }
+   ]
+  }
+ }
+}
