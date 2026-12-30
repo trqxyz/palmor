@@ -842,6 +842,12 @@ fn pe_content_text(
     pseudo_idx: usize,
     style: &style::properties::ComputedValues,
 ) -> Option<String> {
+    if let Some(element) = doc.nodes[node_id].element_data()
+        && element.shows_alt_text()
+        && pseudo_idx == 1
+    {
+        return element.attr(local_name!("alt")).map(str::to_string);
+    }
     if let Some(resolved) = doc.counter_content.get(&(node_id, pseudo_idx as u8)) {
         return Some(resolved.clone());
     }
@@ -865,6 +871,23 @@ fn flush_pseudo_elements(doc: &mut BaseDocument, node_id: NodeId) {
             .and_then(|d| d.styles.pseudos.as_array()[0].clone());
 
         (before_style, after_style, before_node_id, after_node_id)
+    };
+
+    // The `alt` text of an image is laid out like that of a `::before`
+    let shows_alt_text = doc.nodes[node_id]
+        .element_data()
+        .is_some_and(|element| element.shows_alt_text());
+    let before_style = if shows_alt_text {
+        doc.nodes[node_id].primary_styles().map(|parent_style| {
+            let read_guard = doc.guard.read();
+            doc.stylist.style_for_anonymous::<BlitzNode>(
+                &StylesheetGuards::same(&read_guard),
+                &style::selector_parser::PseudoElement::ServoAnonymousBox,
+                &parent_style,
+            )
+        })
+    } else {
+        before_style
     };
 
     // Sync pseudo element

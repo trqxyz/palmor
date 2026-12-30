@@ -1553,7 +1553,9 @@ impl<'doc> DocumentMutator<'doc> {
                 }
                 SpecialElementData::TableRoot(_) => {}
                 SpecialElementData::TextInput(_) => {}
-                SpecialElementData::CheckboxInput(_) | SpecialElementData::Option => {}
+                SpecialElementData::CheckboxInput(_)
+                | SpecialElementData::Option
+                | SpecialElementData::AltText => {}
                 #[cfg(feature = "file-input")]
                 SpecialElementData::FileInput(_) => {}
                 SpecialElementData::None => {}
@@ -1722,6 +1724,7 @@ impl<'doc> DocumentMutator<'doc> {
         else {
             if is_html_img && !self.doc.keeps_image_on_failure(target_id) {
                 self.doc.nodes[target_id].clear_image_data();
+                self.doc.nodes[target_id].show_alt_text();
                 if has_src {
                     let timestamp = self.doc.frame_time();
                     self.doc.queue_ua_event(

@@ -180,6 +180,16 @@ impl Default for LayoutData {
 pub(crate) static DEFAULT_LAYOUT_DATA: LayoutData = LayoutData::new();
 
 impl ElementData {
+    /// Whether the content of the element comes from outside of CSS. An `<img>` that shows its
+    /// `alt` text is laid out like other elements.
+    pub(crate) fn is_replaced(&self) -> bool {
+        crate::layout::replaced::is_replaced_element(&self.name.local) && !self.shows_alt_text()
+    }
+
+    pub(crate) fn shows_alt_text(&self) -> bool {
+        matches!(self.special_data, SpecialElementData::AltText)
+    }
+
     /// This element's layout output state, or a shared default if layout has
     /// never written to this element.
     #[inline]
@@ -379,6 +389,8 @@ pub enum SpecialElementData {
     Stylesheet(DocumentStyleSheet),
     /// An \<img\> element's image data
     Image(Box<ImageData>),
+    /// An \<img\> element without an image that shows its `alt` text
+    AltText,
     /// A \<canvas\> element's custom paint source
     Canvas(CanvasData),
     /// Pre-computed table layout data
@@ -411,6 +423,7 @@ impl Clone for SpecialElementData {
             Self::TextInput(data) => Self::TextInput(data.clone()),
             Self::CheckboxInput(data) => Self::CheckboxInput(*data),
             Self::Option => Self::Option,
+            Self::AltText => Self::AltText,
             #[cfg(feature = "file-input")]
             Self::FileInput(data) => Self::FileInput(data.clone()),
             Self::None => Self::None,
@@ -1091,6 +1104,7 @@ impl std::fmt::Debug for SpecialElementData {
             SpecialElementData::TextInput(_) => f.write_str("NodeSpecificData::TextInput"),
             SpecialElementData::CheckboxInput(_) => f.write_str("NodeSpecificData::CheckboxInput"),
             SpecialElementData::Option => f.write_str("NodeSpecificData::Option"),
+            SpecialElementData::AltText => f.write_str("NodeSpecificData::AltText"),
             #[cfg(feature = "file-input")]
             SpecialElementData::FileInput(_) => f.write_str("NodeSpecificData::FileInput"),
             SpecialElementData::None => f.write_str("NodeSpecificData::None"),

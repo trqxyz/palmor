@@ -282,8 +282,26 @@ impl Node {
         let Some(el) = self.element_data_mut() else {
             return;
         };
-        if matches!(el.special_data, SpecialElementData::Image(_)) {
+        if matches!(
+            el.special_data,
+            SpecialElementData::Image(_) | SpecialElementData::AltText
+        ) {
             el.special_data = SpecialElementData::None;
+            self.clear_layout_cache();
+            self.insert_damage(ALL_DAMAGE);
+        }
+    }
+
+    /// Show the `alt` text of an `<img>` whose image is missing
+    pub(crate) fn show_alt_text(&mut self) {
+        let Some(el) = self.element_data_mut() else {
+            return;
+        };
+        if el
+            .attr(local_name!("alt"))
+            .is_some_and(|alt| !alt.is_empty())
+        {
+            el.special_data = SpecialElementData::AltText;
             self.clear_layout_cache();
             self.insert_damage(ALL_DAMAGE);
         }
@@ -1400,7 +1418,7 @@ impl Node {
                 .and_then(|data| data.computed_styles());
         }
         if let Some(el) = self.data.downcast_element() {
-            if crate::layout::replaced::is_replaced_element(&el.name.local) {
+            if el.is_replaced() {
                 flags |= stylo_taffy::StyleFlags::IS_REPLACED;
             }
             if el.name.local == local_name!("button") {
@@ -1535,9 +1553,10 @@ impl Node {
                 DisplayOutside::InternalTable | DisplayOutside::InternalRuby
             )
             && display.inside() != DisplayInside::Table
-            && self.data.downcast_element().is_none_or(|element| {
-                !crate::layout::replaced::is_replaced_element(&element.name.local)
-            });
+            && self
+                .data
+                .downcast_element()
+                .is_none_or(|element| !element.is_replaced());
         (applies && inline, applies && block)
     }
 

@@ -267,3 +267,23 @@ fn picture_changes_its_image_with_the_viewport() {
     doc.resolve_at_time_origin();
     assert_eq!(images.take(), "wide.svg");
 }
+
+#[test]
+fn alt_text_replaces_a_missing_image() {
+    let style = "<style>body { font-size: 20px } img { display: inline }</style>";
+    let (doc, _) = load(
+        &format!(r#"{style}<img src="bad.svg" alt="Portrait">"#),
+        800,
+        1.0,
+    );
+    let (width, height) = img_size(&doc);
+    assert!(width > 40.0 && height > 10.0, "{width}x{height}");
+    let (doc, _) = load(&format!(r#"{style}<img src="bad.svg" alt="">"#), 800, 1.0);
+    assert_eq!(img_size(&doc).0, 0.0);
+    let (doc, _) = load(
+        &format!(r#"{style}<img src="a.svg" alt="Portrait">"#),
+        800,
+        1.0,
+    );
+    assert_eq!(img_size(&doc), (100.0, 50.0));
+}

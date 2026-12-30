@@ -2141,6 +2141,7 @@ impl BaseDocument {
                 let is_html_img = element.is_html_img();
                 node.clear_image_data();
                 if is_html_img {
+                    node.show_alt_text();
                     self.queue_ua_event(node_id, DomEventData::Error, timestamp);
                 }
             }
