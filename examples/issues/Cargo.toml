@@ -1,0 +1,10 @@
+[package]
+name = "issues"
+description = "An issue tracker with 10,000 entries: search, details, two themes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+palmor = { path = "../../crates/palmor" }

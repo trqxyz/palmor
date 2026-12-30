@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Issues</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <aside>
+    <h1>Issues</h1>
+    <nav id="filters"></nav>
+    <button id="theme" aria-label="Switch the theme"><i></i>Theme</button>
+  </aside>
+  <main>
+    <header>
+      <input id="search" placeholder="Search 10,000 issues" autocomplete="off" autofocus>
+      <span id="count"></span>
+    </header>
+    <div id="scroll"><div id="rows"></div></div>
+  </main>
+  <section id="details">
+    <button id="close" aria-label="Close">×</button>
+    <span id="number"></span>
+    <h2 id="title"></h2>
+    <span id="state" class="pill"></span>
+    <p id="text"></p>
+    <h3>Progress</h3>
+    <div class="bar"><div id="progress"></div></div>
+    <button id="toggle"></button>
+  </section>
+</body>
+</html>
