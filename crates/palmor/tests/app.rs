@@ -262,3 +262,79 @@ fn rust_and_javascript_share_the_page() {
     p.0.click("#l li");
     assert_eq!(p.0.doc.eval("hit").unwrap(), 1);
 }
+
+#[test]
+fn a_list_keeps_only_the_rows_in_view() {
+    let mut p = Page::new(app("<style>body { margin: 0 } #box { height: 200px; overflow: auto } #l > div { height: 20px }</style>
+        <div id=box><div id=l></div></div><table><tbody id=t></tbody></table>
+        <script type=module>
+        import { list } from 'palmor';
+        let made = 0;
+        const row = (tag) => (i, el) => { el ??= (made++, document.createElement(tag)); el.innerHTML = tag === 'tr' ? `<td>${i}</td><td> x</td>` : `row ${i}`; return el; };
+        const texts = (el) => [...el.children].slice(1, -1).map((e) => parseInt(e.textContent.replace('row ', '')));
+        const range = (el) => { const t = texts(el); return [t[0], t.at(-1), t.every((x, i) => x === t[0] + i)]; };
+        const rows = list(l, { count: 10000, row: row('div') });
+        Object.assign(globalThis, { list, rows, row, range, made: () => made });
+        </script>"));
+    p.tick();
+    // Ten rows are in view, and eight more on the side that has more
+    assert_eq!(
+        p.0.doc.eval("[range(l), box.scrollHeight]").unwrap(),
+        json!([[0, 17, true], 200_000])
+    );
+    p.0.doc.eval("box.scrollTop = 100_010; 0").unwrap();
+    p.tick();
+    p.tick();
+    assert_eq!(
+        p.0.doc
+            .eval("[range(l), box.scrollHeight, box.scrollTop]")
+            .unwrap(),
+        json!([[4992, 5018, true], 200_000, 100_010])
+    );
+    // Rows are used again: no more were created than fit
+    let made = p.0.doc.eval("made()").unwrap();
+    assert!(made.as_u64().unwrap() <= 27, "{made}");
+    // Shorter, to the end, and one row drawn again
+    assert_eq!(
+        p.0.doc
+            .eval("rows.count = 100; rows.scrollTo(99); l.children[3].textContent = 'old'; rows.refresh(); [range(l)[1], range(l)[2], box.scrollHeight, box.scrollTop]")
+            .unwrap(),
+        json!([99, true, 2000, 1800])
+    );
+    assert_eq!(
+        p.0.doc
+            .eval("rows.count = 0; const none = l.children.length; rows.destroy(); [none, l.children.length]")
+            .unwrap(),
+        json!([2, 0])
+    );
+    // In a table that scrolls with the window
+    let table = p.0.doc
+        .eval("list(t, { count: 5000, row: row('tr') }); const h = t.children[1].children[0].getBoundingClientRect().height; [range(t)[0], range(t)[2], t.children.length < 100, h > 0]")
+        .unwrap();
+    assert_eq!(table, json!([0, true, true, true]));
+    p.0.doc.eval("window.scrollTo(0, 50_000); 0").unwrap();
+    p.tick();
+    p.tick();
+    let first = p.0.doc.eval("range(t)").unwrap();
+    assert!(
+        first[0].as_u64().unwrap() > 1000 && first[2] == true,
+        "{first}"
+    );
+}
+
+#[test]
+fn the_document_receives_the_scroll_event_of_the_page() {
+    let mut p = Page::new(app("<div style='height: 5000px'></div><script>
+        const log = [];
+        addEventListener('scroll', (e) => log.push(['window', e.target === document]));
+        document.addEventListener('scroll', (e) => log.push(['document', e.bubbles]));
+        document.documentElement.addEventListener('scroll', () => log.push('html'));
+        </script>"));
+    p.0.doc.eval("window.scrollTo(0, 300); 0").unwrap();
+    p.tick();
+    p.tick();
+    assert_eq!(
+        p.0.doc.eval("log").unwrap(),
+        json!([["document", true], ["window", true]])
+    );
+}

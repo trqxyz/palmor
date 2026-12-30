@@ -5,6 +5,7 @@ fn main() -> Result<(), palmor::Error> {
     let html = match app.as_str() {
         "todo" => include_str!("../../../../bench/apps/web/todo.html"),
         "table" => include_str!("../../../../bench/apps/web/table.html"),
+        "table-list" => include_str!("../../../../bench/apps/web/table-list.html"),
         "anim" => include_str!("../../../../bench/apps/web/anim.html"),
         _ => include_str!("../../../../bench/apps/web/counter.html"),
     };

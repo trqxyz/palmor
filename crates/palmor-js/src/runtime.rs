@@ -22,6 +22,7 @@ const PRELUDE: &str = concat!(
     include_str!("js/nodes.js"),
     include_str!("js/elements.js"),
     include_str!("js/window.js"),
+    include_str!("js/list.js"),
     include_str!("js/url_search_params.js"),
     include_str!("js/css.js"),
     "})();\n"
@@ -32,7 +33,7 @@ pub(crate) const STYLESHEETS_JS: &str = concat!(
     "\n})();\n"
 );
 pub(crate) const GEOMETRY_JS: &str = include_str!("js/geometry.js");
-const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow, fs, run } = p;\nexport default p;\n";
+const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow, fs, run, list } = p;\nexport default p;\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogLevel {
