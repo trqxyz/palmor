@@ -30,6 +30,9 @@ def page(app):
 # How to start an app, the files it is installed with, and the packages it needs from the system
 FRAMEWORKS = {
     "palmor-js": dict(cmd=lambda a: [BIN / "compare-js", a], files=[BIN / "compare-js"]),
+    # The same table with only the rows in view, made with palmor's own list
+    "palmor-list": dict(cmd=lambda a: [BIN / "compare-js", a + "-list"], files=[BIN / "compare-js"], apps=["table"]),
+    "palmor-rust-list": dict(cmd=lambda a: [BIN / "compare-rust", a + "-list"], files=[BIN / "compare-rust"], apps=["table"]),
     "palmor-rust": dict(cmd=lambda a: [BIN / "compare-rust", a], files=[BIN / "compare-rust"]),
     "blitz": dict(cmd=lambda a: [BIN / "blitz-vello-cpu-softbuffer-js", page(a)],
                   files=[BIN / "blitz-vello-cpu-softbuffer-js"]),
@@ -47,7 +50,7 @@ FRAMEWORKS = {
 }
 # Each list is measured one after the other, the lists at the same time. The frameworks of
 # different lists have no big libraries in common, because PSS divides a shared page between its users
-LANES = [["palmor-js"], ["palmor-rust"], ["blitz", "gtk"], ["tauri", "flutter"], ["qt", "egui"],
+LANES = [["palmor-js", "palmor-list"], ["palmor-rust", "palmor-rust-list"], ["blitz", "gtk"], ["tauri", "flutter"], ["qt", "egui"],
          ["electron", "slint"]]
 
 
@@ -90,7 +93,7 @@ def measure_time(comp, name):
     f = FRAMEWORKS[name]
     out = {"file_bytes": sum(size(p) for p in f["files"]),
            "packages": {p: package_bytes(p) for p in f.get("packages", [])}, "apps": {}}
-    for app in ALL:
+    for app in f.get("apps", ALL):
         cmd, r = f["cmd"](app), out["apps"].setdefault(app, {"busy_before_pct": wait_quiet()})
         first = run_app(comp, cmd, min_px=60)  # warms the caches, not counted
         if "error" in first:
@@ -162,7 +165,7 @@ def memory_all(names, alone=False):
         with Compositor() as comp:
             for name in names:
                 apps = {}
-                for app in ALL:
+                for app in FRAMEWORKS[name].get("apps", ALL):
                     runs = [run_app(comp, FRAMEWORKS[name]["cmd"](app), min_px=60, idle=10) for _ in range(runs_each)]
                     apps[app] = [{k: r.get(k) for k in ("memory_kb", "idle_cpu_pct", "processes")} for r in runs
                                  if "error" not in r]
@@ -185,7 +188,7 @@ def memory_all(names, alone=False):
 def shots(names):
     with Compositor() as comp:
         for name in names:
-            for app in ALL:
+            for app in FRAMEWORKS[name].get("apps", ALL):
                 r = run_app(comp, FRAMEWORKS[name]["cmd"](app), min_px=60, click=BUTTON, below=BELOW,
                             clicks=0 if app == "anim" else 1, shot=TARGET / f"compare-shots/{name}-{app}.png")
                 print(name, app, r, flush=True)

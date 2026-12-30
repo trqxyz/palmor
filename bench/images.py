@@ -5,14 +5,15 @@
 """
 import re, subprocess, sys, tempfile
 from pathlib import Path
-from report import (ANIM, COUNTER, LANG_COLUMNS, LANGUAGES, NAMES, ROOT, STYLE, TABLE, Column, frameworks, language_rows, number,
+from report import (ANIM, COUNTER, LANG_COLUMNS, LANGUAGES, NAMES, ROOT, STYLE, TABLE, Column, frameworks, language_rows,
                     packages)
 
 OUT = ROOT / "docs/images"
 OURS = ("palmor-js", "palmor-rust")
 # Rows of the two pictures; palmor with its logic in Rust is in the report, it differs little
 FRAMEWORKS = {k: v for k, v in NAMES.items() if k != "palmor-rust"} | {"palmor-js": "palmor", "blitz": "Blitz"}
-HEAVY_NOTE = "palmor, Blitz, Tauri и Electron держат в таблице все 10 000 строк как элементы страницы, остальные создают только видимые."
+TASKS = {"loop": "Number loop", "sort": "Sorting", "json": "Parsing JSON"}
+HEAVY_NOTE = "In the table, palmor, Blitz, Tauri and Electron keep all 10,000 rows in the page; the others create only the rows in view."
 CARD = """
 *{box-sizing:border-box}
 body{margin:0;width:960px;background:var(--bg);color:var(--fg);font:16px/1.3 "Noto Sans",sans-serif}
@@ -31,10 +32,20 @@ section+section{margin-top:44px}
 """
 
 
+UNITS = {"МБ": "MB", "мс": "ms", "%": "%"}
+
+
+def english(value, digits):
+    return f"{value:,.{digits}f}"
+
+
 def section(title, rows, columns, names):
     """One table of bars, sorted by its first column. The longest bar of a column is its largest value"""
     data = [c.cells(rows) for c in columns]
     order = sorted((k for k in names if k in rows), key=lambda k: (data[0][k][0] is None, data[0][k][0] or 0))
+    if any(d[k][0] is None for d in data for k in order):
+        print(f"not measured completely, left out: {title}")
+        return "", ""
     out = [f'<section><h2>{title}</h2><div class="grid"><span></span>']
     out += [f'<span class="head">{c.title}, {c.unit}</span>' for c in columns]
     for key in order:
@@ -44,29 +55,26 @@ def section(title, rows, columns, names):
             value = cells[key][0]
             largest = max((v for v, _ in cells.values() if v is not None), default=0)
             bar = f'<i style="width:{100 * value / largest:.2f}%"></i>' if value is not None and largest else "<span></span>"
-            out.append(f'<span class="cell{ours}"><span>{bar}</span><b>{number(value, c.digits)}</b></span>')
+            out.append(f'<span class="cell{ours}"><span>{bar}</span><b>{english(value, c.digits)}</b></span>')
     out.append("</div></section>")
-    if any(d[k][0] is None for d in data for k in order):
-        print(f"not measured completely, left out: {title}")
-        return "", ""
-    words = "; ".join(names[k] + " " + ", ".join(number(d[k][0], c.digits) for c, d in zip(columns, data)) for k in order)
+    words = "; ".join(names[k] + " " + ", ".join(english(d[k][0], c.digits) for c, d in zip(columns, data)) for k in order)
     return "".join(out), f"{title} ({', '.join(f'{c.title.lower()}, {c.unit}' for c in columns)}): {words}."
 
 
 def named(column, title, digits=None):
-    return Column(title, column.unit, column.get, column.digits if digits is None else digits)
+    return Column(title, UNITS[column.unit], column.get, column.digits if digits is None else digits)
 
 
 def main():
     _, rows = frameworks()
     _, languages = language_rows()
-    size = Column("Размер с библиотеками", "МБ", lambda r: r["time"]["file_bytes"] / 1e6 + packages(r), 0)
-    counter = section("Простое приложение", rows, [named(COUNTER[0], "Память", 0), named(COUNTER[2], "Запуск"), size], FRAMEWORKS)
-    heavy = section("Таблица на 10 000 строк и анимация", rows, [
-        named(TABLE[0], "Таблица: память", 0), named(TABLE[3], "Таблица: обновление", 0),
-        named(ANIM[5], "Анимация: процессор")], FRAMEWORKS)
-    speed = section("Скорость вычислений", languages, [named(LANG_COLUMNS[i], LANG_COLUMNS[i].title, 1) for i in (0, 1, 2)],
-                    LANGUAGES | {"palmor-js": "JS в palmor", "palmor-rust": "Rust в palmor", "node": "JS в Node"})
+    size = Column("Size with libraries", "MB", lambda r: r["time"]["file_bytes"] / 1e6 + packages(r), 0)
+    counter = section("Simple app", rows, [named(COUNTER[0], "Memory", 0), named(COUNTER[2], "Start"), size], FRAMEWORKS)
+    heavy = section("10,000-row table and animation", rows, [
+        named(TABLE[0], "Table: memory", 0), named(TABLE[3], "Table: update", 0),
+        named(ANIM[5], "Animation: CPU")], FRAMEWORKS)
+    speed = section("Computing speed", languages, [named(LANG_COLUMNS[i], title, 1) for i, title in enumerate(TASKS.values())],
+                    LANGUAGES | {"palmor-js": "JS in palmor", "palmor-rust": "Rust in palmor", "node": "JS in Node"})
     pictures = {"stats": (counter[0] + heavy[0], (counter[1] + " " + heavy[1]).strip()), "languages": speed}
 
     OUT.mkdir(parents=True, exist_ok=True)
@@ -89,7 +97,6 @@ await b.close();"""
     readme = ROOT / "README.md"
     text = readme.read_text()
     for name, (_, alt) in pictures.items():
-        alt = alt.replace("\u202f", " ")
         block = (f'<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="docs/images/{name}-dark.png">\n'
                  f'  <img alt="{alt}" src="docs/images/{name}-light.png">\n</picture>')
         if name == "stats" and heavy[0]:

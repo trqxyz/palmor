@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Make report/index.html and the tables of README.md from bench/results/*.json.
+"""Make report/index.html and the tables of docs/PROGRESS.md from bench/results/*.json.
 
 Every number comes from the raw data: nothing is typed in by hand.
-    report.py             the report and the README
+    report.py             the report and the tables
     report.py --gallery   also the pictures of the gallery, from tests/out (after tests/visual/run.mjs)
 """
 import html, json, re, sys
@@ -11,7 +11,8 @@ from harness import ROOT, pct, summary
 RESULTS = ROOT / "bench/results"
 REPORT = ROOT / "report"
 NAMES = {
-    "palmor-js": "palmor, логика на JS", "palmor-rust": "palmor, логика на Rust", "blitz": "Blitz (исходный)",
+    "palmor-js": "palmor, логика на JS", "palmor-rust": "palmor, логика на Rust",
+    "palmor-list": "palmor, JS, только видимые строки", "palmor-rust-list": "palmor, Rust, только видимые строки", "blitz": "Blitz (исходный)",
     "tauri": "Tauri", "electron": "Electron", "slint": "Slint", "egui": "egui", "qt": "Qt Quick", "gtk": "GTK 4",
     "flutter": "Flutter",
 }
@@ -120,6 +121,11 @@ def frameworks():
         if t or m:
             rows[key] = {"time": t, "memory": m}
     return times or {}, rows
+
+
+def having(rows, app):
+    """The rows of the frameworks that were measured with this app"""
+    return {k: r for k, r in rows.items() if app in ((r["time"] or {}).get("apps") or r["memory"] or {})}
 
 
 def pss(app):
@@ -315,7 +321,7 @@ def build():
     optimisation = (load("optimisation.json") or {"variants": {}})["variants"]
     steps = {k: optimisation[k] for k in STEPS if k in optimisation}
     choices = {k: optimisation[k] for k in CHOICES if k in optimisation}
-    ours = ("palmor-js", "palmor-rust")
+    ours = ("palmor-js", "palmor-rust", "palmor-list", "palmor-rust-list")
     compat, gallery, counts = compatibility()
     text = (ROOT / "bench/report-text.html").read_text()
 
@@ -326,10 +332,10 @@ def build():
     calls = [x for run in lang.get("palmor_call_us", []) for x in run]
     parts = {
         "style": STYLE, "script": SCRIPT,
-        "counter": table("Счётчик", rows, COUNTER, NAMES, ours),
-        "todo": table("TodoMVC, 12 задач", rows, TODO, NAMES, ours),
-        "table": table("Таблица на 10&nbsp;000 строк: кадры во время прокрутки", rows, TABLE, NAMES, ours),
-        "anim": table("Анимация 500 элементов", rows, ANIM, NAMES, ours),
+        "counter": table("Счётчик", having(rows, "counter"), COUNTER, NAMES, ours),
+        "todo": table("TodoMVC, 12 задач", having(rows, "todo"), TODO, NAMES, ours),
+        "table": table("Таблица на 10&nbsp;000 строк: кадры во время прокрутки", having(rows, "table"), TABLE, NAMES, ours),
+        "anim": table("Анимация 500 элементов", having(rows, "anim"), ANIM, NAMES, ours),
         "languages": table("Пять задач на разных языках", languages, LANG_COLUMNS, LANGUAGES, ours, first="Язык"),
         "steps": table("Шаги по порядку, каждый включает предыдущие", steps, STEP_COLUMNS, STEPS, ("after",), first="После шага"),
         "targets": table("Цели этапа", {k: steps[k] for k in ("before", "after") if k in steps}, TARGET_COLUMNS,
@@ -380,7 +386,7 @@ def build():
         ["Таблица: память", "Таблица: первый кадр", "Таблица: обновление", "Таблица: прокрутка p95", "Анимация: кадр p95",
          "Анимация: процессор"], heavy)]
     blocks = {
-        "counter": markdown(rows, short, NAMES, "Счётчик"),
+        "counter": markdown(having(rows, "counter"), short, NAMES, "Счётчик"),
         "heavy": markdown(rows, heavy, NAMES, "Тяжёлые экраны"),
         "languages": markdown(languages, LANG_COLUMNS, LANGUAGES, "Язык"),
         "steps": markdown(steps, STEP_COLUMNS, STEPS, "После шага"),
