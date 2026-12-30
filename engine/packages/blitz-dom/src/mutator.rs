@@ -1825,7 +1825,8 @@ impl<'doc> DocumentMutator<'doc> {
         if let ("input", Some("checkbox" | "radio")) = (tagname, type_attr) {
             let element = self.doc.nodes[target_id].element_data_mut().unwrap();
             if element.checkbox_input_checked().is_none() {
-                let checked = element.has_attr(local_name!("checked"));
+                let checked = element.has_attr(local_name!("checked"))
+                    || element.element_state.contains(ElementState::CHECKED);
                 element.special_data = SpecialElementData::CheckboxInput(checked);
                 element.set_checkbox_input_checked(checked);
             }

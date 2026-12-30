@@ -1283,9 +1283,28 @@ impl BaseDocument {
     /// Set the checked state of a checkbox or radio button as a script does: no events, and
     /// the other radio buttons of the group are unchecked
     pub fn set_checked(&mut self, node_id: NodeId, checked: bool) {
-        let Some(element) = self.nodes.get(node_id).and_then(|node| node.element_data()) else {
+        let Some(node) = self.nodes.get_mut(node_id) else {
             return;
         };
+        let in_document = node.flags.is_in_document();
+        let Some(element) = node.element_data_mut() else {
+            return;
+        };
+        // The state is otherwise created when the input enters the document. A script may set it
+        // earlier, even before `type`, for which the flag alone is kept
+        if !in_document
+            && element.name.local == local_name!("input")
+            && matches!(element.special_data, SpecialElementData::None)
+        {
+            if matches!(
+                element.attr(local_name!("type")),
+                Some("checkbox" | "radio")
+            ) {
+                element.special_data = SpecialElementData::CheckboxInput(checked);
+            }
+            element.set_checkbox_input_checked(checked);
+            return;
+        }
         if element
             .checkbox_input_checked()
             .is_none_or(|old| old == checked)
