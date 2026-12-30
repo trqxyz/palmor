@@ -8,13 +8,25 @@ use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, Rect, Shape, Stroke};
 use peniko::Fill;
 use style::computed_values::direction::T as Direction;
 use style::values::computed::Appearance;
+use style::values::generics::color::ColorOrAuto;
 
 const ACCENT: Color = Color::from_rgb8(0, 117, 255);
 const BORDER: Color = Color::from_rgb8(118, 118, 118);
 const TRACK: Color = Color::from_rgb8(239, 239, 239);
 const TRACK_BORDER: Color = Color::from_rgb8(178, 178, 178);
 const DISABLED: Color = Color::from_rgb8(203, 203, 203);
+const DARK_SURFACE: Color = Color::from_rgb8(59, 59, 59);
 const TRACK_HEIGHT: f64 = 8.0;
+
+/// The color next to an accent color: white, or a dark one where white has too little contrast
+fn surface_for(accent: Color, light: Color) -> Color {
+    let contrast_with_white = 1.05 / (accent.discard_alpha().relative_luminance() + 0.05);
+    if contrast_with_white < 3.0 && accent != DISABLED {
+        DARK_SURFACE
+    } else {
+        light
+    }
+}
 
 impl ElementCx<'_, '_> {
     fn has_native_look(&self) -> bool {
@@ -34,6 +46,16 @@ impl ElementCx<'_, '_> {
             self.draw_progress(scene);
         } else if *local == local_name!("meter") {
             self.draw_meter(scene);
+        }
+    }
+
+    /// The color of checked controls and of the filled part of bars
+    fn accent(&self) -> Color {
+        match &self.style.get_inherited_ui().accent_color {
+            ColorOrAuto::Auto => ACCENT,
+            ColorOrAuto::Color(color) => color
+                .resolve_to_absolute(&self.style.clone_color())
+                .as_srgb_color(),
         }
     }
 
@@ -85,14 +107,19 @@ impl ElementCx<'_, '_> {
         let is_disabled = self.element.is_disabled();
         let size = self.frame.border_box.size().min_side();
         let rect = Rect::from_center_size(self.frame.border_box.center(), (size, size));
-        let accent = if is_disabled { DISABLED } else { ACCENT };
+        let accent = if is_disabled { DISABLED } else { self.accent() };
         if kind.eq_ignore_ascii_case("radio") {
             let border = if checked || is_disabled {
                 accent
             } else {
                 BORDER
             };
-            self.draw_box(scene, rect, size / 2.0, Color::WHITE, border);
+            let surface = if checked {
+                surface_for(accent, Color::WHITE)
+            } else {
+                Color::WHITE
+            };
+            self.draw_box(scene, rect, size / 2.0, surface, border);
             if checked {
                 self.fill(scene, accent, &Circle::new(rect.center(), size * 0.3));
             }
@@ -116,7 +143,7 @@ impl ElementCx<'_, '_> {
             tick.line_to((0.8, 0.3));
         }
         tick.apply_affine(Affine::translate(rect.origin().to_vec2()) * Affine::scale(size));
-        self.stroke(scene, size * 0.16, Color::WHITE, &tick);
+        self.stroke(scene, size * 0.16, surface_for(accent, Color::WHITE), &tick);
     }
 
     fn is_rtl(&self) -> bool {
@@ -143,7 +170,13 @@ impl ElementCx<'_, '_> {
     /// Draw a rounded track with its first part in another color.
     fn draw_track(&self, scene: &mut impl PaintScene, track: Rect, filled: Rect, color: Color) {
         let radius = track.height() / 2.0;
-        self.draw_box(scene, track, radius, TRACK, TRACK_BORDER);
+        self.draw_box(
+            scene,
+            track,
+            radius,
+            surface_for(color, TRACK),
+            TRACK_BORDER,
+        );
         if filled.width() > 0.0 {
             let shape = track.to_rounded_rect(radius);
             scene.push_clip_layer(Fill::NonZero, self.transform, &shape);
@@ -154,7 +187,7 @@ impl ElementCx<'_, '_> {
 
     fn draw_range(&self, scene: &mut impl PaintScene, range: RangeState) {
         let is_disabled = self.element.is_disabled();
-        let color = if is_disabled { DISABLED } else { ACCENT };
+        let color = if is_disabled { DISABLED } else { self.accent() };
         let content = self.frame.content_box();
         let thumb = (RANGE_THUMB_SIZE * self.scale).min(content.width());
         let fraction = if self.is_rtl() {
@@ -194,7 +227,7 @@ impl ElementCx<'_, '_> {
                 Rect::new(track.x0, track.y0, track.x0 + width, track.y1)
             }
         };
-        self.draw_bar(scene, track, filled, ACCENT);
+        self.draw_bar(scene, track, filled, self.accent());
     }
 
     /// Draw the filled part of a bar. The page may have drawn the rest of it itself.
