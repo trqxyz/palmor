@@ -325,6 +325,21 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             draw_document(scene);
         }
         self.layer_manager.maybe_pop_layer(scene, root_layer_pushed);
+        for id in self.dom.as_ref().visible_layer_roots() {
+            let node = &self.dom.as_ref().tree()[id];
+            let transform = if node.position()
+                == style::properties::generated::longhands::position::computed_value::T::Fixed
+            {
+                root_parent_transform
+                    * Affine::translate(Vec2::new(
+                        viewport_scroll.x * self.scale,
+                        viewport_scroll.y * self.scale,
+                    ))
+            } else {
+                root_parent_transform
+            };
+            self.render_element(scene, id, transform, viewport_clip_rect);
+        }
         self.draw_select_popup(scene);
 
         // Render debug overlay

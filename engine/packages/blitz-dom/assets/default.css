@@ -50,6 +50,14 @@ svg|svg svg|* {
     display: none;
 }
 
+[popover]:popover-open {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    width: fit-content;
+    height: fit-content;
+}
+
 /* https://html.spec.whatwg.org/#phrasing-content-3: only links are styled */
 a[href] {
     color: rgb(0, 0, 238);

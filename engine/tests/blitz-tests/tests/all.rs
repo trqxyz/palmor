@@ -163,6 +163,7 @@ mod text_offset_map;
 mod text_selection_anonymous_block;
 mod text_transform;
 mod textarea_sync;
+mod top_layer;
 mod touch_action;
 mod touch_events;
 mod transform_2d_subset;
