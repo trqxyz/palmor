@@ -20,6 +20,8 @@ accessibility = ["blitz-shell/accessibility"]
 http = ["dep:ureq"]
 # Run an app without a window
 testing = []
+# Write the duration of every redraw to the file named by BENCH_FRAMES, for the benchmarks
+frame-times = []
 
 
 [dependencies]

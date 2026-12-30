@@ -2924,6 +2924,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "page"
+version = "0.1.0"
+dependencies = [
+ "palmor",
+]
+
+[[package]]
 name = "palmor"
 version = "0.1.0"
 dependencies = [

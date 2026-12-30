@@ -262,6 +262,8 @@ impl App {
             shell,
             core: core.clone(),
             size: window.size,
+            #[cfg(feature = "frame-times")]
+            frame_times: FrameTimes::default(),
         };
         let result = event_loop
             .run_app(Box::new(runner))
@@ -293,6 +295,27 @@ struct Runner {
     shell: BlitzApplication<Renderer>,
     core: Rc<Core>,
     size: (u32, u32),
+    #[cfg(feature = "frame-times")]
+    frame_times: FrameTimes,
+}
+
+/// Microseconds that each redraw took
+#[cfg(feature = "frame-times")]
+#[derive(Default)]
+struct FrameTimes(Vec<u128>);
+
+#[cfg(feature = "frame-times")]
+impl FrameTimes {
+    fn add(&mut self, time: Duration) {
+        let Some(path) = std::env::var_os("BENCH_FRAMES") else {
+            return;
+        };
+        self.0.push(time.as_micros());
+        if self.0.len().is_multiple_of(30) {
+            let lines: Vec<String> = self.0.iter().map(u128::to_string).collect();
+            let _ = std::fs::write(path, lines.join("\n"));
+        }
+    }
 }
 
 impl Runner {
@@ -332,7 +355,13 @@ impl ApplicationHandler for Runner {
                 _ => {}
             }
         }
+        #[cfg(feature = "frame-times")]
+        let redraw = matches!(event, WindowEvent::RedrawRequested).then(Instant::now);
         self.shell.window_event(event_loop, id, event);
+        #[cfg(feature = "frame-times")]
+        if let Some(start) = redraw {
+            self.frame_times.add(start.elapsed());
+        }
     }
 
     fn proxy_wake_up(&mut self, event_loop: &dyn ActiveEventLoop) {
