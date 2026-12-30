@@ -25,7 +25,7 @@ use crate::filters::convert_filters;
 use crate::kurbo_css::NonUniformRoundedRectRadii;
 use crate::layers::LayerManager;
 use crate::sizing::compute_object_fit;
-use crate::text::{DrawTextContext, TextPaintOptions};
+use crate::text::{DrawTextContext, TextPaintOptions, inline_opacity};
 use anyrender::{AntiAliasing, PaintScene, Scene};
 use blitz_dom::node::{
     ListItemLayout, ListItemLayoutPosition, Marker, NodeData, RasterImageData, TextInputData,
@@ -623,7 +623,17 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         }
 
         let effects = styles.get_effects();
-        let opacity = effects.opacity;
+        let mut opacity = effects.opacity;
+        // The inline boxes around an atomic inline have no layer
+        if let Some(root_id) = node.layout_parent.get()
+            && node.parent != Some(root_id)
+            && self
+                .dom
+                .get_node(root_id)
+                .is_some_and(|root| root.flags.is_inline_root())
+        {
+            opacity *= inline_opacity(self.dom, node.parent, root_id);
+        }
         if opacity == 0.0 {
             return;
         }

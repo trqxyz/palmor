@@ -77,6 +77,7 @@ mod inline_box_scrollable_overflow;
 mod inline_box_shrink_to_fit;
 mod inline_flex_baseline;
 mod inline_fragment_rects;
+mod inline_opacity;
 mod inline_svg_restyle;
 mod inline_svg_serialize;
 mod inner_html_leak;

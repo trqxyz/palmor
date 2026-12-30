@@ -15,6 +15,32 @@ use crate::text_decorations::{
 };
 use crate::{FONT_EMBOLDEN_ENABLED, SELECTION_COLOR};
 
+/// The combined `opacity` of `node_id` and the inline boxes around it, without the inline root,
+/// whose opacity is a layer.
+pub(crate) fn inline_opacity(
+    doc: &BaseDocument,
+    node_id: Option<NodeId>,
+    inline_root_id: NodeId,
+) -> f32 {
+    // An anonymous inline root is not a DOM ancestor of its content
+    let root_parent = doc
+        .get_node(inline_root_id)
+        .filter(|root| root.is_anonymous())
+        .and_then(|root| root.parent);
+    let mut opacity = 1.0;
+    let mut current = node_id;
+    while let Some(id) = current.filter(|&id| id != inline_root_id && Some(id) != root_parent) {
+        let Some(node) = doc.get_node(id) else { break };
+        if let Some(styles) = node.primary_styles()
+            && !styles.clone_display().is_contents()
+        {
+            opacity *= styles.get_effects().opacity;
+        }
+        current = node.parent;
+    }
+    opacity
+}
+
 /// Per glyph run values recorded while walking a line, so the line can be painted in
 /// passes (shadows beneath, then glyphs) without re-resolving styles.
 pub(crate) struct RunRecord {
@@ -177,8 +203,12 @@ pub(crate) fn stroke_text<'a>(
                 .take_while(|(entry, node_id)| entry.node_id == **node_id)
                 .count();
             stack.truncate(shared);
-            for &node_id in &path_scratch[shared..] {
-                let entry = resolve_decoration_entry(doc, node_id, stack.last(), scale);
+            for (index, &node_id) in path_scratch.iter().enumerate().skip(shared) {
+                let mut entry = resolve_decoration_entry(doc, node_id, stack.last(), scale);
+                // The opacity of the inline root and the boxes around it is a layer
+                if index >= outer_boxes.len() {
+                    entry.multiply_alpha(inline_opacity(doc, Some(node_id), inline_root_id));
+                }
                 stack.push(entry);
             }
 

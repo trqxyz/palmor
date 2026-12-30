@@ -132,6 +132,29 @@ pub(crate) struct ResolvedTextShadow {
     color: Color,
 }
 
+impl DecorationStackEntry {
+    /// Fade all that this node paints. A non-atomic inline box paints no layer of its own, so
+    /// its `opacity` applies to its glyphs and decorations here.
+    pub(crate) fn multiply_alpha(&mut self, opacity: f32) {
+        if opacity == 1.0 {
+            return;
+        }
+        self.fill_color = self.fill_color.multiply_alpha(opacity);
+        if let Some(decoration) = &mut self.decoration {
+            decoration.color = decoration.color.multiply_alpha(opacity);
+        }
+        if let Some(shadows) = &mut self.text_shadows {
+            *shadows = shadows
+                .iter()
+                .map(|shadow| ResolvedTextShadow {
+                    color: shadow.color.multiply_alpha(opacity),
+                    ..*shadow
+                })
+                .collect();
+        }
+    }
+}
+
 impl ResolvedTextShadow {
     fn is_blurred(&self) -> bool {
         self.std_dev > 0.0

@@ -3,12 +3,13 @@
 use super::ElementCx;
 use super::box_shadow::ResolvedBoxShadow;
 use crate::color::ToColorColor as _;
+use crate::text::inline_opacity;
 use anyrender::{BoxShadowKind, PaintScene};
 use blitz_dom::node::{TextLayout, block_axis_frame, content_area};
 use blitz_dom::{CopyStyleGetters, Node, NodeId};
 use kurbo::{Affine, Rect, Vec2};
 use parley::PositionedLayoutItem;
-use peniko::Fill;
+use peniko::{BlendMode, Fill};
 use std::collections::HashMap;
 use style::properties::ComputedValues;
 use style::servo_arc::Arc as ServoArc;
@@ -171,7 +172,21 @@ impl ElementCx<'_, '_> {
                 fragment.rect.y0 -= top as f64 * self.scale;
                 fragment.rect.y1 += bottom as f64 * self.scale;
             }
-            self.draw_inline_box(scene, inline_box, transform);
+            let opacity = inline_opacity(doc, Some(inline_box.node.id), root_id);
+            if opacity == 0.0 {
+                continue;
+            }
+            self.context.layer_manager.maybe_with_layer(
+                scene,
+                opacity < 1.0,
+                BlendMode::default(),
+                opacity,
+                Affine::IDENTITY,
+                &self.context.viewport_rect(),
+                None,
+                None,
+                |scene| self.draw_inline_box(scene, inline_box, transform),
+            );
         }
     }
 
