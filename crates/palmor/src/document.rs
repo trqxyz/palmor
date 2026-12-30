@@ -65,6 +65,7 @@ impl PalmorDocument {
             })),
             navigation_provider: Some(Arc::new(net::Navigation(core.handle.clone()))),
             html_parser_provider: Some(Arc::new(HtmlProvider)),
+            scripting: cfg!(feature = "js"),
             ..Default::default()
         };
         #[cfg(feature = "js")]
