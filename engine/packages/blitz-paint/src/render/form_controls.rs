@@ -9,6 +9,7 @@ use peniko::Fill;
 use style::computed_values::direction::T as Direction;
 use style::values::computed::Appearance;
 use style::values::generics::color::ColorOrAuto;
+use style::values::specified::color::ColorSchemeFlags;
 
 const ACCENT: Color = Color::from_rgb8(0, 117, 255);
 const BORDER: Color = Color::from_rgb8(118, 118, 118);
@@ -16,7 +17,16 @@ const TRACK: Color = Color::from_rgb8(239, 239, 239);
 const TRACK_BORDER: Color = Color::from_rgb8(178, 178, 178);
 const DISABLED: Color = Color::from_rgb8(203, 203, 203);
 const DARK_SURFACE: Color = Color::from_rgb8(59, 59, 59);
+/// Stylo's dark `Canvas`
+const DARK_CANVAS: Color = Color::from_rgb8(30, 30, 30);
 const TRACK_HEIGHT: f64 = 8.0;
+
+fn over(color: Color, backdrop: Color) -> Color {
+    let alpha = color.components[3];
+    let mix =
+        |index: usize| color.components[index] * alpha + backdrop.components[index] * (1.0 - alpha);
+    Color::new([mix(0), mix(1), mix(2), 1.0])
+}
 
 /// The color next to an accent color: white, or a dark one where white has too little contrast
 fn surface_for(accent: Color, light: Color) -> Color {
@@ -49,13 +59,32 @@ impl ElementCx<'_, '_> {
         }
     }
 
+    /// The system color `Canvas` for the color scheme of the element
+    fn canvas_color(&self) -> Color {
+        let scheme = self.style.get_inherited_ui().color_scheme.bits;
+        let (light, dark) = (
+            scheme.contains(ColorSchemeFlags::LIGHT),
+            scheme.contains(ColorSchemeFlags::DARK),
+        );
+        let is_dark = if light == dark {
+            self.context.dom.viewport().color_scheme == blitz_traits::shell::ColorScheme::Dark
+        } else {
+            dark
+        };
+        if is_dark { DARK_CANVAS } else { Color::WHITE }
+    }
+
     /// The color of checked controls and of the filled part of bars
     fn accent(&self) -> Color {
         match &self.style.get_inherited_ui().accent_color {
             ColorOrAuto::Auto => ACCENT,
-            ColorOrAuto::Color(color) => color
-                .resolve_to_absolute(&self.style.clone_color())
-                .as_srgb_color(),
+            // Seen on the canvas and not on what is behind the control
+            ColorOrAuto::Color(color) => over(
+                color
+                    .resolve_to_absolute(&self.style.clone_color())
+                    .as_srgb_color(),
+                self.canvas_color(),
+            ),
         }
     }
 
