@@ -38,6 +38,11 @@ use std::fmt::{self, Write};
 use style_traits::arc_slice::ArcSlice;
 use style_traits::{CssStringWriter, CssWriter, ParseError, StyleParseErrorKind, ToCss};
 
+/// Whether `@container` and the container query length units are supported.
+pub fn container_queries_enabled() -> bool {
+    cfg!(feature = "gecko") || crate::pref!("layout.css.container-queries.enabled")
+}
+
 /// A container rule.
 #[derive(Debug, ToShmem)]
 pub struct ContainerRule {

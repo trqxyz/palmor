@@ -40,3 +40,4 @@ strip = false
 taffy = { git = "https://github.com/DioxusLabs/taffy", rev = "5563546f04181e0251fac4f407c8b5789c8422fc" }
 fontique = { path = "vendor/fontique" }
 parley = { path = "vendor/parley" }
+stylo = { path = "vendor/stylo" }
