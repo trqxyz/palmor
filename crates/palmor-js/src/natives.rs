@@ -794,7 +794,8 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
             }
         };
         submit = |s, id: Id| s.host.log(LogLevel::Warn, "form.submit() has no effect: handle the submit event instead");
-        setModal = |s, id: Id, on: bool| ();
+        setModal = |s, id: Id, on: bool| s.doc.borrow_mut().set_modal(id.0, on);
+        setPopover = |s, id: Id, on: bool| s.doc.borrow_mut().set_popover_open(id.0, on, None);
         capture = |s, id: Id, pointer: i32| {
             BlitzPointerId::from_i32(pointer).is_some_and(|p| s.doc.borrow_mut().set_pointer_capture(id.0, p))
         };

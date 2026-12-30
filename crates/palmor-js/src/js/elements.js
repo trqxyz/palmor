@@ -363,12 +363,45 @@ tag("HTMLTemplateElement", "template", {
     get innerHTML() { return n.html(n.template(this.$)); }, set innerHTML(v) { const c = this.content; clearChildren(c); n.setHtml(this.$, String(v)); const ids = n.children(this.$); for (const id of ids) n.remove(id); n.insert(c.$, ids, -1); } });
 tag("HTMLSlotElement", "slot", { assignedNodes() { return []; }, assignedElements() { return []; } }, { str: ["name"] });
 tag("HTMLDetailsElement", "details", null, { bool: ["open"], str: ["name"] });
+const modals = [];
 tag("HTMLDialogElement", "dialog", {
     get returnValue() { return this.$rv ?? ""; }, set returnValue(v) { this.$rv = String(v); },
-    show() { this.setAttribute("open", ""); },
-    showModal() { if (this.hasAttribute("open")) throw new DOMException("The dialog is already open", "InvalidStateError"); this.setAttribute("open", ""); this.$modal = true; n.setModal(this.$, true); const f = this.querySelector("[autofocus]") ?? this.querySelector("button,input,select,textarea,a[href],[tabindex]"); f?.focus(); },
-    close(v) { if (!this.hasAttribute("open")) return; this.removeAttribute("open"); if (this.$modal) { this.$modal = false; n.setModal(this.$, false); } if (v !== undefined) this.returnValue = v; queueMicrotask(() => this.dispatchEvent(new Event("close"))); },
+    show() { listen("submit"); this.setAttribute("open", ""); },
+    showModal() {
+        if (this.hasAttribute("open")) throw new DOMException("The dialog is already open", "InvalidStateError");
+        if (!this.isConnected) throw new DOMException("The dialog is not in a document", "InvalidStateError");
+        listen("keydown"); listen("submit");
+        this.$before = document.activeElement;
+        this.setAttribute("open", ""); modals.push(this); n.setModal(this.$, true);
+        const f = this.querySelector("[autofocus]") ?? this.querySelector("button:enabled,input:enabled,select:enabled,textarea:enabled,a[href],[tabindex]"); f ? f.focus() : this.$before?.blur?.();
+    },
+    close(v) {
+        if (!this.hasAttribute("open")) return;
+        this.removeAttribute("open");
+        const at = modals.indexOf(this);
+        if (at >= 0) { modals.splice(at, 1); n.setModal(this.$, false); const f = this.$before; this.$before = null; if (f?.isConnected && f !== document.body) f.focus({ preventScroll: true }); }
+        if (v !== undefined) this.returnValue = v;
+        queueMicrotask(() => this.dispatchEvent(new Event("close")));
+    },
+    requestClose(v) { if (this.hasAttribute("open") && this.dispatchEvent(new Event("cancel", { cancelable: true }))) this.close(v); },
 }, { bool: ["open"] });
+
+// What the browser does itself after an event that nobody prevented
+const defaultAction = (e, target) => {
+    if (e.type === "keydown" && e.key === "Escape") modals.findLast((d) => d.isConnected && d.hasAttribute("open"))?.requestClose();
+    else if (e.type === "submit") {
+        const form = wrap(target), method = e.submitter?.getAttribute("formmethod") ?? form?.getAttribute("method");
+        if (method?.toLowerCase() === "dialog") form.closest("dialog")?.close(e.submitter?.getAttribute("value") ?? undefined);
+    }
+};
+const popover = (el, on) => {
+    if (!el.hasAttribute("popover")) throw new DOMException("The element is not a popover", "NotSupportedError");
+    if (el.matches(":popover-open") === on) return;
+    n.setPopover(el.$, on);
+    const e = new Event("toggle"); [e.oldState, e.newState] = on ? ["closed", "open"] : ["open", "closed"];
+    queueMicrotask(() => el.dispatchEvent(e));
+};
+mixin(HTMLElement, { showPopover() { popover(this, true); }, hidePopover() { popover(this, false); }, togglePopover(force) { const on = force ?? !this.matches(":popover-open"); popover(this, on); return on; } });
 
 class SVGElement extends Element { get ownerSVGElement() { return this.parentNode?.closest?.("svg") ?? null; } get className() { return { baseVal: this.getAttribute("class") ?? "", animVal: this.getAttribute("class") ?? "" }; } set className(v) { this.setAttribute("class", v); } }
 mixin(SVGElement, htmlOrSvg);

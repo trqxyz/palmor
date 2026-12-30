@@ -491,6 +491,7 @@ n.install({
         // The engine's chain ends at the root element
         if (chain.length && chain.at(-1) !== document.$) chain.push(document.$);
         const ran = dispatchPath(e, [...chain, g]);
+        if (!(e.$f & 1) && (type === "keydown" || type === "submit")) defaultAction(e, chain[0]);
         const copied = (type === "copy" || type === "cut") && e.$f & 1 ? e.clipboardData.getData("text/plain") : null;
         return [(e.$f & 1) | (e.$f & 6 ? 2 : 0) | (ran ? 4 : 0), copied];
     },

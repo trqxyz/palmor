@@ -599,3 +599,63 @@ fn collections_are_live() {
         ])
     );
 }
+
+#[test]
+fn modal_dialogs_and_popovers() {
+    use blitz_traits::events::*;
+    use keyboard_types::{Code, Key, NamedKey};
+    let mut p = page(
+        "<button id=out style='position:absolute;left:0;top:0;width:50px;height:20px'></button>
+        <dialog id=d><form method=dialog><input id=a><button id=ok value=yes>OK</button></form></dialog>
+        <div id=pop popover style='margin:0;padding:0;border:0;width:50px;height:20px'></div>",
+    );
+    p.frame();
+    let press = |p: &mut Page, named: NamedKey| {
+        let event = BlitzKeyEvent {
+            key: Key::Named(named),
+            code: Code::Unidentified,
+            modifiers: Default::default(),
+            location: keyboard_types::Location::Standard,
+            is_auto_repeating: false,
+            is_composing: false,
+            state: KeyState::Pressed,
+            text: None,
+        };
+        p.js.handle_ui_event(UiEvent::untimed(UiEventData::KeyDown(event)));
+        p.frame();
+    };
+    p.run("const log = []; for (const t of ['cancel', 'close']) d.addEventListener(t, () => log.push(t)); out.focus(); d.showModal()");
+    p.frame();
+    p.eq(
+        "[d.open, d.matches(':modal'), document.activeElement.id, document.elementFromPoint(5, 5).id]",
+        json!([true, true, "a", "d"]),
+    );
+    // Tab stays in the dialog
+    press(&mut p, NamedKey::Tab);
+    p.eq("document.activeElement.id", "ok");
+    press(&mut p, NamedKey::Tab);
+    p.eq("document.activeElement.id", "a");
+
+    press(&mut p, NamedKey::Escape);
+    p.eq(
+        "[d.open, d.matches(':modal'), document.activeElement.id, document.elementFromPoint(5, 5).id, log]",
+        json!([false, false, "out", "out", ["cancel", "close"]]),
+    );
+    p.run("d.addEventListener('cancel', (e) => e.preventDefault(), { once: true }); d.showModal()");
+    p.frame();
+    press(&mut p, NamedKey::Escape);
+    p.eq("d.open", true);
+    p.run("ok.click()");
+    p.frame();
+    p.eq("[d.open, d.returnValue]", json!([false, "yes"]));
+
+    p.run("pop.addEventListener('toggle', (e) => log.push(e.newState)); log.length = 0; pop.showPopover()");
+    p.frame();
+    p.eq("document.elementFromPoint(5, 5).id", "pop");
+    p.run("pop.togglePopover()");
+    p.frame();
+    p.eq(
+        "[document.elementFromPoint(5, 5).id, log]",
+        json!(["out", ["open", "closed"]]),
+    );
+}
