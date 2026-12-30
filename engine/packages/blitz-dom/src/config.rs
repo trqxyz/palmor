@@ -51,6 +51,9 @@ pub struct DocumentConfig {
     /// Whether the embedder runs the scripts of the document, so that `<noscript>` is not
     /// shown and `@media (scripting)` matches. Defaults to `false`.
     pub scripting: bool,
+    /// Don't call `ShellProvider::open_file_dialog`, which blocks, when a file input is
+    /// activated. Ask `BaseDocument::take_file_request` instead. Defaults to `false`.
+    pub defer_file_dialogs: bool,
     /// Parley `FontContext`
     pub font_ctx: Option<FontContext>,
     /// The CSS media type used to evaluate `@media` rules.
@@ -97,6 +100,7 @@ impl Default for DocumentConfig {
             abort_signal: None,
             subdocument_depth: 0,
             scripting: false,
+            defer_file_dialogs: false,
             time_origin: Timestamp::ZERO,
             #[cfg(feature = "devtools")]
             devtools_provider: None,

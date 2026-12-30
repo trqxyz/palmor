@@ -16,7 +16,7 @@ use std::fmt::Display;
 use style_dom::ElementState;
 
 #[cfg(feature = "file-input")]
-pub(crate) const EMPTY_FILE_INPUT_LABEL: &str = "No File Selected";
+pub(crate) const EMPTY_FILE_INPUT_LABEL: &str = "No file chosen";
 
 /// https://url.spec.whatwg.org/#default-encode-set
 const DEFAULT_ENCODE_SET: percent_encoding::AsciiSet = percent_encoding::CONTROLS
@@ -168,23 +168,87 @@ impl BaseDocument {
                 .element_data()
                 .is_some_and(|element| element.file_data().is_some())
             {
-                let label_text = self.nodes[id]
-                    .children
-                    .get(1)
-                    .and_then(|&label_id| self.nodes[label_id].children.first())
-                    .copied();
-                self.nodes[id].element_data_mut().unwrap().special_data =
-                    crate::node::SpecialElementData::None;
-                let mut mutator = self.mutate();
-                mutator.clear_attribute(id, crate::qual_name!("value", html));
-                if let Some(text_id) = label_text {
-                    mutator.set_node_text(text_id, EMPTY_FILE_INPUT_LABEL);
-                }
+                self.show_files(id, Vec::new());
                 changed = true;
             }
         }
         if changed {
             self.shell_provider.request_redraw();
+        }
+    }
+
+    /// The file input that was activated and waits for [`set_files`](Self::set_files). Only with
+    /// [`DocumentConfig::defer_file_dialogs`](crate::DocumentConfig::defer_file_dialogs).
+    pub fn take_file_request(&mut self) -> Option<NodeId> {
+        self.file_request.take()
+    }
+
+    /// The files that are selected in a file input
+    #[cfg(feature = "file-input")]
+    pub fn files(&self, node_id: NodeId) -> &[std::path::PathBuf] {
+        self.get_node(node_id)
+            .and_then(|node| node.element_data()?.file_data())
+            .map_or(&[], |files| files.as_slice())
+    }
+
+    /// Select files in a file input, as if the user had chosen them
+    #[cfg(feature = "file-input")]
+    pub fn set_files(
+        &mut self,
+        node_id: NodeId,
+        files: Vec<std::path::PathBuf>,
+        timestamp: Timestamp,
+    ) {
+        // The input may be gone by the time the user has answered
+        if self
+            .get_node(node_id)
+            .and_then(|node| node.element_data())
+            .is_none_or(|element| !element.is_file_input())
+        {
+            return;
+        }
+        let value = files
+            .first()
+            .map(|file| file.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        self.show_files(node_id, files);
+        self.queue_input_and_change(node_id, value, true, timestamp);
+    }
+
+    /// Empty a file input. Sends no events.
+    #[cfg(feature = "file-input")]
+    pub fn clear_files(&mut self, node_id: NodeId) {
+        if !self.files(node_id).is_empty() {
+            self.show_files(node_id, Vec::new());
+        }
+    }
+
+    #[cfg(feature = "file-input")]
+    fn show_files(&mut self, node_id: NodeId, files: Vec<std::path::PathBuf>) {
+        use crate::node::SpecialElementData;
+
+        let label = match &files[..] {
+            [] => EMPTY_FILE_INPUT_LABEL.to_string(),
+            [file] => file
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
+            files => format!("{} files", files.len()),
+        };
+        let text_id = self.nodes[node_id]
+            .children
+            .get(1)
+            .and_then(|&label_id| self.nodes[label_id].children.first())
+            .copied();
+        if let Some(element) = self.nodes[node_id].element_data_mut() {
+            element.special_data = match files.is_empty() {
+                true => SpecialElementData::None,
+                false => SpecialElementData::FileInput(files.into()),
+            };
+        }
+        if let Some(text_id) = text_id {
+            self.mutate().set_node_text(text_id, &label);
         }
     }
 

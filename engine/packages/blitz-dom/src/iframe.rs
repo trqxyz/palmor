@@ -90,6 +90,7 @@ impl BaseDocument {
             abort_signal: Some(abort_signal),
             subdocument_depth: self.subdocument_depth + 1,
             scripting: false,
+            defer_file_dialogs: self.defer_file_dialogs,
             time_origin: self.frame_time,
             // A sub-document is a separate devtools target with its own provider
             #[cfg(feature = "devtools")]

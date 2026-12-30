@@ -1009,6 +1009,13 @@ impl ElementData {
                 || self.is_reset_button())
     }
 
+    pub fn is_file_input(&self) -> bool {
+        self.name.local == local_name!("input")
+            && self
+                .attr(local_name!("type"))
+                .is_some_and(|ty| ty.eq_ignore_ascii_case("file"))
+    }
+
     pub fn is_submit_button(&self) -> bool {
         match self.name.local {
             local_name!("button") => match self.attr(local_name!("type")) {

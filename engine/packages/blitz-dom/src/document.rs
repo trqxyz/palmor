@@ -327,6 +327,9 @@ pub struct BaseDocument {
     pub(crate) subdocument_depth: usize,
     /// Whether the embedder runs the scripts of the document
     pub(crate) scripting: bool,
+    pub(crate) defer_file_dialogs: bool,
+    /// A file input that was activated while dialogs are deferred
+    pub(crate) file_request: Option<NodeId>,
 
     // Events
     pub(crate) tx: Sender<DocumentEvent>,
@@ -657,6 +660,8 @@ impl BaseDocument {
             frame_time: config.time_origin,
             subdocument_depth: config.subdocument_depth,
             scripting: config.scripting,
+            defer_file_dialogs: config.defer_file_dialogs,
+            file_request: None,
             devtool_settings: DevtoolSettings::default(),
             url: base_url,
             nodes_to_stylesheet: BTreeMap::new(),

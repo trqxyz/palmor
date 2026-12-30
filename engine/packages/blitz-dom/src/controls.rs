@@ -411,7 +411,7 @@ impl BaseDocument {
         self.queue_input_and_change(select_id, value, true, timestamp);
     }
 
-    fn queue_input_and_change(
+    pub(crate) fn queue_input_and_change(
         &mut self,
         node_id: NodeId,
         value: String,
