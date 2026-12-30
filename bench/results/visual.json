@@ -18,11 +18,11 @@
   "id": "basic/cyrillic",
   "group": "basic",
   "status": "correct",
-  "pixels": 1.7158571428571427,
+  "pixels": 0.32071428571428573,
   "noise": 1.8578571428571429,
-  "tile": 20.25,
+  "tile": 13.8125,
   "tileNoise": 21.75,
-  "moved": 7,
+  "moved": 2,
   "movedNoise": 7,
   "elements": 11,
   "checks": 0,
@@ -51,7 +51,7 @@
   "id": "basic/emoji",
   "group": "basic",
   "status": "minor",
-  "pixels": 0.16071428571428573,
+  "pixels": 0.12728571428571428,
   "noise": 0.423,
   "tile": 27,
   "tileNoise": 10.875,
@@ -162,38 +162,32 @@
  {
   "id": "basic/rtl",
   "group": "basic",
-  "status": "broken",
-  "pixels": 0.5434285714285715,
+  "status": "correct",
+  "pixels": 0.07285714285714286,
   "noise": 0.12271428571428572,
-  "tile": 13,
+  "tile": 7.0625,
   "tileNoise": 6.5625,
-  "moved": 6,
+  "moved": 1,
   "movedNoise": 1,
   "elements": 20,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: content differs in 6: table,tbody,tr",
-   "page: 6 moved, first table x+4.0 w-4.0"
-  ]
+  "reasons": []
  },
  {
   "id": "basic/scroll",
   "group": "basic",
-  "status": "minor",
-  "pixels": 0.08757142857142858,
+  "status": "correct",
+  "pixels": 0.053285714285714283,
   "noise": 0.03685714285714286,
   "tile": 12.5,
   "tileNoise": 3.75,
-  "moved": 1,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 30,
   "checks": 5,
   "checksPassed": 5,
-  "reasons": [
-   "inner: 1 moved, first h3 y-150.0",
-   "page: 1 moved, first 29 elements instead of 30"
-  ]
+  "reasons": []
  },
  {
   "id": "basic/svg",
@@ -213,36 +207,32 @@
  {
   "id": "basic/tables",
   "group": "basic",
-  "status": "broken",
-  "pixels": 0.7255714285714285,
+  "status": "correct",
+  "pixels": 0.264,
   "noise": 0.09785714285714285,
-  "tile": 15.375,
+  "tile": 8.9375,
   "tileNoise": 5.8125,
-  "moved": 12,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 42,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: 12 moved, first table.s h-19.5"
-  ]
+  "reasons": []
  },
  {
   "id": "basic/typography",
   "group": "basic",
-  "status": "broken",
-  "pixels": 1.7327142857142857,
+  "status": "correct",
+  "pixels": 0.8188571428571428,
   "noise": 1.3118571428571428,
-  "tile": 24,
+  "tile": 10.8125,
   "tileNoise": 15.5625,
-  "moved": 24,
+  "moved": 0,
   "movedNoise": 1,
   "elements": 39,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: 24 moved, first p h-2.5"
-  ]
+  "reasons": []
  },
  {
   "id": "screens/chat",
@@ -277,21 +267,19 @@
  {
   "id": "screens/landing",
   "group": "screens",
-  "status": "broken",
-  "pixels": 0.7882857142857143,
+  "status": "minor",
+  "pixels": 0.013571428571428571,
   "noise": 1.2338571428571428,
-  "tile": 39.3125,
+  "tile": 1.9375,
   "tileNoise": 16.6875,
-  "moved": 6,
+  "moved": 1,
   "movedNoise": 0,
   "elements": 26,
   "checks": 1,
-  "checksPassed": 0,
+  "checksPassed": 1,
   "reasons": [
    "top: 1 moved, first h1 x+18.3 w-36.5",
-   "scrolled: spot at 560,0",
-   "scrolled: 6 moved, first nav y-155.0",
-   "document.querySelector('nav').getBoundingClientRect().top is -155, not 0"
+   "scrolled: 1 moved, first h1 x+18.3 w-36.5"
   ]
  },
  {
@@ -313,41 +301,36 @@
   "id": "screens/table10k",
   "group": "screens",
   "status": "minor",
-  "pixels": 1.336,
+  "pixels": 1.217,
   "noise": 0.28885714285714287,
-  "tile": 13.875,
-  "tileNoise": 2.6875,
-  "moved": 4,
+  "tile": 8.1875,
+  "tileNoise": 2.875,
+  "moved": 1,
   "movedNoise": 0,
-  "elements": 314,
+  "elements": 213,
   "checks": 1,
   "checksPassed": 1,
   "reasons": [
    "top: 1.0% of pixels differ",
    "top: 1 moved, first 214 elements instead of 213",
-   "middle: 1.3% of pixels differ",
-   "middle: 4 moved, first 310 elements instead of 314",
-   "updated: 1.3% of pixels differ",
-   "updated: 4 moved, first 310 elements instead of 314"
+   "middle: 1.2% of pixels differ",
+   "updated: 1.2% of pixels differ"
   ]
  },
  {
   "id": "components/border-beam",
   "group": "components",
-  "status": "minor",
-  "pixels": 0.05357142857142857,
+  "status": "correct",
+  "pixels": 0.053,
   "noise": 0.10914285714285714,
   "tile": 4.125,
   "tileNoise": 7,
-  "moved": 1,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 19,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: content differs in 1: div.absolute",
-   "page: 1 moved, first div.absolute x-186.0 y+51.0"
-  ]
+  "reasons": []
  },
  {
   "id": "components/shine-border",
@@ -382,37 +365,32 @@
  {
   "id": "components/bento",
   "group": "components",
-  "status": "broken",
+  "status": "correct",
   "pixels": 0.014142857142857143,
   "noise": 0.04371428571428571,
   "tile": 2.75,
   "tileNoise": 4.125,
-  "moved": 96,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 266,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: 96 moved, first div.w-fit x+45.6 w-39.1 h-109.2"
-  ]
+  "reasons": []
  },
  {
   "id": "components/dock",
   "group": "components",
-  "status": "broken",
-  "pixels": 0.086,
+  "status": "correct",
+  "pixels": 0.005142857142857143,
   "noise": 0.0034285714285714284,
-  "tile": 4.25,
+  "tile": 1.125,
   "tileNoise": 0.5625,
-  "moved": 18,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 29,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "start: 18 moved, first div y-3.0 h+6.0",
-   "hover: 18 moved, first div y-3.0 h+6.0"
-  ]
+  "reasons": []
  },
  {
   "id": "components/magic-card",
@@ -447,7 +425,7 @@
  {
   "id": "components/retro-grid",
   "group": "components",
-  "status": "broken",
+  "status": "out-of-scope",
   "pixels": 2.0845714285714285,
   "noise": 0.15914285714285714,
   "tile": 30.875,
@@ -460,7 +438,8 @@
   "reasons": [
    "page: 2.1% of pixels differ",
    "page: 3 moved, first 9 elements instead of 6"
-  ]
+  ],
+  "note": "WebGL shader; without it the component falls back to a plain CSS grid"
  },
  {
   "id": "components/animated-beam",
@@ -480,19 +459,17 @@
  {
   "id": "components/shimmer-button",
   "group": "components",
-  "status": "broken",
-  "pixels": 0.014142857142857143,
+  "status": "correct",
+  "pixels": 0.003142857142857143,
   "noise": 0.03328571428571429,
-  "tile": 2.75,
+  "tile": 0.8125,
   "tileNoise": 6.1875,
-  "moved": 2,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 8,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: 2 moved, first div.animate-shimmer-slide x-23.4 w+112.2 h+112.2"
-  ]
+  "reasons": []
  },
  {
   "id": "components/animated-circular-progress-bar",
@@ -575,10 +552,10 @@
  {
   "id": "components/dialog",
   "group": "components",
-  "status": "broken",
-  "pixels": 84.54057142857143,
+  "status": "minor",
+  "pixels": 0.024857142857142855,
   "noise": 0.028857142857142856,
-  "tile": 100,
+  "tile": 3.0625,
   "tileNoise": 3,
   "moved": 1,
   "movedNoise": 0,
@@ -586,8 +563,6 @@
   "checks": 1,
   "checksPassed": 1,
   "reasons": [
-   "open: 84.5% of pixels differ",
-   "open: spot at 0,0",
    "open: 1 moved, first span.sr-only x-8.0"
   ]
  },
