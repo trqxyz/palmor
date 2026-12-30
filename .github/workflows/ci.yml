@@ -92,13 +92,13 @@ jobs:
       - id: setup
         uses: ./.github/actions/setup
         with: { cache: release }
-      - run: cargo build --release --locked -p page -p counter -p todomvc
+      - run: cargo build --release --locked -p issues -p page -p counter -p todomvc
       - name: Pack
         run: |
           dir="palmor-v$VERSION-linux-x86_64"
           mkdir -p "$dir"
-          cp target/release/{page,counter-js,counter-rust,todo-js,todo-rust,todo-mixed} "$dir/"
-          cp README.md LICENSE-MIT LICENSE-APACHE docs/LICENSES.md "$dir/"
+          cp target/release/{issues,page,counter-js,counter-rust,todo-js,todo-rust,todo-mixed} "$dir/"
+          cp README.md README.ru.md LICENSE-MIT LICENSE-APACHE docs/LICENSES.md "$dir/"
           tar -c "$dir" | zstd -19 -T0 -o "$dir.tar.zst"
           sha256sum "$dir.tar.zst" > "$dir.tar.zst.sha256"
       - name: Publish
