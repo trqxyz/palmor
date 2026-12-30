@@ -1,0 +1,100 @@
+import { Button, CheckBox, LineEdit, ListView, HorizontalBox, Palette } from "std-widgets.slint";
+
+component TopButton inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+    height: 60px;
+    background: #00c853;
+    Text { text: root.text; color: white; font-size: 18px; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+export component CounterWindow inherits Window {
+    title: "Counter"; preferred-width: 800px; preferred-height: 600px; background: white;
+    init => { Palette.color-scheme = ColorScheme.light; }
+    property <int> value;
+    VerticalLayout {
+        TopButton { text: "+1"; clicked => { root.value += 1; } }
+        Text { text: root.value; color: #222; font-size: 48px; horizontal-alignment: center; vertical-alignment: center; }
+    }
+}
+
+export struct Todo { title: string, done: bool }
+
+export component TodoWindow inherits Window {
+    title: "Todos"; preferred-width: 800px; preferred-height: 600px; background: white;
+    init => { Palette.color-scheme = ColorScheme.light; }
+    in property <[Todo]> todos;
+    in property <int> left;
+    in-out property <int> filter;
+    callback toggle-all();
+    callback add(string);
+    callback set-done(int, bool);
+    callback remove(int);
+    callback clear-completed();
+    VerticalLayout {
+        TopButton { text: "Toggle all"; clicked => { root.toggle-all(); } }
+        input := LineEdit {
+            placeholder-text: "What needs to be done?";
+            accepted(text) => { root.add(text); self.text = ""; }
+        }
+        ListView {
+            for todo[i] in root.todos: Rectangle {
+                height: (root.filter == 0 || todo.done == (root.filter == 2)) ? 34px : 0px;
+                visible: self.height > 0;
+                HorizontalLayout {
+                    padding-left: 16px; padding-right: 16px; spacing: 12px;
+                    CheckBox { checked: todo.done; toggled => { root.set-done(i, self.checked); } }
+                    Text { text: todo.title; font-size: 16px; vertical-alignment: center; horizontal-stretch: 1; color: todo.done ? #999 : #222; }
+                    Button { text: "\u{d7}"; clicked => { root.remove(i); } }
+                }
+            }
+        }
+        HorizontalBox {
+            Text { text: root.left + " items left"; vertical-alignment: center; horizontal-stretch: 1; }
+            Button { text: "All"; primary: root.filter == 0; clicked => { root.filter = 0; } }
+            Button { text: "Active"; primary: root.filter == 1; clicked => { root.filter = 1; } }
+            Button { text: "Completed"; primary: root.filter == 2; clicked => { root.filter = 2; } }
+            Button { text: "Clear completed"; clicked => { root.clear-completed(); } }
+        }
+    }
+}
+
+export struct Row { number: string, name: string, value: string, state: string, changed: bool }
+
+export component TableWindow inherits Window {
+    title: "table"; preferred-width: 800px; preferred-height: 600px; background: white;
+    init => { Palette.color-scheme = ColorScheme.light; }
+    in property <[Row]> rows;
+    callback update();
+    VerticalLayout {
+        TopButton { text: "Update every 10th row"; clicked => { root.update(); } }
+        ListView {
+            for row in root.rows: Rectangle {
+                height: 28px;
+                background: row.changed ? #e8f5e9 : white;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    for text in [row.number, row.name, row.value, row.state]: Text { text: text; color: #222; width: 25%; font-size: 14px; vertical-alignment: center; }
+                }
+                Rectangle { y: parent.height - 1px; height: 1px; background: #ddd; }
+            }
+        }
+    }
+}
+
+export component AnimWindow inherits Window {
+    title: "Animation"; preferred-width: 800px; preferred-height: 600px; background: white;
+    init => { Palette.color-scheme = ColorScheme.light; }
+    for i in 500: Rectangle {
+        // 2 s there, 2 s back, with `ease-in-out`
+        property <float> phase: mod(animation-tick() / 1ms + i * 37, 4000) / 2000;
+        property <float> linear: phase > 1 ? 2 - phase : phase;
+        property <float> t: linear * linear * (3 - 2 * linear);
+        x: mod(i, 25) * 30px + 60px * t;
+        y: floor(i / 25) * 28px + 40px * t;
+        width: 16px; height: 16px; border-radius: 8px;
+        background: #00c853;
+        opacity: 1 - 0.6 * t;
+    }
+}

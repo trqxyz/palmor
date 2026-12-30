@@ -1,0 +1,26 @@
+[package]
+name = "compare"
+description = "The apps of the comparison with other frameworks (bench/compare.py), in JavaScript and in Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["js"]
+js = ["palmor/js", "dep:tasks"]
+
+[dependencies]
+palmor = { path = "../../crates/palmor", default-features = false, features = ["cpu", "accessibility"] }
+tasks = { path = "../../bench/lang/rust", optional = true }
+
+[[bin]]
+name = "compare-js"
+required-features = ["js"]
+
+[[bin]]
+name = "compare-rust"
+
+[[bin]]
+name = "compare-lang"
+required-features = ["js"]

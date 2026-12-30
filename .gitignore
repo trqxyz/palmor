@@ -11,3 +11,4 @@ dist/
 /wpt-checkout/
 __pycache__/
 /bench/js-engines/tasks/ui-*.js
+/bench/apps/tauri/gen/

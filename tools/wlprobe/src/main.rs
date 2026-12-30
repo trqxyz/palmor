@@ -8,7 +8,8 @@
 //! ```text
 //! wait_color RRGGBB <min_px> <timeout_ms>   -> "armed", then "t=<ns> change=<ns>" or "timeout"
 //! click <x> <y>                             -> "t=<ns>"  (time the press was sent)
-//! click_wait <x> <y> <timeout_ms>           -> "latency_ns=<ns>" or "timeout"
+//! click_wait <x> <y> <timeout_ms> [row]     -> "latency_ns=<ns>" or "timeout"
+//!                                              (only changes from this row of the screen on count)
 //! move <x> <y> | scroll <dy>                -> "t=<ns>"
 //! record <ms> [scroll_dy scroll_every_ms]   -> "frames=<ns,ns,...>" (times the screen changed)
 //! shot <path>                               -> "ok"
@@ -320,13 +321,18 @@ fn main() {
             }
             Some("click_wait") => {
                 let deadline = now_ns() + num(3) as u64 * 1_000_000;
-                let before = probe.shot.as_ref().unwrap().bytes().to_vec();
+                let shot = probe.shot.as_ref().unwrap();
+                let from = args.get(4).map_or(0, |_| num(4) as usize) * shot.stride;
+                let before = shot.bytes()[from..].to_vec();
                 let mut frame = probe.start(true);
                 let sent = probe.press();
                 loop {
                     match probe.finish(frame, deadline) {
                         None => break say("timeout"),
-                        Some(t) if t > sent && probe.shot.as_ref().unwrap().bytes() != before => {
+                        Some(t)
+                            if t > sent
+                                && probe.shot.as_ref().unwrap().bytes()[from..] != before =>
+                        {
                             break say(format!("latency_ns={}", t - sent));
                         }
                         Some(_) => frame = probe.start(true),

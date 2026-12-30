@@ -1,0 +1,69 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Todos</title>
+<style>
+html{background:#fff}
+body{margin:0;font:16px "Noto Sans",sans-serif;color:#222}
+#all{display:block;width:100%;height:60px;border:0;background:#00c853;color:#fff;font-size:18px}
+#new{display:block;box-sizing:border-box;width:100%;padding:10px 16px;border:0;border-bottom:1px solid #ddd;font:inherit}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:3px 16px;border-bottom:1px solid #ddd}
+li label{flex:1}
+li.done label{color:#999;text-decoration:line-through}
+li button{border:0;background:none;color:#999;font-size:18px}
+footer{display:flex;gap:12px;align-items:center;padding:8px 16px;color:#666}
+footer .selected{color:#00963f}
+footer button{border:0;background:none;font:inherit;color:inherit}
+#left{flex:1}
+</style></head>
+<body><button id="all">Toggle all</button>
+<input id="new" placeholder="What needs to be done?">
+<ul id="list"></ul>
+<footer><span id="left"></span><button data-filter="all">All</button><button data-filter="active">Active</button><button data-filter="completed">Completed</button><button id="clear">Clear completed</button></footer>
+<script>
+const $ = (s) => document.querySelector(s);
+let filter = "all", nextId = 0;
+let todos = Array.from({ length: 12 }, () => ({ id: nextId, title: "Task " + nextId++, done: false }));
+function render() {
+  const shown = todos.filter((t) => filter === "all" || t.done === (filter === "completed"));
+  $("#list").replaceChildren(...shown.map((t) => {
+    const li = document.createElement("li"), box = document.createElement("input");
+    const label = document.createElement("label"), remove = document.createElement("button");
+    li.dataset.id = t.id;
+    li.className = t.done ? "done" : "";
+    box.type = "checkbox";
+    box.checked = t.done;
+    label.textContent = t.title;
+    remove.textContent = "\u00d7";
+    li.append(box, label, remove);
+    return li;
+  }));
+  $("#left").textContent = todos.filter((t) => !t.done).length + " items left";
+  for (const b of document.querySelectorAll("[data-filter]")) b.classList.toggle("selected", b.dataset.filter === filter);
+}
+$("#all").addEventListener("click", () => {
+  const done = todos.some((t) => !t.done);
+  todos.forEach((t) => t.done = done);
+  render();
+});
+$("#new").addEventListener("keydown", (e) => {
+  const title = e.target.value.trim();
+  if (e.key !== "Enter" || !title) return;
+  todos.push({ id: nextId++, title, done: false });
+  e.target.value = "";
+  render();
+});
+$("#list").addEventListener("click", (e) => {
+  const id = Number(e.target.closest("li").dataset.id);
+  if (e.target.localName === "button") todos = todos.filter((t) => t.id !== id);
+  else if (e.target.localName === "input") todos.find((t) => t.id === id).done = e.target.checked;
+  else return;
+  render();
+});
+$("footer").addEventListener("click", (e) => {
+  if (e.target.id === "clear") todos = todos.filter((t) => !t.done);
+  else if (e.target.dataset.filter) filter = e.target.dataset.filter;
+  else return;
+  render();
+});
+render();
+</script></body></html>

@@ -150,8 +150,12 @@ def intervals_ms(reply):
 
 
 def run_app(comp, cmd, *, idle=0.0, click=None, clicks=0, scroll=0, animate=0, shot=None,
-            env=None, cwd=None, timeout=20000, min_px=200, marker=MARKER):
-    """Launch once and measure. Returns a dict of raw numbers; `error` is set on failure."""
+            env=None, cwd=None, timeout=20000, below=0, min_px=200, marker=MARKER):
+    """Launch once and measure. Returns a dict of raw numbers; `error` is set on failure.
+
+    `below`: a click is answered by the first change under this row of the window, so that the
+    pressed look of the button itself does not count.
+    """
     out = {}
     assert comp.ask(f"wait_color {marker} {min_px} {timeout}") == "armed"
     start = time.monotonic_ns()
@@ -180,7 +184,8 @@ def run_app(comp, cmd, *, idle=0.0, click=None, clicks=0, scroll=0, animate=0, s
             time.sleep(0.2)
             lat = []
             for _ in range(clicks):
-                r = comp.ask(f"click_wait {WIN[0] + click[0]} {WIN[1] + click[1]} 1000")
+                r = comp.ask(f"click_wait {WIN[0] + click[0]} {WIN[1] + click[1]} 1000"
+                             + (f" {WIN[1] + below}" if below else ""))
                 lat.append(int(r.split("=")[1]) / 1e6 if r != "timeout" else None)
                 time.sleep(0.03)
             out["click_ms"] = lat
@@ -201,6 +206,28 @@ def run_app(comp, cmd, *, idle=0.0, click=None, clicks=0, scroll=0, animate=0, s
         return out
     finally:
         stop(proc)
+
+
+def others_busy(seconds=2.0):
+    """Percent of the whole CPU that is in use now, when nothing of ours is running"""
+    def read():
+        f = [int(x) for x in pathlib.Path("/proc/stat").read_text().split("\n")[0].split()[1:9]]
+        return sum(f), f[3] + f[4]
+    total, idle = read()
+    time.sleep(seconds)
+    total2, idle2 = read()
+    return 100 * (1 - (idle2 - idle) / (total2 - total))
+
+
+def wait_quiet(limit=8.0):
+    """Wait until other programs leave the CPU alone, for the measurements of time"""
+    told = False
+    while (busy := others_busy()) > limit:
+        if not told:
+            print(f"  waiting: other programs use {busy:.0f}% of the CPU", flush=True)
+            told = True
+        time.sleep(5)
+    return busy
 
 
 def pct(values, q):

@@ -1,0 +1,8 @@
+{
+  "name": "compare-electron",
+  "version": "0.1.0",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "postinstall": "node node_modules/electron/install.js" },
+  "devDependencies": { "electron": "45.8.3" }
+}
