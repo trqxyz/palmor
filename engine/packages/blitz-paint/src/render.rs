@@ -120,6 +120,13 @@ impl<'a> PhysicalTracks<'a> {
     }
 }
 
+fn has_background_image(style: &ComputedValues) -> bool {
+    let images = &style.get_background().background_image.0;
+    images
+        .iter()
+        .any(|image| !matches!(image, style::values::generics::image::GenericImage::None))
+}
+
 /// A short-lived struct which holds a bunch of parameters for rendering a scene so
 /// that we don't have to pass them down as parameters
 pub struct BlitzDomPainter<'dom, 'a> {
@@ -179,7 +186,8 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                 .map_or(&GenericColor::TRANSPARENT_BLACK, |s| {
                     s.get_background_color()
                 });
-            if *color == GenericColor::TRANSPARENT_BLACK {
+            let has_image = styles.as_ref().is_some_and(|s| has_background_image(s));
+            if *color == GenericColor::TRANSPARENT_BLACK && !has_image {
                 root.children.iter().find_map(|id| {
                     dom.get_node(*id)
                         .filter(|node| node.data.is_element_with_tag_name(&local_name!("body")))
@@ -304,6 +312,18 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                     &rect,
                     AntiAliasing::Enabled,
                 );
+            }
+            let canvas_node = self
+                .canvas_background_node_id
+                .filter(|id| self.canvas_has_background_of(*id))
+                .and_then(|id| self.dom.get_node(id));
+            if let Some(node) = canvas_node {
+                let root_layout = *root_element.final_layout();
+                let mut cx = self.element_cx(node, *node.final_layout(), root_transform, None);
+                cx.frame = self
+                    .element_cx(root_element, root_layout, root_transform, None)
+                    .frame;
+                cx.draw_canvas_background_images(scene);
             }
             self.render_element(scene, root_id, root_parent_transform, viewport_clip_rect);
         };
@@ -915,6 +935,21 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             .maybe_pop_layer(scene, blend_layer_pushed);
         self.layer_manager
             .maybe_pop_layer(scene, css_clip_layer_pushed);
+    }
+
+    /// Whether the background of an element is painted on the canvas, instead of in its box
+    fn canvas_has_background_of(&self, node_id: NodeId) -> bool {
+        use style::properties::generated::longhands::background_clip::single_value::computed_value::T as Clip;
+
+        self.canvas_background_node_id == Some(node_id)
+            && self
+                .dom
+                .get_node(node_id)
+                .and_then(|node| node.primary_styles())
+                .is_some_and(|style| {
+                    let clip = &style.get_background().background_clip.0;
+                    has_background_image(&style) && !clip.iter().any(|clip| *clip == Clip::Text)
+                })
     }
 
     fn viewport_rect(&self) -> Rect {

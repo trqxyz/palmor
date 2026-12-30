@@ -137,6 +137,15 @@ fn unpositioned_stacking_context_paints_above_earlier_positioned_box() {
 }
 
 #[test]
+fn background_image_of_the_body_covers_the_canvas() {
+    let px = center_pixel(
+        r#"<html><body style="margin:0; height:10px; background:linear-gradient(#ff0000, #ff0000)">
+        </body></html>"#,
+    );
+    assert_eq!(px, [255, 0, 0]);
+}
+
+#[test]
 fn escaped_box_is_hit_where_it_is_painted() {
     let mut doc = HtmlDocument::from_html(
         r#"<html><body style="margin:0"><div style="position:relative; margin:10px; height:80px">

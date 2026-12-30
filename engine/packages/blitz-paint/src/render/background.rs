@@ -40,6 +40,9 @@ pub(super) enum BoxModelBox {
     BorderBox,
     PaddingBox,
     ContentBox,
+    /// All that can be seen. Only for the background that the canvas has from the root element or
+    /// the body.
+    Canvas,
 }
 
 // Also covers MaskClip as the type is the same
@@ -137,7 +140,61 @@ impl<'a> ImageLayerStyles<'a> {
 }
 
 impl ElementCx<'_, '_> {
+    /// Paint the background images that the canvas takes from an element, placed as if they were
+    /// those of the root element. `frame` and `transform` are the ones of the root element.
+    pub(super) fn draw_canvas_background_images(&self, scene: &mut impl PaintScene) {
+        let bg_styles = self.style.get_background();
+        let canvas = self.box_path(BoxModelBox::Canvas);
+        let modes = &bg_styles.background_blend_mode.0;
+        self.context.layer_manager.maybe_with_layer(
+            scene,
+            modes.iter().any(|mode| *mode != StyloBlendMode::Normal),
+            BlendMode::default(),
+            ALMOST_OPAQUE,
+            self.transform,
+            &canvas,
+            None,
+            None,
+            |scene| {
+                for idx in (0..bg_styles.background_image.0.len()).rev() {
+                    let mut layer = ImageLayerStyles::from_background(
+                        bg_styles,
+                        &self.element.background_images,
+                        idx,
+                    );
+                    layer.clip = BoxModelBox::Canvas;
+                    if layer_paints_nothing(&layer) {
+                        continue;
+                    }
+                    self.context.layer_manager.maybe_with_layer(
+                        scene,
+                        true,
+                        convert_blend_mode(*get_cyclic(modes, idx)),
+                        1.0,
+                        self.transform,
+                        &canvas,
+                        None,
+                        None,
+                        |scene| self.draw_image_layer(scene, &layer),
+                    );
+                }
+            },
+        );
+    }
+
+    /// The part of the canvas that can be seen, in the coordinates of this element
+    fn canvas_rect(&self) -> Rect {
+        let viewport = self.context.viewport_rect();
+        if self.transform.determinant().abs() <= f64::EPSILON {
+            return viewport;
+        }
+        self.transform.inverse().transform_rect_bbox(viewport)
+    }
+
     pub(super) fn draw_background(&self, scene: &mut impl PaintScene) {
+        if self.context.canvas_has_background_of(self.node.id) {
+            return;
+        }
         if self.has_native_frame() {
             self.draw_native_frame(scene);
             return;
@@ -276,6 +333,10 @@ impl ElementCx<'_, '_> {
             BoxModelBox::BorderBox => self.frame.border_box_shape(),
             BoxModelBox::PaddingBox => self.frame.padding_box_shape(),
             BoxModelBox::ContentBox => self.frame.content_box_shape(),
+            BoxModelBox::Canvas => NonUniformRoundedRect {
+                rect: self.canvas_rect(),
+                radii: Default::default(),
+            },
         }
     }
 
@@ -285,6 +346,7 @@ impl ElementCx<'_, '_> {
             BoxModelBox::BorderBox => self.frame.border_box,
             BoxModelBox::PaddingBox => self.frame.padding_box(),
             BoxModelBox::ContentBox => self.frame.content_box(),
+            BoxModelBox::Canvas => self.canvas_rect(),
         }
     }
 
