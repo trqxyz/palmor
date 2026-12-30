@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>palmor: measurements and comparison</title>
+<meta name="description" content="Memory, start time and speed of palmor, a desktop app engine for HTML and CSS without a WebView, compared with Tauri, Electron, Qt, GTK, Flutter, Slint and egui.">
+<meta property="og:title" content="palmor: measurements and comparison">
+<meta property="og:description" content="Desktop apps with HTML and CSS, without a WebView: memory, start time and speed next to nine other frameworks.">
+<meta property="og:image" content="https://raw.githubusercontent.com/trqxyz/palmor/main/docs/images/stats-light.png">
+<style>{{style}}</style>
+</head>
+<body>
+<header>
+<h1>palmor: measurements and comparison</h1>
+<button id="theme" type="button">Dark theme</button>
+</header>
+<main>
+<p>palmor runs desktop apps made with HTML and CSS without a WebView. This report shows how much memory they use, how fast they are, and how exactly they draw pages. <a href="https://github.com/trqxyz/palmor">Source code</a> · <a href="ru.html" lang="ru">Русский</a></p>
+<nav>
+<a href="#summary">Summary</a><a href="#frameworks">Frameworks</a><a href="#languages">Languages</a><a href="#optimisation">Before and after</a><a href="#compatibility">Compatibility</a><a href="#method">Method</a><a href="#limits">Limits</a>
+</nav>
+
+<h2 id="summary">Summary</h2>
+<ul>
+<li>A simple app takes {{value:counter.0:palmor-js}}&nbsp;MB of memory and shows its first frame after {{value:counter.2:palmor-js}}&nbsp;ms. That is {{ratio:counter.0:tauri/palmor-js}} times less memory than Tauri and {{ratio:counter.0:electron/palmor-js}} times less than Electron, and the start is {{ratio:counter.2:tauri/palmor-js}} times faster than Tauri's.</li>
+<li>A table of 10,000 rows made with palmor's <code>list</code> takes {{value:table.0:palmor-list}}&nbsp;MB, because only the visible rows exist. With every row in the page it takes {{value:table.0:palmor-js}}&nbsp;MB, and an update takes {{value:table.3:palmor-js}}&nbsp;ms, longer than in Tauri ({{value:table.3:tauri}}&nbsp;ms).</li>
+<li>palmor loses where a lot is computed in JavaScript, which runs without a JIT, and where a lot moves: it draws on the CPU, so 500 animated elements keep one core busy.</li>
+</ul>
+
+<h2 id="frameworks">Frameworks</h2>
+<p>The same apps in a window of 800×600. The best value of a column is bold, palmor's rows are green. The range over all runs is under the number.</p>
+{{counter}}
+<p>“Needed in the system” is the size of the packages without which the app does not start: WebKitGTK and GTK 3 for Tauri, Qt, GTK. Many desktops have them already. The size of Electron includes all of Chromium.</p>
+{{todo}}
+{{table}}
+<p>palmor, Blitz, Tauri and Electron keep all 10,000 rows in the page. Slint, egui, Qt, GTK and Flutter create only the visible rows, as is usual with them. The two rows “only visible rows” do the same in palmor with its built-in <code>list</code>. In Tauri and Electron this is possible too, with a JavaScript library; it was not measured here.</p>
+{{anim}}
+<p>palmor, Blitz, Tauri and Electron animate 500 elements of a page with CSS, Slint and Qt 500 elements of their own. In egui, GTK and Flutter one widget draws the dots, as is usual there for many shapes.</p>
+
+<h2 id="languages">Languages</h2>
+<p>The same algorithms with the same answer. The numbers do not add up to “the speed of a language”: they are the time of five particular tasks.</p>
+{{languages}}
+<p>JavaScript in palmor runs in QuickJS, an interpreter without a JIT. It saves memory but computes many times slower than V8. Heavy computation belongs into Rust commands. The row “Rust, called from JS” includes the transfer of the data in both directions; one empty call takes {{call}}&nbsp;µs.</p>
+
+<h2 id="optimisation">Before and after</h2>
+{{targets}}
+{{steps}}
+{{choices}}
+<p>The GPU draws scrolling faster but needs more memory and a longer start, so palmor draws on the CPU by default. The Cargo feature <code>gpu</code> turns the GPU on.</p>
+
+<h2 id="compatibility">Compatibility</h2>
+{{compat}}
+<p>Chromium is on the left, palmor in the middle, the difference on the right. “Small differences” means that the page is usable but a mismatch can be seen.</p>
+<div class="gallery">{{gallery}}</div>
+
+<h2 id="method">Method</h2>
+<ul>
+<li>Computer: {{machine}}.</li>
+<li>Languages: {{versions}}. Rust: LTO, C++: <code>-O3</code>. JSON is parsed by <code>serde_json</code> and <code>nlohmann/json</code>, in the other languages by the standard library.</li>
+<li>All builds are release builds. The windows open in a separate, invisible sway compositor at 240&nbsp;Hz, so a frame is never shorter than 4.2&nbsp;ms.</li>
+<li>Memory: the sum of the PSS of all processes of the app after 10 seconds of rest, {{runs}} runs. Six groups of frameworks that share no large libraries were measured at the same time; a control run one by one gave the same for palmor and 4&nbsp;% more for Electron. Libraries that the desktop itself uses (Qt, Mesa) are shared with it, and the app is charged only its part.</li>
+<li>Video memory: the counters of the amdgpu driver in <code>/proc/&lt;pid&gt;/fdinfo</code>. palmor and Blitz draw on the CPU, so theirs is zero.</li>
+<li>First frame: from the start of the process until the green button is on the screen, measured in the same way for all. Warm start: the files are in memory, {{runs}} runs. Cold start: before each run the files of the app and its libraries are dropped from the disk cache, except those that the desktop is using.</li>
+<li>Click: from the press until the first change of the screen under the button, {{runs}} clicks.</li>
+<li>Frames: the time between changes of the screen, over 5 runs of 2 seconds. CPU: 100&nbsp;% is one busy core.</li>
+<li>Time is measured only while other programs leave the CPU idle.</li>
+<li>Languages: {{runs}} runs with 6 repeats each, the first two are dropped as a warm-up.</li>
+<li>The raw data is in <code>bench/results</code>, <code>bench/report.py</code> makes the tables from it. To repeat everything: <code>bench/run.sh</code>.</li>
+</ul>
+
+<h2 id="limits">Limits</h2>
+<ul>
+<li>Measured on one computer with Linux and Wayland. Windows and macOS have not been tried.</li>
+<li>No Canvas 2D, WebGL, video, audio, Shadow DOM, Web Workers, 3D transforms or file inputs.</li>
+<li>npm packages have to be bundled into one file, for example with Vite or esbuild.</li>
+<li>JavaScript runs without a JIT.</li>
+</ul>
+<footer>{{date}}</footer>
+</main>
+<script>{{script}}</script>
+</body>
+</html>

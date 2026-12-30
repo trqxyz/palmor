@@ -9,11 +9,19 @@ from report import (ANIM, COUNTER, LANG_COLUMNS, LANGUAGES, NAMES, ROOT, STYLE, 
                     packages)
 
 OUT = ROOT / "docs/images"
-OURS = ("palmor-js", "palmor-rust")
+OURS = ("palmor-js", "palmor-rust", "palmor-list")
 # Rows of the two pictures; palmor with its logic in Rust is in the report, it differs little
-FRAMEWORKS = {k: v for k, v in NAMES.items() if k != "palmor-rust"} | {"palmor-js": "palmor", "blitz": "Blitz"}
+FRAMEWORKS = {k: v for k, v in NAMES.items() if k not in ("palmor-rust", "palmor-list", "palmor-rust-list")} | {"palmor-js": "palmor", "blitz": "Blitz"}
+TABLES = {k: v for k, v in FRAMEWORKS.items() if k != "palmor-js"} | {"palmor-list": "palmor, list", "palmor-js": "palmor, all rows"}
 TASKS = {"loop": "Number loop", "sort": "Sorting", "json": "Parsing JSON"}
-HEAVY_NOTE = "In the table, palmor, Blitz, Tauri and Electron keep all 10,000 rows in the page; the others create only the rows in view."
+HEADLINE = "**{palmor_js[0]} MB of memory and a start in {palmor_js[1]} ms**, next to {tauri[0]} MB and {tauri[1]} ms for Tauri, {electron[0]} MB and {electron[1]} ms for Electron."
+HEADLINE_RU = "**{palmor_js[0]} МБ памяти и запуск за {palmor_js[1]} мс**. У Tauri {tauri[0]} МБ и {tauri[1]} мс, у Electron {electron[0]} МБ и {electron[1]} мс."
+HEAVY_NOTE = """Lower is better. Blitz, Tauri, Electron and “palmor, all rows” keep all 10,000 rows in the page; the others create only the rows in view. Tauri and Electron can do that too, with a JavaScript library.
+
+Where palmor loses: it draws on the CPU, so 500 animated elements take {palmor_js} % of a core (Tauri {tauri} %, Electron {electron} %)."""
+HEAVY_NOTE_RU = """Меньше — лучше. Blitz, Tauri, Electron и «palmor, all rows» держат на странице все 10 000 строк, остальные создают только видимые. В Tauri и Electron это тоже возможно с библиотекой на JavaScript.
+
+Где palmor проигрывает: рисует процессор, поэтому 500 анимированных элементов занимают {palmor_js} % одного ядра (Tauri {tauri} %, Electron {electron} %)."""
 CARD = """
 *{box-sizing:border-box}
 body{margin:0;width:960px;background:var(--bg);color:var(--fg);font:16px/1.3 "Noto Sans",sans-serif}
@@ -70,9 +78,10 @@ def main():
     _, languages = language_rows()
     size = Column("Size with libraries", "MB", lambda r: r["time"]["file_bytes"] / 1e6 + packages(r), 0)
     counter = section("Simple app", rows, [named(COUNTER[0], "Memory", 0), named(COUNTER[2], "Start"), size], FRAMEWORKS)
-    heavy = section("10,000-row table and animation", rows, [
-        named(TABLE[0], "Table: memory", 0), named(TABLE[3], "Table: update", 0),
-        named(ANIM[5], "Animation: CPU")], FRAMEWORKS)
+    heavy = section("Table of 10,000 rows", rows, [
+        named(TABLE[0], "Memory", 0), named(TABLE[2], "Start"), named(TABLE[3], "Update", 0)], TABLES)
+    busy = {k: english(ANIM[5].cells(rows)[k][0], 0) for k in ("palmor-js", "tauri", "electron")}
+    first = {k: [english(c.cells(rows)[k][0], 0) for c in (COUNTER[0], COUNTER[2])] for k in busy}
     speed = section("Computing speed", languages, [named(LANG_COLUMNS[i], title, 1) for i, title in enumerate(TASKS.values())],
                     LANGUAGES | {"palmor-js": "JS in palmor", "palmor-rust": "Rust in palmor", "node": "JS in Node"})
     pictures = {"stats": (counter[0] + heavy[0], (counter[1] + " " + heavy[1]).strip()), "languages": speed}
@@ -94,15 +103,17 @@ for (let i = 0; i < jobs.length; i += 2) { await p.goto(jobs[i]); await p.screen
 await b.close();"""
         subprocess.run(["node", "--input-type=module", "-e", script, *jobs], cwd=ROOT / "tests/visual", check=True)
 
-    readme = ROOT / "README.md"
-    text = readme.read_text()
-    for name, (_, alt) in pictures.items():
-        block = (f'<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="docs/images/{name}-dark.png">\n'
-                 f'  <img alt="{alt}" src="docs/images/{name}-light.png">\n</picture>')
-        if name == "stats" and heavy[0]:
-            block += f"\n\n{HEAVY_NOTE}\n"
-        text = re.sub(rf"(<!-- {name}-picture -->\n).*?(<!-- /{name}-picture -->)", lambda m: f"{m[1]}{block}\n{m[2]}", text, flags=re.S)
-    readme.write_text(text)
+    names = lambda values: {k.replace("-", "_"): v for k, v in values.items()}
+    for file, headline, note in (("README.md", HEADLINE, HEAVY_NOTE), ("README.ru.md", HEADLINE_RU, HEAVY_NOTE_RU)):
+        parts = {name: (f'<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="docs/images/{name}-dark.png">\n'
+                        f'  <img alt="{alt}" src="docs/images/{name}-light.png">\n</picture>') for name, (_, alt) in pictures.items()}
+        parts["headline"] = headline.format(**names(first))
+        parts["note"] = note.format(**names(busy))
+        text = (ROOT / file).read_text()
+        for name, part in parts.items():
+            text, n = re.subn(rf"(<!-- {name} -->\n).*?(<!-- /{name} -->)", lambda m: f"{m[1]}{part}\n{m[2]}", text, flags=re.S)
+            assert n == 1, f"{file}: no place for {name}"
+        (ROOT / file).write_text(text)
 
 
 if __name__ == "__main__":

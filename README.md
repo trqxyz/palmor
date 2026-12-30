@@ -1,15 +1,45 @@
 # palmor
 
+English · [Русский](README.ru.md)
+
 Lightweight desktop apps with HTML and CSS. The logic is JavaScript, Rust, or both. No WebView and no bundled Chromium: pages are drawn by our own engine, based on [Blitz](https://github.com/DioxusLabs/blitz).
+
+<!-- headline -->
+**24 MB of memory and a start in 31 ms**, next to 207 MB and 170 ms for Tauri, 226 MB and 175 ms for Electron.
+<!-- /headline -->
+
+<!-- stats -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-dark.png">
+  <img alt="Simple app (memory, MB, start, ms, size with libraries, MB): palmor 24, 31, 22; Blitz 30, 37, 29; egui 34, 29, 9; GTK 4 37, 107, 60; Slint 39, 54, 20; Qt Quick 42, 69, 217; Flutter 68, 88, 80; Tauri 207, 170, 206; Electron 226, 175, 286. Table of 10,000 rows (memory, MB, start, ms, update, ms): palmor, list 27, 39, 4; egui 35, 31, 4; Slint 43, 60, 4; GTK 4 49, 139, 4; Qt Quick 53, 78, 4; Flutter 73, 94, 11; palmor, all rows 243, 685, 78; Blitz 248, 663, 375; Tauri 363, 511, 48; Electron 394, 428, 54." src="docs/images/stats-light.png">
+</picture>
+<!-- /stats -->
+
+<!-- note -->
+Lower is better. Blitz, Tauri, Electron and “palmor, all rows” keep all 10,000 rows in the page; the others create only the rows in view. Tauri and Electron can do that too, with a JavaScript library.
+
+Where palmor loses: it draws on the CPU, so 500 animated elements take 100 % of a core (Tauri 10 %, Electron 26 %).
+<!-- /note -->
+
+[All measurements and how they were made](https://trqxyz.github.io/palmor/)
+
+![An issue tracker with 10,000 entries: scrolling, searching, opening an issue, switching to the dark theme](docs/images/demo.gif)
+
+This is [`examples/issues`](examples/issues), about 100 lines of JavaScript, recorded in palmor.
+
+**Early alpha, Linux with Wayland.** HTML and CSS with flexbox, grid, animations and transitions work, and so do forms, React and Preact, Rust commands, and hot reload. [What does not work yet](#limits).
+
+[![CI](https://github.com/trqxyz/palmor/actions/workflows/ci.yml/badge.svg)](https://github.com/trqxyz/palmor/actions/workflows/ci.yml)
 
 ## Quick start
 
-Tested on Linux with Wayland. You need Rust 1.96 or newer, a C compiler, `pkg-config`, `fontconfig` and `libxkbcommon`.
+You need Linux with Wayland, Rust 1.96 or newer, a C compiler, `pkg-config`, `fontconfig` and `libxkbcommon`.
 
 ```sh
 git clone https://github.com/trqxyz/palmor
 cd palmor
-cargo run --release -p counter --bin counter-js     # logic in JavaScript
+cargo run --release -p issues                       # the app in the picture
+cargo run --release -p counter --bin counter-js     # the smallest app, logic in JavaScript
 cargo run --release -p counter --bin counter-rust   # the same page, logic in Rust
 ```
 
@@ -115,32 +145,16 @@ The simplest way is a new folder in `examples/`: it becomes part of the build at
 | `accessibility` | yes | Screen readers |
 | `http` | no | `fetch`, images and styles from the network |
 
-## Benchmarks
-
-Lower is better. palmor is green.
-
-<!-- stats-picture -->
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-dark.png">
-  <img alt="Simple app (memory, MB, start, ms, size with libraries, MB): palmor 24, 31, 22; Blitz 30, 37, 29; egui 34, 29, 9; GTK 4 37, 107, 60; Slint 39, 54, 20; Qt Quick 42, 69, 217; Flutter 68, 88, 80; Tauri 207, 170, 206; Electron 226, 175, 286. 10,000-row table and animation (table: memory, MB, table: update, ms, animation: cpu, %): egui 35, 4, 7; Slint 43, 4, 30; GTK 4 49, 4, 8; Qt Quick 53, 4, 58; Flutter 73, 11, 7; palmor 243, 78, 100; Blitz 248, 375, 100; Tauri 363, 48, 10; Electron 394, 54, 26." src="docs/images/stats-light.png">
-</picture>
-
-In the table, palmor, Blitz, Tauri and Electron keep all 10,000 rows in the page; the others create only the rows in view.
-
-<!-- /stats-picture -->
-
-### JavaScript and Rust
+## JavaScript and Rust
 
 JavaScript runs in QuickJS, an interpreter without a JIT: it saves memory but computes much slower than V8 and Rust. That is enough for a user interface; move heavy computation into Rust commands.
 
-<!-- languages-picture -->
+<!-- languages -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/languages-dark.png">
   <img alt="Computing speed (number loop, ms, sorting, ms, parsing json, ms): Go 12.4, 9.4, 1.0; C++ 12.4, 7.1, 1.5; JS in Node 12.9, 7.4, 0.7; Rust 13.9, 1.8, 0.3; Rust in palmor 13.9, 1.9, 0.3; JS in palmor 142.4, 12.6, 1.1; Python 180.2, 26.1, 0.8." src="docs/images/languages-light.png">
 </picture>
-<!-- /languages-picture -->
-
-Detailed tables, the method, and what each optimisation gave (in Russian): [`report/index.html`](report/index.html). Open the report in a browser or in palmor itself: `cargo run --release -p page -- report/index.html`.
+<!-- /languages -->
 
 To repeat the measurements: `bench/run.sh`. The raw data is in [`bench/results`](bench/results), and `bench/images.py` draws the pictures from it.
 

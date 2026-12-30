@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make report/index.html and the tables of docs/PROGRESS.md from bench/results/*.json.
+"""Make report/index.html (English), report/ru.html (Russian) and the tables of docs/PROGRESS.md from bench/results/*.json.
 
 Every number comes from the raw data: nothing is typed in by hand.
     report.py             the report and the tables
@@ -34,6 +34,99 @@ CHOICES = {
 }
 
 
+# The report exists in two languages. The texts are in report-text.*.html, the labels are translated here
+LANG = "ru"
+ENGLISH = {
+    "Blitz (исходный)": "Blitz (original)",
+    "JS в Node (V8)": "JS in Node (V8)",
+    "JS в palmor": "JS in palmor",
+    "Rust, вызов из JS в palmor": "Rust, called from JS in palmor",
+    "TodoMVC, 12 задач": "TodoMVC, 12 tasks",
+    "palmor, JS, только видимые строки": "palmor, JS, only visible rows",
+    "palmor, Rust, только видимые строки": "palmor, Rust, only visible rows",
+    "palmor, логика на JS": "palmor, logic in JS",
+    "palmor, логика на Rust": "palmor, logic in Rust",
+    "ГБ памяти": "GB of memory",
+    "Chromium, palmor и разница": "Chromium, palmor and the difference",
+    "Абзац с 8000 ссылок, кадр p50": "Paragraph with 8,000 links, frame p50",
+    "Анимация 500 элементов": "Animation of 500 elements",
+    "Анимация p50": "Animation p50",
+    "Анимация p95": "Animation p95",
+    "Анимация, кадр p50": "Animation, frame p50",
+    "Базовые": "Basic",
+    "Вариант": "Variant",
+    "Варианты сборки (после шага «Списки детей не пересоздаются»)": "Build variants (after the step “Child lists are not made again”)",
+    "Видеопамять": "Video memory",
+    "Длинная страница, память": "Long page, memory",
+    "До": "Before",
+    "До оптимизации": "Before the optimisation",
+    "Индекс строчных элементов": "Index of inline elements",
+    "Кадр p50": "Frame p50",
+    "Кадр p95": "Frame p95",
+    "Кадр p99": "Frame p99",
+    "Компоненты": "Components",
+    "Компоненты, отложенные": "Components, held out",
+    "Кэш раскладки ячеек таблицы": "Layout cache for table cells",
+    "МБ": "MB",
+    "Меньше обёрток и вызовов при создании DOM": "Fewer wrappers and calls when creating DOM",
+    "Нужно в системе": "Needed in the system",
+    "Обновить 1000 строк": "Update 1,000 rows",
+    "Освобождение запаса памяти текста": "Spare text memory is freed",
+    "Ответ на щелчок": "Answer to a click",
+    "Отметить всё": "Check all",
+    "Память": "Memory",
+    "Память счётчика": "Memory of the counter",
+    "Первый кадр": "First frame",
+    "После": "After",
+    "После шага": "After the step",
+    "Принято: opt-level 3, процессор": "Chosen: opt-level 3, CPU",
+    "Прокрутка p50": "Scrolling p50",
+    "Прокрутка p95": "Scrolling p95",
+    "Процессор": "CPU",
+    "Процессор в покое": "CPU when idle",
+    "Пять задач на разных языках": "Five tasks in different languages",
+    "Разбор JSON": "Parsing JSON",
+    "Размер приложения": "App size",
+    "Рисование на видеокарте": "Drawing on the GPU",
+    "Светлая тема": "Light theme",
+    "Слой opacity по размеру содержимого": "Opacity layer as large as its content",
+    "Сортировка": "Sorting",
+    "Списки детей не пересоздаются": "Child lists are not made again",
+    "Стили анимаций один раз за кадр": "Animation styles once per frame",
+    "Строки": "Strings",
+    "Счётчик": "Counter",
+    "Таблица на 10&nbsp;000 строк: кадры во время прокрутки": "Table of 10,000 rows: frames while scrolling",
+    "Таблица, обновление": "Table, update",
+    "Таблица, память": "Table, memory",
+    "Таблица, первый кадр": "Table, first frame",
+    "Таблица, прокрутка p95": "Table, scrolling p95",
+    "Типичные экраны": "Typical screens",
+    "Тёмная тема": "Dark theme",
+    "Файл": "File",
+    "Фреймворк": "Framework",
+    "Хеш-таблица": "Hash map",
+    "Холодный старт": "Cold start",
+    "Цели этапа": "Before and after",
+    "Числовой цикл": "Number loop",
+    "Шаги по порядку, каждый включает предыдущие": "The steps in order, each includes the ones before",
+    "Щелчок p95": "Click p95",
+    "Язык": "Language",
+    "верно": "correct",
+    "вне рамок": "out of scope",
+    "мелкие отличия": "small differences",
+    "меньше — лучше": "lower is better",
+    "мс": "ms",
+    "н/д": "n/a",
+    "сломано": "broken",
+    "Страницы, сравнённые с Chromium": "Pages compared with Chromium",
+    "Набор": "Set",
+}
+
+
+def tr(text):
+    return ENGLISH.get(text, text) if LANG == "en" else text
+
+
 def load(name):
     path = RESULTS / name
     return json.loads(path.read_text()) if path.exists() else None
@@ -46,7 +139,9 @@ def median(values):
 
 def number(value, digits=1):
     if value is None:
-        return "н/д"
+        return tr("н/д")
+    if LANG == "en":
+        return f"{value:,.{digits}f}"
     text = f"{value:,.{digits}f}".replace(",", "\u202f").replace(".", ",")
     return text
 
@@ -73,13 +168,13 @@ class Column:
 def table(caption, rows, columns, names, ours=(), best=True, first="Фреймворк"):
     """An HTML table: the best value of a column is bold, our rows are green"""
     data = [c.cells(rows) for c in columns]
-    out = [f'<div class="scroll"><table><caption>{caption}</caption><thead><tr><th scope="col">{first}</th>']
+    out = [f'<div class="scroll"><table><caption>{tr(caption)}</caption><thead><tr><th scope="col">{tr(first)}</th>']
     for c in columns:
-        unit = f", {c.unit}" if c.unit else ""
-        out.append(f'<th scope="col" class="n">{c.title}{unit}<small>{c.note}</small></th>')
+        unit = f", {tr(c.unit)}" if c.unit else ""
+        out.append(f'<th scope="col" class="n">{tr(c.title)}{unit}<small>{tr(c.note)}</small></th>')
     out.append("</tr></thead><tbody>")
     for key in rows:
-        out.append(f'<tr{" class=ours" if key in ours else ""}><th scope="row">{names[key]}</th>')
+        out.append(f'<tr{" class=ours" if key in ours else ""}><th scope="row">{tr(names[key])}</th>')
         for c, cells in zip(columns, data):
             value, values = cells[key]
             shown = number(value, c.digits)
@@ -266,7 +361,7 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 SCRIPT = """
 const root = document.documentElement, button = document.querySelector("#theme");
 const dark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-const label = () => { button.textContent = dark() ? "Светлая тема" : "Тёмная тема"; };
+const label = () => { button.textContent = dark() ? "@light" : "@dark"; };
 button.addEventListener("click", () => { root.dataset.theme = dark() ? "light" : "dark"; label(); });
 label();
 """
@@ -294,20 +389,26 @@ def compatibility():
     for p in pages:
         counts.setdefault(p["group"], {}).setdefault(p["status"], []).append(p["id"])
     rows = "".join(
-        f'<tr><th scope="row">{GROUPS.get(g, g)}</th>' + "".join(f'<td class="n">{len(c.get(s, []))}</td>' for s in STATUS) + "</tr>"
+        f'<tr><th scope="row">{tr(GROUPS.get(g, g))}</th>' + "".join(f'<td class="n">{len(c.get(s, []))}</td>' for s in STATUS) + "</tr>"
         for g, c in counts.items())
-    out = ('<div class="scroll"><table><caption>Страницы, сравнённые с Chromium</caption><thead><tr><th scope="col">Набор</th>'
-           + "".join(f'<th scope="col" class="n">{s}</th>' for s in STATUS.values()) + f"</tr></thead><tbody>{rows}</tbody></table></div>")
+    out = (f'<div class="scroll"><table><caption>{tr("Страницы, сравнённые с Chromium")}</caption><thead><tr><th scope="col">{tr("Набор")}</th>'
+           + "".join(f'<th scope="col" class="n">{tr(s)}</th>' for s in STATUS.values()) + f"</tr></thead><tbody>{rows}</tbody></table></div>")
     if wpt and base:
-        out += (f"<p>Web Platform Tests, часть про CSS: проходит {number(wpt['passed'], 0)} из {number(wpt['total'], 0)} "
-                f"({number(100 * wpt['passed'] / wpt['total'], 0)}&nbsp;%), у исходного Blitz {number(base['passed'], 0)}.</p>")
+        done, total, percent, old = (number(x, 0) for x in (
+            wpt["passed"], wpt["total"], 100 * wpt["passed"] / wpt["total"], base["passed"]))
+        if LANG == "en":
+            out += (f"<p>Web Platform Tests, the part about CSS: palmor passes {done} of {total} ({percent}&nbsp;%), "
+                    f"the original Blitz {old}.</p>")
+        else:
+            out += (f"<p>Web Platform Tests, часть про CSS: проходит {done} из {total} ({percent}&nbsp;%), "
+                    f"у исходного Blitz {old}.</p>")
     figures = []
     for p in pages:
         image = REPORT / "gallery" / f"{p['id']}.jpg"
         if image.exists():
             name = html.escape(p["id"])
-            figures.append(f'<figure><figcaption>{name} <span class="dim">— {STATUS[p["status"]]}</span></figcaption>'
-                           f'<img src="gallery/{name}.jpg" alt="{name}: Chromium, palmor и разница" width="1508" height="350" loading="lazy"></figure>')
+            figures.append(f'<figure><figcaption>{name} <span class="dim">— {tr(STATUS[p["status"]])}</span></figcaption>'
+                           f'<img src="gallery/{name}.jpg" alt="{name}: {tr("Chromium, palmor и разница")}" width="1508" height="350" loading="lazy"></figure>')
     return out, "".join(figures), counts
 
 
@@ -315,23 +416,25 @@ def ratio(a, b):
     return number(a / b, 1 if a / b < 10 else 0)
 
 
-def build():
+def build(lang):
+    global LANG
+    LANG = lang
     times, rows = frameworks()
-    lang, languages = language_rows()
+    raw, languages = language_rows()
     optimisation = (load("optimisation.json") or {"variants": {}})["variants"]
     steps = {k: optimisation[k] for k in STEPS if k in optimisation}
     choices = {k: optimisation[k] for k in CHOICES if k in optimisation}
     ours = ("palmor-js", "palmor-rust", "palmor-list", "palmor-rust-list")
     compat, gallery, counts = compatibility()
-    text = (ROOT / "bench/report-text.html").read_text()
+    text = (ROOT / f"bench/report-text.{LANG}.html").read_text()
 
     def value(column, key, source=None):
         return column.cells({key: (source or rows)[key]})[key][0]
 
     machine = times.get("machine", {})
-    calls = [x for run in lang.get("palmor_call_us", []) for x in run]
+    calls = [x for run in raw.get("palmor_call_us", []) for x in run]
     parts = {
-        "style": STYLE, "script": SCRIPT,
+        "style": STYLE, "script": SCRIPT.replace("@light", tr("Светлая тема")).replace("@dark", tr("Тёмная тема")),
         "counter": table("Счётчик", having(rows, "counter"), COUNTER, NAMES, ours),
         "todo": table("TodoMVC, 12 задач", having(rows, "todo"), TODO, NAMES, ours),
         "table": table("Таблица на 10&nbsp;000 строк: кадры во время прокрутки", having(rows, "table"), TABLE, NAMES, ours),
@@ -345,9 +448,9 @@ def build():
         "compat": compat, "gallery": gallery,
         "call": number(median(calls), 1),
         "machine": html.escape("; ".join(filter(None, [
-            machine.get("cpu"), f"{machine.get('ram_kb', 0) / 2**20:.0f} ГБ памяти", machine.get("gpu"), machine.get("os"),
+            machine.get("cpu"), f"{machine.get('ram_kb', 0) / 2**20:.0f} {tr('ГБ памяти')}", machine.get("gpu"), machine.get("os"),
             "Linux " + machine.get("kernel", ""), "Mesa " + machine.get("mesa", ""), machine.get("rustc")]))),
-        "versions": html.escape("; ".join((lang.get("versions") or {}).values())),
+        "versions": html.escape("; ".join((raw.get("versions") or {}).values())),
         "date": machine.get("date", ""),
         "runs": str(times.get("runs", "")),
     }
@@ -377,7 +480,12 @@ def build():
         return re.sub(r"\{\{(\w+)\}\}", lambda m: parts[m[1]], source)
 
     REPORT.mkdir(exist_ok=True)
-    (REPORT / "index.html").write_text(fill(text))
+    page = fill(text)
+    if LANG == "en":
+        assert not (left := re.findall(r"[а-яА-ЯёЁ][^<]*", page.replace("Русский", ""))), f"not translated: {left[:5]}"
+        (REPORT / "index.html").write_text(page)
+        return
+    (REPORT / "ru.html").write_text(page)
 
     # README: the parts between <!-- name --> and <!-- /name -->
     short = [COUNTER[i] for i in (0, 1, 2, 4, 6)]
@@ -392,7 +500,7 @@ def build():
         "steps": markdown(steps, STEP_COLUMNS, STEPS, "После шага"),
         "choices": markdown(choices, CHOICE_COLUMNS, CHOICES, "Вариант"),
     }
-    for path in (ROOT / "README.md", ROOT / "docs/PROGRESS.md"):
+    for path in (ROOT / "docs/PROGRESS.md",):
         text = path.read_text()
         for name, block in blocks.items():
             text = re.sub(rf"(<!-- {name} -->\n).*?(<!-- /{name} -->)", lambda m: f"{m[1]}\n{block}\n\n{m[2]}", text, flags=re.S)
@@ -405,4 +513,5 @@ def build():
 if __name__ == "__main__":
     if "--gallery" in sys.argv:
         gallery_images()
-    build()
+    build("en")
+    build("ru")
