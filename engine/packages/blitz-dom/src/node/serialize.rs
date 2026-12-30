@@ -26,6 +26,8 @@ struct SerializeOpts {
     /// Write the `xmlns` declarations that XML needs and HTML serialization leaves out, so that
     /// the element and attribute namespaces in the output match the DOM
     xml_namespaces: bool,
+    /// Add the computed style of each SVG element to its `style` attribute
+    computed_svg_style: bool,
     /// Leave out the root element's `transform` attribute, which is applied as a CSS transform
     skip_root_transform: bool,
     /// Leave the root background to CSS box painting rather than usvg
@@ -38,6 +40,7 @@ impl SerializeOpts {
             style,
             resolve_current_color: false,
             xml_namespaces: false,
+            computed_svg_style: false,
             skip_root_transform: false,
             skip_root_background: false,
         }
@@ -191,6 +194,7 @@ impl Node {
             style: OutputStyle::Normal,
             resolve_current_color: true,
             xml_namespaces: true,
+            computed_svg_style: true,
             skip_root_transform: true,
             skip_root_background: true,
         };
@@ -290,6 +294,18 @@ impl Node {
                     }
                 }
 
+                #[cfg(feature = "svg")]
+                let mut extra_style = if opts.computed_svg_style {
+                    super::svg_style::computed_declarations(self, data, nesting == 0)
+                } else {
+                    String::new()
+                };
+                #[cfg(not(feature = "svg"))]
+                let mut extra_style = String::new();
+                if opts.skip_root_background && nesting == 0 {
+                    extra_style.push_str("background-color:initial!important");
+                }
+
                 let mut declared_prefixes = Vec::new();
                 for attr in data.attrs() {
                     if opts.skip_root_transform
@@ -314,20 +330,28 @@ impl Node {
                         write_attr_name(&attr.name, writer);
                     }
                     writer.push_str("=\"");
+                    #[cfg(feature = "svg")]
+                    if opts.computed_svg_style
+                        && data.name.ns == ns!(svg)
+                        && attr.name.expanded() == nsname!("style")
+                    {
+                        let own = super::svg_style::own_declarations(&attr.value);
+                        encode_quoted_attribute_to_string(&own, writer);
+                        encode_quoted_attribute_to_string(&extra_style, writer);
+                        writer.push('"');
+                        continue;
+                    }
                     if opts.resolve_current_color {
                         let value = normalize_current_color_keyword(&attr.value);
                         encode_quoted_attribute_to_string(&value, writer);
                     } else {
                         encode_quoted_attribute_to_string(&attr.value, writer);
                     }
-                    if opts.skip_root_background
-                        && nesting == 0
-                        && attr.name.expanded() == nsname!("style")
-                    {
+                    if !extra_style.is_empty() && attr.name.expanded() == nsname!("style") {
                         if !attr.value.trim().is_empty() {
                             writer.push(';');
                         }
-                        writer.push_str("background-color:initial!important");
+                        encode_quoted_attribute_to_string(&extra_style, writer);
                     }
                     writer.push('"');
                 }
@@ -336,11 +360,10 @@ impl Node {
                     encode_quoted_attribute_to_string(color, writer);
                     writer.push('"');
                 }
-                if opts.skip_root_background
-                    && nesting == 0
-                    && data.attr(local_name!("style")).is_none()
-                {
-                    writer.push_str(" style=\"background-color:initial!important\"");
+                if !extra_style.is_empty() && data.attr(local_name!("style")).is_none() {
+                    writer.push_str(" style=\"");
+                    encode_quoted_attribute_to_string(&extra_style, writer);
+                    writer.push('"');
                 }
                 // HTML has no self-closing syntax for HTML elements: `<i />` parses as an
                 // unclosed `<i>`. Self-close only in XML output and for foreign (SVG,
@@ -529,7 +552,7 @@ mod tests {
         // color-mix(in srgb, #5b8def 70%, #fff) = rgb(140, 175, 244); must appear in legacy
         // rgb() syntax, never as `color(srgb ..)`.
         assert!(
-            source.contains("fill=\"rgb(140, 175, 244)\""),
+            source.contains("fill:rgb(140, 175, 244);"),
             "expected legacy rgb() currentColor substitution, got: {source}"
         );
         assert!(
@@ -592,7 +615,7 @@ mod tests {
             ],
         );
         assert!(
-            oklch_source.contains("stroke=\"rgb("),
+            oklch_source.contains("stroke:rgb("),
             "expected legacy rgb() for oklch(), got: {oklch_source}"
         );
         assert!(
@@ -628,7 +651,7 @@ mod tests {
             ],
         );
         assert!(
-            oklab_source.contains("fill=\"rgba("),
+            oklab_source.contains("fill:rgba("),
             "expected legacy rgba() for color-mix(in oklab, ...), got: {oklab_source}"
         );
         assert!(

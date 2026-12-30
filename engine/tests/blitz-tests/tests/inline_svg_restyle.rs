@@ -71,3 +71,56 @@ fn inline_svg_current_color_follows_class_change() {
     doc.resolve_at_time_origin();
     assert_eq!(icon_fill(&doc), Some((0, 128, 0)));
 }
+
+fn first_path(group: &usvg::Group) -> Option<&usvg::Path> {
+    group.children().iter().find_map(|node| match node {
+        usvg::Node::Group(group) => first_path(group),
+        usvg::Node::Path(path) => Some(&**path),
+        _ => None,
+    })
+}
+
+#[test]
+fn style_sheets_apply_inside_inline_svg() {
+    let mut doc = load(
+        r#"<html><head><style>
+            :root { --size: 4 }
+            .shape {
+                fill: none; stroke: rgb(1, 2, 3); stroke-width: 3px;
+                stroke-dasharray: calc(var(--size) * 2px) 5;
+                transform: rotate(-90deg); transform-origin: 50px 50px;
+            }
+            .hidden { display: none }
+        </style></head><body>
+        <svg id="icon" width="100" height="100" viewBox="0 0 100 100">
+            <rect class="hidden" width="10" height="10"/>
+            <rect class="shape" style="opacity: calc(1 / 2)" x="10" y="20" width="30" height="10" fill="red"/>
+        </svg></body></html>"#,
+    );
+    let check = |doc: &HtmlDocument, dash: &[f32]| {
+        let svg_id = doc.query_selector("#icon").unwrap().unwrap();
+        let element = doc.get_node(svg_id).unwrap().element_data().unwrap();
+        let path = first_path(element.svg_data().unwrap().root()).unwrap();
+        assert!(path.fill().is_none());
+        let stroke = path.stroke().unwrap();
+        assert_eq!(stroke.width().get(), 3.0);
+        assert_eq!(stroke.dasharray(), Some(dash));
+        let bounds = path.abs_bounding_box().unwrap();
+        // (x, y) becomes (y, 100 - x)
+        for (value, expected) in [
+            (bounds.left(), 20.0),
+            (bounds.top(), 60.0),
+            (bounds.width(), 10.0),
+            (bounds.height(), 30.0),
+        ] {
+            assert!((value - expected).abs() < 0.01, "{bounds:?}");
+        }
+    };
+    check(&doc, &[8.0, 5.0]);
+
+    let html = doc.query_selector("html").unwrap().unwrap();
+    doc.mutate()
+        .set_attribute(html, attr_name("style"), "--size: 6");
+    doc.resolve_at_time_origin();
+    check(&doc, &[12.0, 5.0]);
+}

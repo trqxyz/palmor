@@ -1722,9 +1722,16 @@ impl Node {
                 && display.inside() != DisplayInside::TableCell;
             !display.is_inline_flow() && !is_internal_table_box_other_than_cell
         };
+        // An inline `<svg>` has an `overflow` of its own.
+        #[cfg(feature = "svg")]
+        let is_svg_image =
+            |el: &ElementData| el.svg_data().is_some() && el.name.local != local_name!("svg");
+        #[cfg(not(feature = "svg"))]
+        let is_svg_image = |_: &ElementData| false;
         let clips_both_axes = contain_paint
             || self.element_data().is_some_and(|el| {
                 el.raster_image_data().is_some()
+                    || is_svg_image(el)
                     || el.sub_doc_data().is_some()
                     || el.text_input_data().is_some()
             });

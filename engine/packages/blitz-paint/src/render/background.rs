@@ -515,10 +515,15 @@ impl ElementCx<'_, '_> {
             return;
         }
 
-        let (origin_rect, base_transform) = if self.layer_is_fixed(layer) {
-            self.fixed_positioning_area()
+        let (origin_rect, base_transform, clip_rect) = if self.layer_is_fixed(layer) {
+            let (viewport_rect, transform) = self.fixed_positioning_area();
+            (viewport_rect, transform, viewport_rect)
         } else {
-            (self.box_rect(layer.origin), self.transform)
+            (
+                self.box_rect(layer.origin),
+                self.transform,
+                self.box_rect(layer.clip),
+            )
         };
 
         let frame_w = (origin_rect.width() / self.scale) as f32;
@@ -570,14 +575,65 @@ impl ElementCx<'_, '_> {
             frame_h - bg_size.height as f32,
         );
 
-        let transform = base_transform
-            * kurbo::Affine::translate((
-                origin_rect.x0 + bg_pos.x * self.scale,
-                origin_rect.y0 + bg_pos.y * self.scale,
-            ))
-            * viewport;
+        let BackgroundRepeat(repeat_x, repeat_y) = layer.repeat;
+        let x = gradient_axis_tiling(
+            *repeat_x,
+            origin_rect.x0,
+            origin_rect.width(),
+            clip_rect.x0,
+            clip_rect.width(),
+            bg_pos.x * self.scale,
+            bg_size.width * self.scale,
+        );
+        let y = gradient_axis_tiling(
+            *repeat_y,
+            origin_rect.y0,
+            origin_rect.height(),
+            clip_rect.y0,
+            clip_rect.height(),
+            bg_pos.y * self.scale,
+            bg_size.height * self.scale,
+        );
+        let transform = base_transform.pre_translate(Vec2 {
+            x: x.translate,
+            y: y.translate,
+        });
 
-        self.context.draw_svg_image(scene, &svg.tree, transform);
+        if x.count == 1 && y.count == 1 {
+            self.context
+                .draw_svg_image(scene, &svg.tree, transform * viewport);
+            return;
+        }
+
+        // The image is recorded once and repeated by the renderer. The gap between the copies
+        // of `background-repeat: space` is part of the repeated tile.
+        let image_rect = Rect::new(0.0, 0.0, x.rect_len, y.rect_len);
+        let period = |axis: &AxisTiling| {
+            if axis.count > 1 {
+                axis.stride
+            } else {
+                axis.rect_len
+            }
+        };
+        let (period_x, period_y) = (period(&x), period(&y));
+        let mut tile = anyrender::Scene::new();
+        tile.push_clip_layer(peniko::Fill::NonZero, Affine::IDENTITY, &image_rect);
+        anyrender_svg::render_svg_tree(&mut tile, &svg.tree, viewport);
+        tile.pop_layer();
+        let pattern = anyrender::Pattern::new(tile, Rect::new(0.0, 0.0, period_x, period_y));
+        scene.fill(
+            peniko::Fill::NonZero,
+            transform,
+            anyrender::Paint::Pattern(&pattern),
+            None,
+            &Rect::new(
+                0.0,
+                0.0,
+                period_x * f64::from(x.count),
+                period_y * f64::from(y.count),
+            ),
+            AntiAliasing::Enabled,
+        );
     }
 
     fn draw_raster_image_layer(&self, scene: &mut impl PaintScene, layer: &ImageLayerStyles) {

@@ -41,6 +41,11 @@ svg|svg:not(:root) {
     overflow: hidden;
 }
 
+/* https://drafts.csswg.org/css-transforms/#transform-origin-property */
+svg|svg svg|* {
+    transform-origin: 0 0;
+}
+
 [popover]:not(:popover-open):not(dialog[open]) {
     display: none;
 }
