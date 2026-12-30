@@ -180,7 +180,11 @@ impl BaseDocument {
             None => {
                 let (width, height) = self.viewport.window_size;
                 let scale = self.viewport.scale_f64();
-                let scroll = self.viewport_scroll();
+                let scroll = if node.is_viewport_anchored() {
+                    crate::Point { x: 0.0, y: 0.0 }
+                } else {
+                    self.viewport_scroll()
+                };
                 Rect::from_origin_size(
                     Point::new(scroll.x, scroll.y),
                     (f64::from(width) / scale, f64::from(height) / scale),
