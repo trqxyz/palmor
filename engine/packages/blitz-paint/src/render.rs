@@ -9,6 +9,7 @@ mod ink_bounds;
 mod inline_box;
 mod mask;
 mod select_popup;
+mod table_borders;
 pub(crate) mod text_input;
 
 use self::backdrop_filter::BackdropPass;
@@ -102,24 +103,6 @@ impl<'a> PhysicalTracks<'a> {
     /// Iterate track positions in physical order
     pub(crate) fn iter(self) -> impl ExactSizeIterator<Item = taffy::Line<f32>> + 'a {
         (0..self.positions.len()).map(move |index| self.get(index))
-    }
-
-    /// The physical start position of the first track
-    pub(crate) fn origin(self) -> f32 {
-        if self.positions.is_empty() {
-            0.0
-        } else {
-            self.get(0).start
-        }
-    }
-
-    /// Total distance from the start of the first track to the end of the last track
-    pub(crate) fn span(self) -> f32 {
-        if self.positions.is_empty() {
-            0.0
-        } else {
-            self.get(self.positions.len() - 1).end - self.get(0).start
-        }
     }
 }
 
@@ -909,7 +892,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                             cx.draw_inset_box_shadow(scene);
                         }
                         cx.draw_table_row_backgrounds(scene);
-                        cx.draw_table_borders(scene);
+                        cx.draw_collapsed_borders(scene);
                         if paints_own_box {
                             cx.draw_border_around_legend(scene);
                         }

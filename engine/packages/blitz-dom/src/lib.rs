@@ -95,6 +95,7 @@ mod url;
 
 pub use basic_shape::basic_shape_to_path;
 pub use cssom::{CssRuleInfo, CssomError};
+pub use layout::table::TableContext;
 pub use resolved_style::{
     css_property_is_supported, parse_transform_matrix, resolved_style_property_names,
 };

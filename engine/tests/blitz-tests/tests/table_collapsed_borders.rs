@@ -1,6 +1,13 @@
 //! In the collapsing border model, neighbouring cells share one border.
 
+use anyrender::render_to_buffer;
+use anyrender_vello_cpu::VelloCpuImageRenderer;
+use blitz_dom::DocumentConfig;
+use blitz_html::{HtmlDocument, HtmlProvider};
+use blitz_paint::paint_scene;
 use blitz_test_harness::Harness;
+use blitz_traits::shell::{ColorScheme, Viewport};
+use std::sync::Arc;
 
 #[test]
 fn collapsed_borders_take_one_border_between_rows() {
@@ -45,4 +52,84 @@ fn a_cell_without_borders_does_not_narrow_the_collapsed_borders() {
          </tr></table></body></html>",
     );
     assert_eq!(harness.layout_rect("#t").height, 14.0);
+}
+
+/// The colours met on the way down (at x = 10) and to the right (at y = `row`) in a table of
+/// 20x10 cells: `r`, `g` or `b`, and `.` for white. Runs of one colour are written once.
+fn lines(css: &str, table: &str, row: usize) -> (String, String) {
+    let html = format!(
+        "<style>body {{ margin: 0 }} table {{ border-collapse: collapse }}
+         td {{ padding: 0 }} td::before {{ content: ''; display: block; width: 20px; height: 10px }}
+         {css}</style><table>{table}</table>"
+    );
+    let mut doc = HtmlDocument::from_html(
+        &html,
+        DocumentConfig {
+            viewport: Some(Viewport::new(100, 100, 1.0, ColorScheme::Light)),
+            html_parser_provider: Some(Arc::new(HtmlProvider) as _),
+            ..Default::default()
+        },
+    );
+    doc.resolve_at_time_origin();
+    let buffer = render_to_buffer::<VelloCpuImageRenderer, _>(
+        |scene| paint_scene(scene, doc.as_mut(), 1.0, 100, 100, 0, 0),
+        100,
+        100,
+    );
+    let color = |x: usize, y: usize| {
+        let i = (y * 100 + x) * 4;
+        match buffer[i..i + 3] {
+            [255, 0, 0] => 'r',
+            [0, 255, 0] => 'g',
+            [0, 0, 255] => 'b',
+            _ => '.',
+        }
+    };
+    let collect = |pixels: Vec<char>| {
+        let mut runs = pixels;
+        runs.dedup();
+        runs.into_iter().collect::<String>()
+    };
+    (
+        collect((0..100).map(|y| color(10, y)).collect()),
+        collect((0..100).map(|x| color(x, row)).collect()),
+    )
+}
+
+const TWO_BY_TWO: &str = "<tr><td><td><tr><td><td>";
+
+#[test]
+fn a_border_on_one_side_of_the_cells_is_painted() {
+    let under = lines("td { border-bottom: 2px solid #f00 }", TWO_BY_TWO, 6);
+    assert_eq!(under, (".r.r.".into(), ".".into()));
+    let before = lines("td { border-left: 2px solid #00f }", TWO_BY_TWO, 6);
+    assert_eq!(before, (".".into(), "b.b.".into()));
+}
+
+#[test]
+fn rows_and_row_groups_have_borders() {
+    let rows = lines("tr { border-bottom: 2px solid #f00 }", TWO_BY_TWO, 6);
+    assert_eq!(rows, (".r.r.".into(), ".".into()));
+    let groups = lines(
+        "thead { border-bottom: 2px solid #00f } tr { border: 1px solid #f00 }",
+        "<thead><tr><td><td></thead><tbody><tr><td><td></tbody>",
+        6,
+    );
+    assert_eq!(groups, ("r.b.r.".into(), "r.r.".into()));
+}
+
+#[test]
+fn the_strongest_border_wins() {
+    // The wider one, then a cell against the table, and `hidden` against all
+    let css = "table { border: 1px solid #00f } td { border: 1px solid #f00 }
+               .wide { border-bottom: 3px solid #0f0 } .none { border-right-style: hidden }";
+    let table = "<tr><td class=wide><td class=none><tr><td><td>";
+    assert_eq!(lines(css, table, 6), ("r.g.r.".into(), "r.r.".into()));
+}
+
+#[test]
+fn no_border_inside_of_a_spanning_cell() {
+    let css = "td { border: 1px solid #f00 }";
+    let (down, right) = lines(css, "<tr><td rowspan=2><td><tr><td>", 17);
+    assert_eq!((down.as_str(), right.as_str()), ("r.r.", "r.r.r."));
 }

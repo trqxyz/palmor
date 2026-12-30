@@ -6,8 +6,6 @@ use stylo_taffy::CopyStyleGetters;
 
 use atomic_refcell::AtomicRefCell;
 use markup5ever::local_name;
-use style::properties::style_structs::Border;
-use style::servo_arc::Arc as ServoArc;
 use style::typed_om::NumericBaseType;
 use style::values::computed::calc::CalcPercentageLeaf;
 use style::values::computed::length_percentage::{
@@ -536,7 +534,6 @@ pub struct TableContext {
     pub rows: Vec<TableRow>,
     pub columns: Vec<TableColumn>,
     pub computed_grid_info: AtomicRefCell<Option<DetailedGridInfo<Atom>>>,
-    pub border_style: Option<ServoArc<Border>>,
     pub border_collapse: BorderCollapse,
     /// Whether the table uses the fixed table layout algorithm
     pub is_fixed: bool,
@@ -562,6 +559,8 @@ pub struct TableCell {
     pub column: u16,
     /// The number of columns the cell spans
     pub colspan: u16,
+    /// The number of rows the cell spans, which may reach past the last row
+    pub rowspan: u16,
     /// The cell's specified width (border-box lengths and percentages)
     pub width: ColumnWidth,
     style: taffy::Style<Atom>,
@@ -799,7 +798,6 @@ pub(crate) fn build_table_context(
             }
         }
     }
-    let mut first_cell_border: Option<ServoArc<Border>> = None;
     // Percentage widths set on first-row cells: (column index, percentage, padding + border)
     let mut percent_columns: Vec<(u16, f32, f32)> = Vec::new();
     let mut calc_values: Vec<LengthPercentage> = Vec::new();
@@ -832,7 +830,6 @@ pub(crate) fn build_table_context(
                 &mut captions,
                 &mut rows,
                 &mut column_sizes,
-                &mut first_cell_border,
                 &mut percent_columns,
                 &mut anonymous,
             );
@@ -928,6 +925,7 @@ pub(crate) fn build_table_context(
         })
         .collect();
 
+    let mut row_sides = 0.0f32;
     let gap: taffy::Size<taffy::LengthPercentage> = match border_collapse {
         BorderCollapse::Separate => {
             // In the separated borders model, `border-spacing` also applies between
@@ -951,6 +949,36 @@ pub(crate) fn build_table_context(
         // without borders next to cells with borders does not narrow the lines).
         BorderCollapse::Collapse => {
             let (mut x, mut y) = (0.0f32, 0.0f32);
+            let mut last_group = None;
+            for row in &rows {
+                let group = row.group.filter(|_| row.group != last_group);
+                last_group = row.group;
+                for node_id in [Some(row.node_id), group].into_iter().flatten() {
+                    let Some(styles) = doc.nodes[node_id].primary_styles() else {
+                        continue;
+                    };
+                    let border = styles.get_border();
+                    y = y
+                        .max(side_width(
+                            border.border_top_width.0,
+                            border.border_top_style,
+                        ))
+                        .max(side_width(
+                            border.border_bottom_width.0,
+                            border.border_bottom_style,
+                        ));
+                    // Their other sides are only at the edges of the table
+                    row_sides = row_sides
+                        .max(side_width(
+                            border.border_left_width.0,
+                            border.border_left_style,
+                        ))
+                        .max(side_width(
+                            border.border_right_width.0,
+                            border.border_right_style,
+                        ));
+                }
+            }
             for cell in &cells {
                 let Some(styles) = doc.nodes[cell.node_id].primary_styles() else {
                     continue;
@@ -992,8 +1020,8 @@ pub(crate) fn build_table_context(
             height: gap.height.resolve_or_zero(None, resolve_calc_value),
         };
         style.border = taffy::Rect {
-            left: style_helpers::length(own.left.max(gap.width)),
-            right: style_helpers::length(own.right.max(gap.width)),
+            left: style_helpers::length(own.left.max(gap.width).max(row_sides)),
+            right: style_helpers::length(own.right.max(gap.width).max(row_sides)),
             top: style_helpers::length(own.top.max(gap.height)),
             bottom: style_helpers::length(own.bottom.max(gap.height)),
         };
@@ -1020,7 +1048,6 @@ pub(crate) fn build_table_context(
             columns,
             computed_grid_info: AtomicRefCell::new(None),
             border_collapse,
-            border_style: first_cell_border,
             is_fixed,
             calc_values,
         },
@@ -1160,6 +1187,7 @@ impl AnonymousCells {
             row: row.saturating_sub(1),
             column,
             colspan: 1,
+            rowspan: 1,
             width: ColumnWidth::Auto,
             style: taffy::Style {
                 grid_column: taffy::Line {
@@ -1191,7 +1219,6 @@ fn collect_table_cells(
     captions: &mut Vec<(NodeId, CaptionSide)>,
     rows: &mut Vec<TableRow>,
     columns: &mut Vec<TrackSizingFunction>,
-    first_cell_border: &mut Option<ServoArc<Border>>,
     percent_columns: &mut Vec<(u16, f32, f32)>,
     anonymous: &mut AnonymousCells,
 ) {
@@ -1263,7 +1290,6 @@ fn collect_table_cells(
                     captions,
                     rows,
                     columns,
-                    first_cell_border,
                     percent_columns,
                     anonymous,
                 );
@@ -1309,7 +1335,6 @@ fn collect_table_cells(
                     captions,
                     rows,
                     columns,
-                    first_cell_border,
                     percent_columns,
                     anonymous,
                 );
@@ -1338,10 +1363,6 @@ fn collect_table_cells(
             // the cells (see the table's `gap`) rather than as part of the cells
             if border_collapse == BorderCollapse::Collapse {
                 style.border = taffy::Rect::ZERO.map(style_helpers::length);
-            }
-
-            if first_cell_border.is_none() {
-                *first_cell_border = Some(stylo_style.clone_border());
             }
 
             // In the fixed table layout algorithm the widths of columns are not
@@ -1447,6 +1468,7 @@ fn collect_table_cells(
                 row: row.saturating_sub(1),
                 column: col,
                 colspan: colspan.max(1),
+                rowspan,
                 width,
                 style,
             });
