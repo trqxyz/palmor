@@ -265,3 +265,32 @@ fn display_none_cancels_animations() {
     .map(|(id, name)| (id, name.to_string()));
     assert_eq!(*recorder.0.borrow(), expected);
 }
+
+/// Resolving again in the same frame must not compute the styles of animated elements again.
+#[test]
+fn animations_are_sampled_once_per_frame() {
+    let mut document = HtmlDocument::from_html(
+        "<style>@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+         #a { animation: fade 1s linear; height: 10px }</style>
+         <div id=a></div>",
+        DocumentConfig::default(),
+    );
+    let id = document.query_selector("#a").unwrap().unwrap();
+    let at = |document: &mut HtmlDocument, ms| {
+        document.resolve_frame(Timestamp::from_duration(Duration::from_millis(ms)));
+    };
+    let style = |document: &HtmlDocument| {
+        let style = document.get_node(id).unwrap().primary_styles().unwrap();
+        (std::ptr::from_ref(&**style) as usize, style.clone_opacity())
+    };
+    at(&mut document, 0);
+    at(&mut document, 200);
+    let (first, opacity) = style(&document);
+    assert!((opacity - 0.2).abs() < 1e-3, "{opacity}");
+
+    document.resolve_at_frame_time();
+    assert_eq!(style(&document), (first, opacity), "computed twice");
+
+    at(&mut document, 400);
+    assert!((style(&document).1 - 0.4).abs() < 1e-3);
+}

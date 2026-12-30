@@ -55,7 +55,10 @@ impl crate::document::BaseDocument {
             .flush(&guards)
             .process_style(root, Some(&self.snapshots));
 
-        let mut animation_driver = AnimationDriver::new(now, self.frame_time);
+        // New keyframes change the values without a change of the time
+        let is_sampled = self.animations_sampled_at == Some(now)
+            && !self.flags.contains(DocumentFlags::KEYFRAMES_DIRTY);
+        let mut animation_driver = AnimationDriver::new(now, self.frame_time, is_sampled);
         animation_driver.advance(&self.animations, &mut self.nodes);
 
         // `:has()` anchors are found by walking up from the changed elements,
@@ -130,7 +133,9 @@ impl crate::document::BaseDocument {
         drop(ua_or_user);
         drop(author);
 
-        for event in animation_driver.finish(self) {
+        let (events, has_new_animations) = animation_driver.finish(self);
+        self.animations_sampled_at = (!has_new_animations).then_some(now);
+        for event in events {
             self.queue_event(event);
         }
         let sets = self.animations.sets.read();

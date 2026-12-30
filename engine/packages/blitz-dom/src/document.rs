@@ -467,6 +467,8 @@ pub struct BaseDocument {
     /// Set of changed nodes for updating the accessibility tree
     pub(crate) deferred_construction_nodes: Vec<ConstructionTask>,
     /// The size of the viewport in the last layout pass, `None` before the first one
+    /// The animation time that the styles of all animated elements are computed for
+    pub(crate) animations_sampled_at: Option<f64>,
     pub(crate) last_layout_viewport: Option<euclid::default::Size2D<app_units::Au>>,
 
     /// Nodes that contain custom widgets
@@ -686,6 +688,7 @@ impl BaseDocument {
 
             has_changes: false,
             deferred_construction_nodes: Vec::new(),
+            animations_sampled_at: None,
             last_layout_viewport: None,
             image_cache: ImageCache::default(),
             pending_images: HashMap::new(),

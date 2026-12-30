@@ -33,15 +33,18 @@ pub(super) struct AnimationDriver {
     /// The number of animations each set has before the traversal. Stylo marks animations
     /// it updates as new, so those it adds are told apart by coming after these.
     animation_counts: HashMap<AnimationSetKey, usize>,
+    /// The styles of all animated elements are already computed for this time
+    is_sampled: bool,
 }
 
 impl AnimationDriver {
-    pub(super) fn new(now: f64, timestamp: Timestamp) -> Self {
+    pub(super) fn new(now: f64, timestamp: Timestamp, is_sampled: bool) -> Self {
         Self {
             now,
             timestamp,
             events: Vec::new(),
             animation_counts: HashMap::new(),
+            is_sampled,
         }
     }
 
@@ -53,6 +56,7 @@ impl AnimationDriver {
             timestamp,
             events,
             animation_counts,
+            is_sampled,
         } = self;
         let (now, timestamp) = (*now, *timestamp);
         let mut sets = animations.sets.write();
@@ -78,8 +82,9 @@ impl AnimationDriver {
             }
 
             // Finished `animation-fill-mode: forwards` animations stay in the set
-            // but their values no longer change, so they don't need restyling.
-            if set.needs_animation_ticks() {
+            // but their values no longer change, so they don't need restyling. Nor do any if
+            // the document is resolved again in the same frame.
+            if !*is_sampled && set.needs_animation_ticks() {
                 nodes[node_id].set_restyle_hint(RestyleHint::RESTYLE_SELF);
             }
 
@@ -132,14 +137,17 @@ impl AnimationDriver {
     /// Run after the style traversal: collect the events for the animations and
     /// transitions which the traversal canceled or created (those created with no delay
     /// start in this same frame), drop the sets which are done with, and return the
-    /// frame's events in the order they are to be dispatched in.
-    pub(super) fn finish(self, document: &BaseDocument) -> Vec<DomEvent> {
+    /// frame's events in the order they are to be dispatched in. Also returns whether the
+    /// traversal has created an animation or transition, which starts after its style was computed.
+    pub(super) fn finish(self, document: &BaseDocument) -> (Vec<DomEvent>, bool) {
         let Self {
             now,
             timestamp,
             mut events,
             animation_counts,
+            is_sampled: _,
         } = self;
+        let mut has_new = false;
         let mut sets = document.animations.sets.write();
         for (key, set) in sets.iter_mut() {
             let mut set_events = SetEvents::new(key, timestamp, &mut events);
@@ -177,6 +185,7 @@ impl AnimationDriver {
                     }
                     _ => {}
                 }
+                has_new |= animation.is_new;
                 animation.is_new = false;
             }
 
@@ -192,6 +201,7 @@ impl AnimationDriver {
                         set_events.transition_start(transition);
                     }
                 }
+                has_new |= transition.is_new;
                 transition.is_new = false;
             }
 
@@ -244,7 +254,7 @@ impl AnimationDriver {
             });
         }
 
-        events
+        (events, has_new)
     }
 }
 
