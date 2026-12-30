@@ -350,3 +350,4 @@ parley = { path = "../vendor/parley" }
 stylo = { path = "../vendor/stylo" }
 vello_cpu = { path = "../vendor/vello_cpu" }
 anyrender_vello_cpu = { path = "../vendor/anyrender_vello_cpu" }
+softbuffer_window_renderer = { path = "../vendor/softbuffer_window_renderer" }
