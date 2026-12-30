@@ -59,9 +59,13 @@ fn scenario(name: &str) {
         "[...document.querySelectorAll('li input')].map((i) => i.checked)",
         json!([false, true]),
     );
-    // One whose state never changes must stay checked
+    // One whose state never changes: React checks it again, Preact leaves what the user did.
+    // Both do the same in Chromium
     ui.click("#locked");
-    ui.expect("document.querySelector('#locked').checked", json!(true));
+    ui.expect(
+        "document.querySelector('#locked').checked",
+        json!(name == "react"),
+    );
 
     ui.type_into("#query", "fir");
     ui.expect("document.querySelectorAll('li').length", json!(1));
