@@ -1,6 +1,7 @@
 use blitz_dom::{CopyStyleGetters, Document, DocumentConfig, EventDriver, EventHandler, NodeId};
 use blitz_html::HtmlDocument;
 use blitz_traits::events::{DomEvent, EventState};
+use blitz_traits::shell::{ColorScheme, Viewport};
 use blitz_traits::time::Timestamp;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -293,4 +294,78 @@ fn animations_are_sampled_once_per_frame() {
 
     at(&mut document, 400);
     assert!((style(&document).1 - 0.4).abs() < 1e-3);
+}
+
+/// Animations of `opacity` and `transform` skip the cascade. Their styles must be the same as if
+/// they did not: a rule of the page that wins, a child that inherits, a change while they run.
+#[test]
+fn composited_animations_match_the_cascade() {
+    let mut document = HtmlDocument::from_html(
+        "<style>
+         @keyframes fade { from { opacity: 0; transform: none } to { opacity: 1; transform: translateX(100px) } }
+         div { animation: fade 1s linear both; height: 10px }
+         #important { opacity: 0.9 !important }
+         #parent p { opacity: inherit }
+         #hover.wide { width: 50px }
+         #moved { animation: none; transition: opacity 1s linear }
+         #moved.gone { opacity: 0 }</style>
+         <div id=plain></div><div id=important></div><div id=parent><p>x</p></div><div id=hover></div>
+         <div id=moved></div>",
+        DocumentConfig {
+            viewport: Some(Viewport::new(800, 600, 1.0, ColorScheme::Light)),
+            ..Default::default()
+        },
+    );
+    let at = |document: &mut HtmlDocument, ms| {
+        document.resolve_frame(Timestamp::from_duration(Duration::from_millis(ms)));
+    };
+    let check = |document: &HtmlDocument, selector: &str, opacity: f32, moved: Option<f32>| {
+        let id = document.query_selector(selector).unwrap().unwrap();
+        let node = document.get_node(id).unwrap();
+        let style = node.primary_styles().unwrap();
+        let got = style.clone_opacity();
+        assert!((got - opacity).abs() < 2e-3, "{selector}: {got}");
+        if let Some(x) = moved {
+            let got = format!("{:?}", style.get_box().transform);
+            assert!(got.contains(&format!("{x}")), "{selector}: {got}");
+        }
+    };
+    let set_class = |document: &mut HtmlDocument, selector: &str, class: &str| {
+        let id = document.query_selector(selector).unwrap().unwrap();
+        document
+            .mutate()
+            .set_attribute(id, blitz_dom::qual_name!("class"), class);
+    };
+    at(&mut document, 0);
+    for (ms, opacity) in [(250, 0.25), (500, 0.5), (750, 0.75)] {
+        if ms == 500 {
+            set_class(&mut document, "#hover", "wide");
+        }
+        at(&mut document, ms);
+        check(&document, "#plain", opacity, Some(opacity * 100.0));
+        check(&document, "#important", 0.9, Some(opacity * 100.0));
+        check(&document, "#parent", opacity, None);
+        check(&document, "#parent p", opacity, None);
+        check(&document, "#hover", opacity, None);
+    }
+    let id = document.query_selector("#hover").unwrap().unwrap();
+    assert_eq!(
+        document.get_node(id).unwrap().final_layout().size.width,
+        50.0
+    );
+    at(&mut document, 1200);
+    check(&document, "#plain", 1.0, Some(100.0));
+
+    set_class(&mut document, "#moved", "gone");
+    at(&mut document, 2000);
+    at(&mut document, 2250);
+    check(&document, "#moved", 0.75, None);
+    at(&mut document, 2500);
+    check(&document, "#moved", 0.5, None);
+    // Turning around goes on from where it is
+    set_class(&mut document, "#moved", "");
+    at(&mut document, 2500);
+    check(&document, "#moved", 0.5, None);
+    at(&mut document, 4000);
+    check(&document, "#moved", 1.0, None);
 }

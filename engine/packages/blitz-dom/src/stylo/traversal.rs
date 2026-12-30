@@ -59,7 +59,13 @@ impl crate::document::BaseDocument {
         let is_sampled = self.animations_sampled_at == Some(now)
             && !self.flags.contains(DocumentFlags::KEYFRAMES_DIRTY);
         let mut animation_driver = AnimationDriver::new(now, self.frame_time, is_sampled);
-        animation_driver.advance(&self.animations, &mut self.nodes);
+        let can_skip_cascade = !self.flags.contains(DocumentFlags::KEYFRAMES_DIRTY);
+        animation_driver.advance(
+            &self.animations,
+            &mut self.nodes,
+            guards.author,
+            can_skip_cascade,
+        );
 
         // `:has()` anchors are found by walking up from the changed elements,
         // which the traversal's snapshot-based invalidation does not do.

@@ -13,13 +13,19 @@ use blitz_traits::events::{
 use blitz_traits::node_id::NodeId;
 use blitz_traits::time::Timestamp;
 use cssparser::ToCss;
+use smallvec::SmallVec;
 use style::animation::{
     Animation, AnimationSetKey, AnimationState, DocumentAnimationSet, ElementAnimationSet,
     KeyframesIterationState, Transition,
 };
+use style::computed_value_flags::ComputedValueFlags;
 use style::invalidation::element::restyle_hints::RestyleHint;
+use style::properties::LonghandId;
+use style::selector_parser::RestyleDamage;
+use style::shared_lock::SharedRwLockReadGuard;
 
-use crate::{BaseDocument, NodeTree};
+use super::dom::BlitzNode;
+use crate::{BaseDocument, Node, NodeTree};
 
 /// Runs a frame of a document's CSS animations and transitions, in two steps either side of
 /// the style traversal: [`advance`](Self::advance), then [`finish`](Self::finish).
@@ -50,7 +56,15 @@ impl AnimationDriver {
 
     /// Run before the style traversal: mark actively animating nodes as dirty, and advance the
     /// state of their animations and transitions, collecting the events for the changes.
-    pub(super) fn advance(&mut self, animations: &DocumentAnimationSet, nodes: &mut NodeTree) {
+    ///
+    /// `can_skip_cascade` is false if the rules or keyframes have changed.
+    pub(super) fn advance(
+        &mut self,
+        animations: &DocumentAnimationSet,
+        nodes: &mut NodeTree,
+        guard: &SharedRwLockReadGuard,
+        can_skip_cascade: bool,
+    ) {
         let Self {
             now,
             timestamp,
@@ -84,9 +98,20 @@ impl AnimationDriver {
             // Finished `animation-fill-mode: forwards` animations stay in the set
             // but their values no longer change, so they don't need restyling. Nor do any if
             // the document is resolved again in the same frame.
-            if !*is_sampled && set.needs_animation_ticks() {
-                nodes[node_id].set_restyle_hint(RestyleHint::RESTYLE_SELF);
-            }
+            let needs_style = !*is_sampled && set.needs_animation_ticks();
+            let states = |set: &ElementAnimationSet| {
+                let animations = set
+                    .animations
+                    .iter()
+                    .map(|animation| match animation.state {
+                        // How far it is does not matter
+                        AnimationState::Paused(_) => AnimationState::Paused(0.0),
+                        ref state => state.clone(),
+                    });
+                let transitions = set.transitions.iter().map(|it| it.state.clone());
+                animations.chain(transitions).collect::<SmallVec<[_; 4]>>()
+            };
+            let states_before = needs_style.then(|| states(set));
 
             if !set.animations.is_empty() {
                 animation_counts.insert(key.clone(), set.animations.len());
@@ -130,6 +155,16 @@ impl AnimationDriver {
                     transition.state = AnimationState::Finished;
                     set_events.transition_end(transition);
                 }
+            }
+
+            // A start or an end can change which rules apply
+            if let Some(before) = states_before
+                && !(can_skip_cascade
+                    && states(set) == before
+                    && key.pseudo_element.is_none()
+                    && apply_composited_values(&nodes[node_id], set, now, guard))
+            {
+                nodes[node_id].set_restyle_hint(RestyleHint::RESTYLE_SELF);
             }
         }
     }
@@ -455,4 +490,98 @@ fn animation_had_finished(animation: &Animation, now: f64) -> bool {
         }
         KeyframesIterationState::Infinite(_) => false,
     }
+}
+
+/// Put the values that animations or transitions have now into the style of `node`, without the
+/// cascade. Possible if they only move or fade its box, which changes nothing else in the style.
+/// Returns whether that was done.
+fn apply_composited_values(
+    node: &Node,
+    set: &ElementAnimationSet,
+    now: f64,
+    guard: &SharedRwLockReadGuard,
+) -> bool {
+    let Some(old) = node.primary_styles().map(|style| (*style).clone()) else {
+        return false;
+    };
+    let (new, beats_important) = if set.transitions.is_empty() {
+        let Some(values) = set.get_value_map_for_active_animations(now) else {
+            return false;
+        };
+        (old.with_composited_values(values.values()), false)
+    } else if set.animations.is_empty() {
+        let values: SmallVec<[_; 4]> = set
+            .transitions
+            .iter()
+            .filter(|transition| transition.state != AnimationState::Canceled)
+            .map(|transition| transition.calculate_value(now))
+            .collect();
+        (old.with_composited_values(values.iter()), true)
+    } else {
+        return false;
+    };
+    let Some(new) = new else {
+        return false;
+    };
+    // Stylo keeps a flag for this in the styles of the whole subtree
+    if (old.get_effects().opacity == 0.0) != (new.get_effects().opacity == 0.0) {
+        return false;
+    }
+
+    let is_composited = |id: LonghandId| {
+        matches!(
+            id,
+            LonghandId::Opacity
+                | LonghandId::Transform
+                | LonghandId::Translate
+                | LonghandId::Rotate
+                | LonghandId::Scale
+        )
+    };
+    let has_important_rule = || {
+        old.rules.as_ref().is_some_and(|rules| {
+            rules.self_and_ancestors().any(|rule| {
+                rule.importance().important()
+                    && rule.style_source().is_some_and(|source| {
+                        source.read(guard).declaration_importance_iter().any(
+                            |(declaration, importance)| {
+                                importance.important()
+                                    && declaration.id().as_longhand().is_some_and(is_composited)
+                            },
+                        )
+                    })
+            })
+        })
+    };
+    if !beats_important && has_important_rule() {
+        return false;
+    }
+    // A child with `opacity: inherit` has to follow
+    let is_inherited = node.children.iter().any(|id| {
+        node.with(*id).primary_styles().is_some_and(|style| {
+            style
+                .flags
+                .contains(ComputedValueFlags::INHERITS_RESET_STYLE)
+        })
+    });
+    if is_inherited {
+        return false;
+    }
+
+    let damage = RestyleDamage::compute_style_difference::<BlitzNode>(&old, &new).damage;
+    drop(old);
+    let Some(mut data) = node
+        .try_stylo_element_data()
+        // SAFETY: the document is borrowed mutably, and no style traversal is running
+        .and_then(|data| unsafe { data.unsafe_stylo_only_mut() })
+    else {
+        return false;
+    };
+    data.styles.primary = Some(new);
+    if !damage.is_empty() {
+        data.damage.insert(damage);
+        drop(data);
+        node.mark_damaged();
+    }
+    true
 }
