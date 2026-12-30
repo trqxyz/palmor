@@ -32,20 +32,17 @@
  {
   "id": "basic/effects",
   "group": "basic",
-  "status": "minor",
-  "pixels": 1.6535714285714285,
-  "noise": 0.10171428571428572,
-  "tile": 100,
-  "tileNoise": 5.4375,
+  "status": "correct",
+  "pixels": 0,
+  "noise": 0,
+  "tile": 0,
+  "tileNoise": 0,
   "moved": 0,
   "movedNoise": 0,
   "elements": 24,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: 1.7% of pixels differ",
-   "page: spot at 600,280"
-  ]
+  "reasons": []
  },
  {
   "id": "basic/emoji",
@@ -113,20 +110,17 @@
   "id": "basic/images",
   "group": "basic",
   "status": "minor",
-  "pixels": 4.512142857142857,
+  "pixels": 0.7851428571428571,
   "noise": 0.711,
-  "tile": 95.25,
+  "tile": 42.5625,
   "tileNoise": 42.9375,
-  "moved": 4,
+  "moved": 3,
   "movedNoise": 3,
   "elements": 19,
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: content differs in 1: picture",
-   "page: 4.5% of pixels differ",
-   "page: spot at 360,480",
-   "page: 4 moved, first img y+50.0"
+   "page: content differs in 1: picture"
   ]
  },
  {
@@ -615,9 +609,9 @@
   "id": "components/progressive-blur",
   "group": "components",
   "status": "correct",
-  "pixels": 1.0002857142857142,
+  "pixels": 0.03142857142857143,
   "noise": 1.0002857142857142,
-  "tile": 44.375,
+  "tile": 7.9375,
   "tileNoise": 44.375,
   "moved": 0,
   "movedNoise": 0,
