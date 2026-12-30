@@ -242,3 +242,28 @@ fn iframe_uses_the_scale_of_its_parent() {
     doc.resolve_at_time_origin();
     assert_eq!(images.take(), "b.svg");
 }
+
+#[test]
+fn picture_takes_the_first_source_that_matches() {
+    let picture = |sources: &str| format!(r#"<picture>{sources}<img src="a.svg"></picture>"#);
+    let wide = r#"<source srcset="wide.svg" media="(min-width: 600px)">"#;
+    assert_eq!(requested(&picture(wide), 800, 1.0), "wide.svg");
+    assert_eq!(requested(&picture(wide), 400, 1.0), "a.svg");
+    let types = r#"<source srcset="a.avif" type="image/avif"><source srcset="b.svg 1x, c.svg 2x">"#;
+    assert_eq!(requested(&picture(types), 800, 1.0), "b.svg");
+    assert_eq!(requested(&picture(types), 1600, 2.0), "c.svg");
+    // Only the sources before the image count
+    let after = r#"<picture><img src="a.svg"><source srcset="b.svg"></picture>"#;
+    assert_eq!(requested(after, 800, 1.0), "a.svg");
+}
+
+#[test]
+fn picture_changes_its_image_with_the_viewport() {
+    let picture = r#"<picture><source srcset="wide.svg" media="(min-width: 600px)">
+        <img src="a.svg"></picture>"#;
+    let (mut doc, images) = load(picture, 400, 1.0);
+    assert_eq!(images.take(), "a.svg");
+    doc.set_viewport(Viewport::new(800, 600, 1.0, ColorScheme::Light));
+    doc.resolve_at_time_origin();
+    assert_eq!(images.take(), "wide.svg");
+}

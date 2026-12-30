@@ -1715,7 +1715,7 @@ impl<'doc> DocumentMutator<'doc> {
             return;
         }
         let is_html_img = element.is_html_img();
-        let has_src = element.image_source_attr().is_some() || element.has_srcset();
+        let has_src = element.image_source_attr().is_some() || self.doc.has_source_set(target_id);
         let Some(src) = url
             .filter(|url| !url.is_empty())
             .and_then(|url| self.doc.resolve_url(url))

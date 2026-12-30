@@ -69,6 +69,15 @@ impl BaseDocument {
         self.parse_media_attribute(media).matches(self)
     }
 
+    /// Like [`Self::media_matches`], but without changes of the device that are still pending
+    pub(crate) fn media_matches_now(&self, media: &str) -> bool {
+        self.parse_media_attribute(media).0.evaluate(
+            self.stylist.device(),
+            self.stylist.quirks_mode(),
+            &mut CustomMediaEvaluator::none(),
+        )
+    }
+
     pub(crate) fn update_stylesheet_media(&mut self, node_id: NodeId, media: &str) {
         if let Some(sheet) = self.nodes_to_stylesheet.get(&node_id) {
             self.set_stylesheet_media(sheet, media);

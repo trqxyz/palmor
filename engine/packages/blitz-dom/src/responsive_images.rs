@@ -1,4 +1,5 @@
-//! Choosing the image of an `<img>` from its `srcset`, `sizes` and `src` attributes.
+//! Choosing the image of an `<img>` from its `srcset`, `sizes` and `src` attributes, and from the
+//! `<source>`s of its `<picture>`.
 //!
 //! <https://html.spec.whatwg.org/multipage/images.html#select-an-image-source>
 
@@ -138,6 +139,21 @@ fn select(candidates: Vec<ImageSource>, scale: f32) -> Option<ImageSource> {
     best
 }
 
+fn is_supported_image_type(mime_type: &str) -> bool {
+    let essence = mime_type.split(';').next().unwrap_or("").trim();
+    let types = [
+        "image/png",
+        "image/jpeg",
+        "image/gif",
+        "image/webp",
+        "image/bmp",
+        "image/x-icon",
+        "image/vnd.microsoft.icon",
+    ];
+    types.iter().any(|t| essence.eq_ignore_ascii_case(t))
+        || (cfg!(feature = "svg") && essence.eq_ignore_ascii_case("image/svg+xml"))
+}
+
 impl ElementData {
     pub(crate) fn has_srcset(&self) -> bool {
         self.is_html_img() && self.attr(local_name!("srcset")).is_some()
@@ -156,13 +172,66 @@ impl BaseDocument {
             .unwrap_or(1.0)
     }
 
+    /// Whether the image of an element depends on the screen
+    pub(crate) fn has_source_set(&self, node_id: NodeId) -> bool {
+        let element = self.nodes[node_id].element_data();
+        element.is_some_and(|element| element.has_srcset())
+            || self.picture_sources(node_id).next().is_some()
+    }
+
+    /// The `<source>`s before an `<img>` in a `<picture>` that have a `srcset`
+    fn picture_sources(&self, node_id: NodeId) -> impl Iterator<Item = (NodeId, &ElementData)> {
+        let is_html_img = |node_id: NodeId| {
+            let element = self.nodes[node_id].element_data();
+            element.is_some_and(|element| element.is_html_img())
+        };
+        self.nodes[node_id]
+            .parent
+            .filter(|_| is_html_img(node_id))
+            .and_then(|parent_id| self.nodes.get(parent_id))
+            .filter(|parent| {
+                parent
+                    .data
+                    .is_element_with_tag_name(&local_name!("picture"))
+            })
+            .into_iter()
+            .flat_map(|picture| picture.children.iter().copied())
+            .take_while(move |id| *id != node_id)
+            .filter_map(|id| Some((id, self.nodes[id].element_data()?)))
+            .filter(|(_, element)| {
+                element.name.local == local_name!("source")
+                    && element
+                        .attr(local_name!("srcset"))
+                        .is_some_and(|srcset| !parse_srcset(srcset).is_empty())
+            })
+    }
+
+    /// The `<source>` that a `<picture>` takes the image of its `<img>` from
+    fn choose_picture_source(&self, node_id: NodeId) -> Option<NodeId> {
+        self.picture_sources(node_id)
+            .find(|(_, source)| {
+                let is_supported = source
+                    .attr(local_name!("type"))
+                    .is_none_or(is_supported_image_type);
+                let media = source.attr(local_name!("media"));
+                is_supported && media.is_none_or(|media| self.media_matches_now(media))
+            })
+            .map(|(id, _)| id)
+    }
+
     /// The image source of an element for its attributes and the screen as they are now
     fn choose_image_source(&self, node_id: NodeId) -> Option<ImageSource> {
         let element = self.get_node(node_id)?.element_data()?;
         let src = element.image_source_attr();
+        let chosen = self.choose_picture_source(node_id);
+        let is_own_set = chosen.is_none();
+        let element = match chosen {
+            Some(source_id) => self.get_node(source_id)?.element_data()?,
+            None => element,
+        };
         let Some(srcset) = element
             .attr(local_name!("srcset"))
-            .filter(|_| element.has_srcset())
+            .filter(|_| !is_own_set || element.has_srcset())
         else {
             let url = src?.to_string();
             return Some(ImageSource { url, density: 1.0 });
@@ -175,7 +244,8 @@ impl BaseDocument {
         let has_1x = candidates
             .iter()
             .any(|(_, descriptor)| *descriptor == Descriptor::Density(1.0));
-        if let Some(src) = src.filter(|src| !src.is_empty() && !has_width && !has_1x) {
+        if let Some(src) = src.filter(|src| !src.is_empty() && is_own_set && !has_width && !has_1x)
+        {
             candidates.push((src, Descriptor::Density(1.0)));
         }
 
@@ -208,7 +278,7 @@ impl BaseDocument {
     pub(crate) fn update_image_source(&mut self, node_id: NodeId) -> Option<ImageSource> {
         // Taken out first, so that the flush does not load an image for this element
         let previous = self.responsive_images.remove(&node_id);
-        if !self.get_node(node_id)?.element_data()?.has_srcset() {
+        if !self.has_source_set(node_id) {
             return self.choose_image_source(node_id);
         }
         self.flush_pending_device_changes();
