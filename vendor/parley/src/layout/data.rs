@@ -332,6 +332,27 @@ impl<B: Brush> LayoutData<B> {
         self.alignment = None;
     }
 
+    /// Free the unused capacity of what the builder has filled.
+    pub(crate) fn shrink_content(&mut self) {
+        self.text.shrink_to_fit();
+        self.styles.shrink_to_fit();
+        self.style_metrics.shrink_to_fit();
+        self.inline_boxes.shrink_to_fit();
+        self.floated_boxes.shrink_to_fit();
+        self.runs.shrink_to_fit();
+        self.edge_gaps.shrink_to_fit();
+        // It has no method for this, but a copy has no unused capacity
+        self.shaped_text = self.shaped_text.clone();
+    }
+
+    /// Free the unused capacity of what line breaking has filled.
+    pub(crate) fn shrink_lines(&mut self) {
+        self.lines.shrink_to_fit();
+        self.line_items.shrink_to_fit();
+        self.aligned_subtree_offsets.shrink_to_fit();
+        self.cluster_gaps.shrink_to_fit();
+    }
+
     /// The gap at the edge of a span around the atom that starts with the character `char_idx`.
     #[inline]
     pub(crate) fn edge_gap(&self, char_idx: u32) -> Gaps {

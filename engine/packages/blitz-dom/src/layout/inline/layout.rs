@@ -1474,6 +1474,7 @@ impl LayoutPassState<'_> {
 
         if perform_layout {
             inline_layout.span_cb_flags = span_cb_flags;
+            inline_layout.layout.shrink_lines_to_fit();
         }
 
         // Restore the pre-measure inline layout state and put the layout back

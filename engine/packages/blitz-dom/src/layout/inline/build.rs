@@ -158,6 +158,7 @@ pub(crate) fn build_inline_layout_into(
         }
     }
     text_layout.inline_edges = edges;
+    text_layout.layout.shrink_content_to_fit();
     text_layout.text = text;
     text_layout.offset_map = offset_map;
     return;

@@ -57,6 +57,17 @@ impl<B: Brush> Layout<B> {
         self.data.clear();
     }
 
+    /// Free the unused capacity of a layout that was just built. Short texts use a small part of
+    /// what the vectors start with.
+    pub fn shrink_content_to_fit(&mut self) {
+        self.data.shrink_content();
+    }
+
+    /// Free the unused capacity of the lines, once the layout is broken into lines to stay.
+    pub fn shrink_lines_to_fit(&mut self) {
+        self.data.shrink_lines();
+    }
+
     /// Returns the scale factor provided when creating the layout.
     pub fn scale(&self) -> f32 {
         self.data.scale
