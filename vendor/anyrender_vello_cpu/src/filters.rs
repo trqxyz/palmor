@@ -1,8 +1,9 @@
 use anyrender::{
     Filter,
-    filters::{EdgeMode, FilterEffect},
+    filters::{EdgeMode, FilterEffect, FilterInput, FilterSource},
 };
-use vello_common::filter_effects::FilterPrimitive;
+use std::sync::Arc;
+use vello_common::filter_effects::{FilterGraph, FilterPrimitive};
 
 pub(crate) fn convert_filter(filter: &Filter) -> Option<vello_common::filter_effects::Filter> {
     let nodes = filter.nodes();
@@ -10,12 +11,27 @@ pub(crate) fn convert_filter(filter: &Filter) -> Option<vello_common::filter_eff
         return None;
     }
 
-    // Vello CPU only supports single-node filters at the moment
-    let node = &filter.nodes()[0];
-    let primitive = convert_filter_effect(&node.effect)?;
-    Some(vello_common::filter_effects::Filter::from_primitive(
-        primitive,
-    ))
+    // Vello CPU only supports linear chains of primitives
+    let mut graph = FilterGraph::new();
+    let mut previous = None;
+    for (index, node) in nodes.iter().enumerate() {
+        let is_linear = node.inputs.secondary.is_none()
+            && match node.inputs.primary {
+                None => true,
+                Some(FilterInput::Source(source)) => {
+                    index == 0 && source == FilterSource::SourceGraphic
+                }
+                Some(FilterInput::Result(id)) => usize::from(id.0) + 1 == index,
+            };
+        if !is_linear {
+            return None;
+        }
+        previous = Some(graph.add(convert_filter_effect(&node.effect)?, None));
+    }
+    graph.set_output(previous?);
+    Some(vello_common::filter_effects::Filter {
+        graph: Arc::new(graph),
+    })
 }
 
 pub(crate) fn convert_filter_effect(effect: &FilterEffect) -> Option<FilterPrimitive> {
@@ -41,7 +57,7 @@ pub(crate) fn convert_filter_effect(effect: &FilterEffect) -> Option<FilterPrimi
             dx: offset.x as f32,
             dy: offset.y as f32,
         },
-        FilterEffect::ColorMatrix(_matrix) => return None,
+        FilterEffect::ColorMatrix(matrix) => FilterPrimitive::ColorMatrix { matrix: matrix.0 },
         FilterEffect::ComponentTransfer(_component_transfer_filter) => return None,
         FilterEffect::Blend(_mode) => return None,
         FilterEffect::Composite(_composite_operator) => return None,

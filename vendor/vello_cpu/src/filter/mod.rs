@@ -8,6 +8,7 @@
 //! Filters are applied to rendered layer pixmaps and may use scratch storage for
 //! intermediate buffers.
 
+mod color_matrix;
 pub(crate) mod context;
 mod drop_shadow;
 mod flood;
@@ -17,7 +18,7 @@ mod shift;
 
 use context::ScratchBuffer;
 use vello_common::filter::PreparedFilter;
-use vello_common::filter_effects::Filter;
+use vello_common::filter_effects::{Filter, FilterPrimitive};
 use vello_common::kurbo::Affine;
 use vello_common::pixmap::Pixmap;
 
@@ -60,19 +61,26 @@ pub(crate) fn filter_lowp(
     filter_scratch: &mut ScratchBuffer,
     transform: Affine,
 ) {
-    for prepared in PreparedFilter::chain(filter, &transform) {
-        match prepared {
-            PreparedFilter::Flood(flood) => {
-                flood.execute_lowp(pixmap, filter_scratch);
-            }
-            PreparedFilter::GaussianBlur(blur) => {
-                blur.execute_lowp(pixmap, filter_scratch);
-            }
-            PreparedFilter::Offset(offset) => {
-                offset.execute_lowp(pixmap, filter_scratch);
-            }
-            PreparedFilter::DropShadow(drop_shadow) => {
-                drop_shadow.execute_lowp(pixmap, filter_scratch);
+    for primitive in filter.graph.primitives() {
+        if let FilterPrimitive::ColorMatrix { matrix } = primitive {
+            color_matrix::apply(pixmap, matrix);
+            continue;
+        }
+        let single = Filter::from_primitive(primitive.clone());
+        for prepared in PreparedFilter::chain(&single, &transform) {
+            match prepared {
+                PreparedFilter::Flood(flood) => {
+                    flood.execute_lowp(pixmap, filter_scratch);
+                }
+                PreparedFilter::GaussianBlur(blur) => {
+                    blur.execute_lowp(pixmap, filter_scratch);
+                }
+                PreparedFilter::Offset(offset) => {
+                    offset.execute_lowp(pixmap, filter_scratch);
+                }
+                PreparedFilter::DropShadow(drop_shadow) => {
+                    drop_shadow.execute_lowp(pixmap, filter_scratch);
+                }
             }
         }
     }
@@ -94,19 +102,26 @@ pub(crate) fn filter_highp(
     filter_scratch: &mut ScratchBuffer,
     transform: Affine,
 ) {
-    for prepared in PreparedFilter::chain(filter, &transform) {
-        match prepared {
-            PreparedFilter::Flood(flood) => {
-                flood.execute_highp(pixmap, filter_scratch);
-            }
-            PreparedFilter::GaussianBlur(blur) => {
-                blur.execute_highp(pixmap, filter_scratch);
-            }
-            PreparedFilter::Offset(offset) => {
-                offset.execute_highp(pixmap, filter_scratch);
-            }
-            PreparedFilter::DropShadow(drop_shadow) => {
-                drop_shadow.execute_highp(pixmap, filter_scratch);
+    for primitive in filter.graph.primitives() {
+        if let FilterPrimitive::ColorMatrix { matrix } = primitive {
+            color_matrix::apply(pixmap, matrix);
+            continue;
+        }
+        let single = Filter::from_primitive(primitive.clone());
+        for prepared in PreparedFilter::chain(&single, &transform) {
+            match prepared {
+                PreparedFilter::Flood(flood) => {
+                    flood.execute_highp(pixmap, filter_scratch);
+                }
+                PreparedFilter::GaussianBlur(blur) => {
+                    blur.execute_highp(pixmap, filter_scratch);
+                }
+                PreparedFilter::Offset(offset) => {
+                    offset.execute_highp(pixmap, filter_scratch);
+                }
+                PreparedFilter::DropShadow(drop_shadow) => {
+                    drop_shadow.execute_highp(pixmap, filter_scratch);
+                }
             }
         }
     }
