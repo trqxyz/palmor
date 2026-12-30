@@ -382,7 +382,9 @@ pub(crate) fn draw_glyph_run(
     let glyphs = glyph_run.positioned_glyphs().filter_map(move |glyph| {
         let start = pen;
         pen += glyph.advance;
-        if cut.is_some_and(|cut| cut.hides(start, pen)) {
+        if glyph.id == parley::layout::INVISIBLE_GLYPH
+            || cut.is_some_and(|cut| cut.hides(start, pen))
+        {
             return None;
         }
         Some(anyrender::Glyph {

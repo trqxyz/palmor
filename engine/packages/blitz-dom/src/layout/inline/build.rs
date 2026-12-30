@@ -1,6 +1,8 @@
 use blitz_traits::node_id::NodeId;
 use markup5ever::local_name;
 use parley::{EdgeGap, FloatedBox, FontContext, InlineBox, LayoutContext, WhiteSpaceCollapse};
+use parley_web::text_overflow::shape_marker;
+use style::values::generics::length::LengthOrNumber;
 use style::{
     computed_values::{direction, position::T as PositionProperty},
     properties::ComputedValues,
@@ -137,6 +139,23 @@ pub(crate) fn build_inline_layout_into(
             }
         }
         text_layout.layout.set_edge_gaps(&gaps);
+    }
+    if text.contains('\t')
+        && let Some(style) = root_node_style.as_deref()
+    {
+        let mut space_style = stylo_to_parley::style(inline_context_root_node_id, style);
+        space_style.white_space_collapse = WhiteSpaceCollapse::Preserve;
+        let mut width_of = |text: &str| {
+            shape_marker(font_ctx, layout_ctx, &space_style, scale, true, text).full_width()
+        };
+        let (space, zero) = (width_of(" "), width_of("0"));
+        let interval = match &style.get_inherited_text().tab_size {
+            LengthOrNumber::Number(count) => count.0 * space,
+            LengthOrNumber::Length(length) => length.0.px() * scale,
+        };
+        if interval > 0.0 {
+            text_layout.layout.set_tab_stops(interval, zero / 2.0);
+        }
     }
     text_layout.inline_edges = edges;
     text_layout.text = text;

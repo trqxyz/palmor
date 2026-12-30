@@ -150,6 +150,7 @@ mod submit_event;
 mod svg_attr_sizing;
 mod svg_background_size;
 mod svg_text_fonts;
+mod tab_size;
 mod table_caption;
 mod table_cell_line_height;
 mod table_collapsed_borders;
