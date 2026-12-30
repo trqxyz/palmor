@@ -1,0 +1,16 @@
+[package]
+name = "counter"
+description = "The smallest app, with the logic in JavaScript and in Rust"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+palmor = { path = "../../crates/palmor" }
+
+[[bin]]
+name = "counter-js"
+
+[[bin]]
+name = "counter-rust"

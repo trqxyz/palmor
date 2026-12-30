@@ -9,11 +9,8 @@ fn sum_loop(n: u32) -> f64 {
 }
 #[command]
 fn sort(list: Bytes) -> Bytes {
-    let mut list: Vec<i32> = list
-        .0
-        .chunks_exact(4)
-        .map(|b| i32::from_le_bytes([b[0], b[1], b[2], b[3]]))
-        .collect();
+    let bytes = list.0.as_chunks::<4>().0;
+    let mut list: Vec<i32> = bytes.iter().map(|b| i32::from_le_bytes(*b)).collect();
     list.sort_unstable();
     Bytes(list.iter().flat_map(|n| n.to_le_bytes()).collect())
 }

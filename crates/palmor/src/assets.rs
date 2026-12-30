@@ -6,6 +6,8 @@ use std::path::PathBuf;
 pub struct Assets {
     root: &'static str,
     embedded: &'static [(&'static str, &'static [u8])],
+    /// Made by [`Assets::folder`]
+    run_time: bool,
 }
 
 impl Assets {
@@ -14,27 +16,31 @@ impl Assets {
         root: &'static str,
         embedded: &'static [(&'static str, &'static [u8])],
     ) -> Self {
-        Self { root, embedded }
-    }
-
-    /// Files that are read from a folder at run time, also in release builds
-    #[cfg(feature = "testing")]
-    pub fn folder(path: String) -> Self {
         Self {
-            root: Box::leak(path.into_boxed_str()),
-            embedded: &[],
+            root,
+            embedded,
+            run_time: false,
         }
     }
 
-    /// The folder that is read while developing. `None` if the files are embedded.
+    /// Files that are read from a folder at run time, also in release builds
+    pub fn folder(path: impl Into<String>) -> Self {
+        Self {
+            root: Box::leak(path.into().into_boxed_str()),
+            embedded: &[],
+            run_time: true,
+        }
+    }
+
+    /// The folder that is watched while developing, to reload the page after a change
     pub(crate) fn dev_dir(&self) -> Option<PathBuf> {
-        let folder = cfg!(feature = "testing") && self.embedded.is_empty();
-        (cfg!(debug_assertions) || folder).then(|| PathBuf::from(self.root))
+        (cfg!(debug_assertions) && !self.run_time).then(|| PathBuf::from(self.root))
     }
 
     pub(crate) fn get(&self, path: &str) -> Option<Cow<'static, [u8]>> {
         let path = path.trim_start_matches('/');
-        if let Some(dir) = self.dev_dir() {
+        if cfg!(debug_assertions) || self.run_time {
+            let dir = PathBuf::from(self.root);
             // Never leave the folder, whatever the URL says
             if path.split('/').any(|part| part == "..") {
                 return None;
