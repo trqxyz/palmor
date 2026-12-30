@@ -1833,7 +1833,12 @@ impl<'doc> DocumentMutator<'doc> {
             return;
         }
 
-        if let Some(value) = value.filter(|_| data.is_button_input()) {
+        let label = value.or(match type_attr {
+            Some(kind) if kind.eq_ignore_ascii_case("submit") => Some("Submit"),
+            Some(kind) if kind.eq_ignore_ascii_case("reset") => Some("Reset"),
+            _ => None,
+        });
+        if let Some(value) = label.filter(|_| data.is_button_input()) {
             let value = value.to_string();
             let id = self.create_text_node(&value);
             self.append_children(target_id, &[id]);

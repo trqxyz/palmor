@@ -3,10 +3,11 @@
 use super::ElementCx;
 use crate::color::{Color, ToColorColor as _};
 use anyrender::{AntiAliasing, PaintScene};
-use blitz_dom::{CopyStyleGetters, RANGE_THUMB_SIZE, RangeState, local_name, ns};
+use blitz_dom::{BaseDocument, CopyStyleGetters, RANGE_THUMB_SIZE, RangeState, local_name, ns};
 use kurbo::{Affine, BezPath, Cap, Circle, Join, Point, Rect, Shape, Stroke};
 use peniko::Fill;
 use style::computed_values::direction::T as Direction;
+use style::properties::ComputedValues;
 use style::values::computed::Appearance;
 use style::values::generics::color::ColorOrAuto;
 use style::values::specified::color::ColorSchemeFlags;
@@ -18,7 +19,10 @@ const TRACK_BORDER: Color = Color::from_rgb8(178, 178, 178);
 const DISABLED: Color = Color::from_rgb8(203, 203, 203);
 const DARK_SURFACE: Color = Color::from_rgb8(59, 59, 59);
 /// Stylo's dark `Canvas`
-const DARK_CANVAS: Color = Color::from_rgb8(30, 30, 30);
+const DARK_CANVAS: Color = Color::from_rgb8(18, 18, 18);
+const DARK_DISABLED: Color = Color::from_rgb8(117, 117, 117);
+const DARK_BORDER: Color = Color::from_rgb8(133, 133, 133);
+const DARK_ACCENT: Color = Color::from_rgb8(153, 200, 255);
 const TRACK_HEIGHT: f64 = 8.0;
 
 fn over(color: Color, backdrop: Color) -> Color {
@@ -59,31 +63,35 @@ impl ElementCx<'_, '_> {
         }
     }
 
-    /// The system color `Canvas` for the color scheme of the element
-    fn canvas_color(&self) -> Color {
-        let scheme = self.style.get_inherited_ui().color_scheme.bits;
-        let (light, dark) = (
-            scheme.contains(ColorSchemeFlags::LIGHT),
-            scheme.contains(ColorSchemeFlags::DARK),
-        );
-        let is_dark = if light == dark {
-            self.context.dom.viewport().color_scheme == blitz_traits::shell::ColorScheme::Dark
-        } else {
-            dark
-        };
-        if is_dark { DARK_CANVAS } else { Color::WHITE }
+    /// Whether the element uses the dark one of the color schemes
+    fn is_dark(&self) -> bool {
+        uses_dark_scheme(&self.style, self.context.dom)
+    }
+
+    /// One of two colors, depending on the color scheme of the element
+    fn light_dark(&self, light: Color, dark: Color) -> Color {
+        if self.is_dark() { dark } else { light }
+    }
+
+    /// What unchecked boxes and menus are filled with
+    fn surface(&self) -> Color {
+        self.light_dark(Color::WHITE, DARK_SURFACE)
+    }
+
+    fn control_border(&self) -> Color {
+        self.light_dark(BORDER, DARK_BORDER)
     }
 
     /// The color of checked controls and of the filled part of bars
     fn accent(&self) -> Color {
         match &self.style.get_inherited_ui().accent_color {
-            ColorOrAuto::Auto => ACCENT,
+            ColorOrAuto::Auto => self.light_dark(ACCENT, DARK_ACCENT),
             // Seen on the canvas and not on what is behind the control
             ColorOrAuto::Color(color) => over(
                 color
                     .resolve_to_absolute(&self.style.clone_color())
                     .as_srgb_color(),
-                self.canvas_color(),
+                canvas_color(&self.style, self.context.dom),
             ),
         }
     }
@@ -136,17 +144,21 @@ impl ElementCx<'_, '_> {
         let is_disabled = self.element.is_disabled();
         let size = self.frame.border_box.size().min_side();
         let rect = Rect::from_center_size(self.frame.border_box.center(), (size, size));
-        let accent = if is_disabled { DISABLED } else { self.accent() };
+        let accent = if is_disabled {
+            self.light_dark(DISABLED, DARK_DISABLED)
+        } else {
+            self.accent()
+        };
         if kind.eq_ignore_ascii_case("radio") {
             let border = if checked || is_disabled {
                 accent
             } else {
-                BORDER
+                self.control_border()
             };
             let surface = if checked {
-                surface_for(accent, Color::WHITE)
+                surface_for(accent, self.surface())
             } else {
-                Color::WHITE
+                self.surface()
             };
             self.draw_box(scene, rect, size / 2.0, surface, border);
             if checked {
@@ -157,8 +169,12 @@ impl ElementCx<'_, '_> {
         let radius = 2.0 * self.scale;
         let is_mixed = self.element.checkbox_indeterminate();
         if !checked && !is_mixed {
-            let border = if is_disabled { accent } else { BORDER };
-            self.draw_box(scene, rect, radius, Color::WHITE, border);
+            let border = if is_disabled {
+                accent
+            } else {
+                self.control_border()
+            };
+            self.draw_box(scene, rect, radius, self.surface(), border);
             return;
         }
         self.fill(scene, accent, &rect.to_rounded_rect(radius));
@@ -172,7 +188,12 @@ impl ElementCx<'_, '_> {
             tick.line_to((0.8, 0.3));
         }
         tick.apply_affine(Affine::translate(rect.origin().to_vec2()) * Affine::scale(size));
-        self.stroke(scene, size * 0.16, surface_for(accent, Color::WHITE), &tick);
+        self.stroke(
+            scene,
+            size * 0.16,
+            surface_for(accent, self.surface()),
+            &tick,
+        );
     }
 
     fn is_rtl(&self) -> bool {
@@ -203,8 +224,8 @@ impl ElementCx<'_, '_> {
             scene,
             track,
             radius,
-            surface_for(color, TRACK),
-            TRACK_BORDER,
+            surface_for(color, self.light_dark(TRACK, DARK_SURFACE)),
+            self.light_dark(TRACK_BORDER, DARK_BORDER),
         );
         if filled.width() > 0.0 {
             let shape = track.to_rounded_rect(radius);
@@ -216,7 +237,11 @@ impl ElementCx<'_, '_> {
 
     fn draw_range(&self, scene: &mut impl PaintScene, range: RangeState) {
         let is_disabled = self.element.is_disabled();
-        let color = if is_disabled { DISABLED } else { self.accent() };
+        let color = if is_disabled {
+            self.light_dark(DISABLED, DARK_DISABLED)
+        } else {
+            self.accent()
+        };
         let content = self.frame.content_box();
         let thumb = (RANGE_THUMB_SIZE * self.scale).min(content.width());
         let fraction = if self.is_rtl() {
@@ -297,7 +322,10 @@ impl ElementCx<'_, '_> {
             (region(value) != 1) as i32
         };
         let color = match distance {
-            0 => Color::from_rgb8(16, 124, 16),
+            0 => self.light_dark(
+                Color::from_rgb8(16, 124, 16),
+                Color::from_rgb8(116, 179, 116),
+            ),
             1 => Color::from_rgb8(255, 185, 0),
             _ => Color::from_rgb8(216, 59, 1),
         };
@@ -321,7 +349,7 @@ impl ElementCx<'_, '_> {
         };
         let color = Color::from_rgb8(channel(0), channel(2), channel(4));
         let swatch = self.frame.content_box().inset(-3.0 * self.scale);
-        self.draw_box(scene, swatch, 0.0, color, BORDER);
+        self.draw_box(scene, swatch, 0.0, color, self.control_border());
     }
 
     fn draw_select_arrow(&self, scene: &mut impl PaintScene) {
@@ -368,7 +396,7 @@ impl ElementCx<'_, '_> {
         let current_color = self.style.clone_color();
         let is_menu = self.element.is_select_menu();
         let color = if is_menu {
-            Color::WHITE
+            self.surface()
         } else {
             self.style
                 .get_background()
@@ -377,9 +405,9 @@ impl ElementCx<'_, '_> {
                 .as_srgb_color()
         };
         let border = if self.element.is_disabled() {
-            BORDER.multiply_alpha(0.3)
+            self.control_border().multiply_alpha(0.3)
         } else {
-            BORDER
+            self.control_border()
         };
         self.draw_box(
             scene,
@@ -388,5 +416,24 @@ impl ElementCx<'_, '_> {
             color,
             border,
         );
+    }
+}
+
+/// Whether an element with this style uses the dark one of the color schemes
+fn uses_dark_scheme(style: &ComputedValues, document: &BaseDocument) -> bool {
+    let scheme = style.get_inherited_ui().color_scheme.bits;
+    let (light, dark) = (
+        scheme.contains(ColorSchemeFlags::LIGHT),
+        scheme.contains(ColorSchemeFlags::DARK),
+    );
+    dark && (!light || document.viewport().color_scheme == blitz_traits::shell::ColorScheme::Dark)
+}
+
+/// The system color `Canvas` for the color scheme of an element with this style
+pub(super) fn canvas_color(style: &ComputedValues, document: &BaseDocument) -> Color {
+    if uses_dark_scheme(style, document) {
+        DARK_CANVAS
+    } else {
+        Color::WHITE
     }
 }

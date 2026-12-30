@@ -175,9 +175,18 @@ impl ElementCx<'_, '_> {
         }
         let border = self.style.get_border();
         let current_color = self.style.clone_color();
-        let side = |style: BorderStyle, color: &StyloColor| BorderSide {
-            style,
-            color: color.resolve_to_absolute(&current_color).as_srgb_color(),
+        let side = |style: BorderStyle, color: &StyloColor| {
+            // As in Chromium, the shaded styles do not use the color of the text
+            let is_shaded = matches!(
+                style,
+                BorderStyle::Inset | BorderStyle::Outset | BorderStyle::Groove | BorderStyle::Ridge
+            );
+            let color = if is_shaded && color.is_currentcolor() {
+                Color::from_rgb8(238, 238, 238)
+            } else {
+                color.resolve_to_absolute(&current_color).as_srgb_color()
+            };
+            BorderSide { style, color }
         };
         let sides = [
             side(border.border_top_style, &border.border_top_color),

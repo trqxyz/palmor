@@ -1194,16 +1194,15 @@ fn create_text_editor(
 
     // A single-line input never wraps, so its text is laid out now to measure it. Both kinds are
     // laid out again once layout knows their content width, which `text-align` aligns against.
-    if !is_multiline {
-        let font_ctx = &mut doc.font_ctx.lock().unwrap();
-        text_input_data
+    // The height of a line is needed for the size of the element
+    let font_ctx = &mut doc.font_ctx.lock().unwrap();
+    text_input_data
+        .editor
+        .refresh_layout(font_ctx, &mut doc.layout_ctx);
+    if let Some(placeholder) = &mut text_input_data.placeholder {
+        placeholder
             .editor
             .refresh_layout(font_ctx, &mut doc.layout_ctx);
-        if let Some(placeholder) = &mut text_input_data.placeholder {
-            placeholder
-                .editor
-                .refresh_layout(font_ctx, &mut doc.layout_ctx);
-        }
     }
 }
 

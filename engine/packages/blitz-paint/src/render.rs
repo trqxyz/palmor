@@ -291,9 +291,16 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             self.width as f64,
             self.height as f64,
         ));
+        // The surface is white, a page with a dark color scheme lies on a dark one
+        let canvas_color = root_element
+            .primary_styles()
+            .map(|style| form_controls::canvas_color(&style, self.dom))
+            .filter(|color| *color != Color::WHITE);
         let draw_document = |scene: &mut S| {
-            if let Some(bg_color) = background_color {
-                let bg_color = bg_color.as_srgb_color();
+            for bg_color in [canvas_color, background_color.map(|c| c.as_srgb_color())]
+                .into_iter()
+                .flatten()
+            {
                 let rect = Rect::from_origin_size(
                     (self.initial_x, self.initial_y),
                     (bg_width as f64, bg_height as f64),

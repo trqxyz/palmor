@@ -622,6 +622,19 @@ impl LayoutPassState<'_> {
                                 },
                             );
                         }
+                        Some("color") => {
+                            let mut output = compute_leaf_layout(
+                                inputs,
+                                &node.layout_style(),
+                                resolve_calc_value,
+                                |_known_size, _available_space| taffy::Size::ZERO,
+                            );
+                            // The bottom of the swatch: a border, and two paddings around it
+                            let baseline = (output.size.height - 6.0).max(0.0);
+                            output.baselines.first = Some(baseline);
+                            output.baselines.last = Some(baseline);
+                            return output;
+                        }
                         Some("range") => {
                             return compute_leaf_layout(
                                 inputs,
