@@ -338,3 +338,43 @@ fn the_document_receives_the_scroll_event_of_the_page() {
         json!([["document", true], ["window", true]])
     );
 }
+
+#[test]
+fn a_list_made_in_rust_keeps_only_the_rows_in_view() {
+    let list = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let (made, used) = (list.clone(), list.clone());
+    let app = app("<style>body { margin: 0 } #box { height: 200px; overflow: auto } td { padding: 0; height: 20px }</style>
+        <button id=b></button><div id=box><table style='border-spacing: 0'><tbody id=t></tbody></table></div>
+        <script>const range = () => { const r = [...t.children].slice(1, -1).map((e) => parseInt(e.textContent)); return [r[0], r.at(-1), r.every((x, i) => x === r[0] + i)]; }</script>")
+        .ready(move |cx| {
+            let row = |i| format!("<tr><td>{i}</td><td> x</td></tr>");
+            *made.borrow_mut() = Some(cx.query("#t").list(10_000, row));
+        })
+        .on("#b", "click", move |_| used.borrow().as_ref().unwrap().set_count(100));
+    let mut p = Page::new(app);
+    p.tick();
+    let state = "[range(), box.scrollHeight, Math.round(box.scrollTop)]";
+    assert_eq!(
+        p.0.doc.eval(state).unwrap(),
+        json!([[0, 17, true], 200_000, 0])
+    );
+    p.0.doc.eval("box.scrollTop = 100_010; 0").unwrap();
+    p.tick();
+    assert_eq!(
+        p.0.doc.eval(state).unwrap(),
+        json!([[4992, 5018, true], 200_000, 100_010])
+    );
+    list.borrow().as_ref().unwrap().scroll_to(7000);
+    p.tick();
+    assert_eq!(
+        p.0.doc.eval(state).unwrap(),
+        json!([[6992, 7017, true], 200_000, 140_000])
+    );
+    p.0.click("#b");
+    p.tick();
+    p.tick();
+    assert_eq!(
+        p.0.doc.eval(state).unwrap(),
+        json!([[82, 99, true], 2000, 1800])
+    );
+}

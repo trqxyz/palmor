@@ -16,6 +16,7 @@ use url::Url;
 pub(crate) struct AppHost {
     pub core: Rc<Core>,
     pub doc: Rc<RefCell<BaseDocument>>,
+    pub lists: crate::list::Lists,
     pub page: u32,
 }
 
@@ -245,6 +246,7 @@ impl Host for AppHost {
         let dom = Dom {
             doc: self.doc.clone(),
             link: Some(link.clone()),
+            lists: self.lists.clone(),
         };
         run_rules(&self.core, &dom, chain, event, state);
     }

@@ -75,11 +75,13 @@ impl PalmorDocument {
         let doc: BaseDocument = HtmlDocument::from_html(&html, config).into();
         let doc = Rc::new(RefCell::new(doc));
 
+        let lists = crate::list::Lists::default();
         #[cfg(feature = "js")]
         let js = {
             let host = crate::host::AppHost {
                 core: core.clone(),
                 doc: doc.clone(),
+                lists: lists.clone(),
                 page: core.page.get(),
             };
             let options = palmor_js::RuntimeOptions {
@@ -96,6 +98,7 @@ impl PalmorDocument {
             doc,
             #[cfg(feature = "js")]
             link: Some(js.link()),
+            lists,
         };
         let mut page = Self {
             core,
@@ -222,6 +225,16 @@ impl PalmorDocument {
     #[cfg(feature = "js")]
     pub(crate) fn set_focused(&mut self, focused: bool) {
         self.js.set_focused(focused);
+    }
+
+    /// Create the rows of lists that have come into view
+    fn update_lists(&self) {
+        let lists = self.dom.lists.borrow().clone();
+        if !lists.is_empty() {
+            let gone: Vec<_> = lists.iter().filter(|l| !l.update()).collect();
+            let mut lists = self.dom.lists.borrow_mut();
+            lists.retain(|l| !gone.iter().any(|g| Rc::ptr_eq(l, g)));
+        }
     }
 
     fn flush_events(&mut self) -> bool {
@@ -368,6 +381,7 @@ impl Document for PalmorDocument {
                 self.js.check_media();
             }
         }
+        self.update_lists();
         // Handlers of events that layout has queued may change the page again. The limit
         // stops a page that never settles; the rest is done in the next frame.
         for _ in 0..4 {

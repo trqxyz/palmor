@@ -2966,6 +2966,7 @@ dependencies = [
  "pollster",
  "serde",
  "serde_json",
+ "stylo",
  "ureq",
  "url",
  "winit-core",

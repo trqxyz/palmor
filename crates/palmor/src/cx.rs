@@ -2,6 +2,7 @@
 
 use crate::command::State;
 use crate::core::{AppHandle, Core, Timer};
+use crate::list::List;
 use blitz_dom::{BaseDocument, LocalName, NodeId, QualName, local_name, ns};
 use blitz_traits::events::{DomEvent, DomEventData};
 use std::cell::{Cell, RefCell};
@@ -15,6 +16,7 @@ pub(crate) struct Dom {
     pub doc: Rc<RefCell<BaseDocument>>,
     #[cfg(feature = "js")]
     pub link: Option<palmor_js::DomLink>,
+    pub lists: crate::list::Lists,
 }
 
 impl Dom {
@@ -311,6 +313,12 @@ impl Element {
 
     /// Parse HTML and add it after the last child
     pub fn append_html(&self, html: &str) -> &Self {
+        self.insert_html(None, html);
+        self
+    }
+
+    /// Parse HTML, add it before the child `next` or at the end, and return the new elements
+    pub(crate) fn insert_html(&self, next: Option<&Element>, html: &str) -> Vec<Element> {
         let mut added = Vec::new();
         self.write(|doc, id| {
             // Parse inside an element of the same kind, so that `<tr>` works in a table
@@ -332,11 +340,44 @@ impl Element {
             for child in &added {
                 m.remove_node(*child);
             }
-            m.append_children(id, &added);
+            match next.and_then(|e| e.id) {
+                Some(next) => m.insert_nodes_before(next, &added),
+                None => m.append_children(id, &added),
+            }
             m.remove_and_drop_node(holder);
         });
         self.dom.html_inserted(&added);
-        self
+        let elements = added.into_iter().map(|id| self.at(Some(id)));
+        elements.filter(|e| !e.tag().is_empty()).collect()
+    }
+
+    /// Fill the element with a list of `count` rows of the same height, of which only those in view
+    /// exist in the page. `row` makes the HTML of one row: exactly one element.
+    ///
+    /// ```no_run
+    /// # fn f(cx: &palmor::Cx) {
+    /// let list = cx.query("#rows").list(10_000, |i| format!("<li>Item {i}</li>"));
+    /// list.scroll_to(500);
+    /// # }
+    /// ```
+    pub fn list(&self, count: usize, row: impl Fn(usize) -> String + 'static) -> List {
+        let id = self.id.filter(|_| self.exists());
+        let id = id.unwrap_or_else(|| panic!("Element::list: the element does not exist"));
+        self.clear();
+        List::new(&self.dom, self, id, count, row)
+    }
+
+    pub(crate) fn id(&self) -> Option<NodeId> {
+        self.id
+    }
+
+    /// The name of the element, `""` for text
+    pub(crate) fn tag(&self) -> String {
+        self.read(|doc, id| {
+            let element = doc.get_node(id)?.element_data()?;
+            Some(element.name.local.to_string())
+        })
+        .unwrap_or_default()
     }
 
     /// Make text safe to put into HTML

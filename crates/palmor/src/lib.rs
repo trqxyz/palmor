@@ -36,6 +36,7 @@ mod cx;
 mod document;
 #[cfg(feature = "js")]
 mod host;
+mod list;
 mod net;
 mod permissions;
 mod pool;
@@ -46,6 +47,7 @@ pub use command::{Bytes, Command, State};
 pub use core::AppHandle;
 pub use cx::{Cx, Element, Elements};
 pub use document::PalmorDocument;
+pub use list::List;
 pub use palmor_macros::{assets, command, commands};
 pub use permissions::Permissions;
 pub use serde_json::{Value, json};

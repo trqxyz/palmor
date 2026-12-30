@@ -25,6 +25,7 @@ frame-times = []
 
 
 [dependencies]
+style = { version = "0.26", package = "stylo" }
 palmor-macros = { path = "../palmor-macros" }
 palmor-js = { path = "../palmor-js", optional = true }
 blitz-dom = { workspace = true, features = ["svg", "woff", "system-fonts", "floats", "text-transform-icu"] }

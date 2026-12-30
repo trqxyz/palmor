@@ -7,7 +7,8 @@ fn main() -> Result<(), palmor::Error> {
         "table" => include_str!("../../../../bench/apps/web/table.html"),
         "table-list" => include_str!("../../../../bench/apps/web/table-list.html"),
         "anim" => include_str!("../../../../bench/apps/web/anim.html"),
-        _ => include_str!("../../../../bench/apps/web/counter.html"),
+        "counter" => include_str!("../../../../bench/apps/web/counter.html"),
+        _ => panic!("unknown app {app:?}"),
     };
     palmor::App::new("compare-js").html(html).run()
 }

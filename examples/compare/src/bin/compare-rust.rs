@@ -10,15 +10,17 @@ fn main() -> Result<(), palmor::Error> {
     match app.as_str() {
         "todo" => todo(),
         "table" => table(),
+        "table-list" => table_list(),
         "anim" => page(include_str!("../../../../bench/apps/web/anim.html")),
-        _ => counter(),
+        "counter" => counter(),
+        _ => panic!("unknown app {app:?}"),
     }
     .run()
 }
 
 /// The page without its script
 fn page(html: &str) -> App {
-    App::new("compare-rust").html(html.split("<script>").next().unwrap())
+    App::new("compare-rust").html(html.split("<script").next().unwrap())
 }
 
 fn counter() -> App {
@@ -52,6 +54,44 @@ fn table() -> App {
                     row.query("td:nth-child(3)").set_text(number);
                     row.set_class("changed", !row.has_class("changed"));
                 }
+            }
+        })
+}
+
+/// The same table with only the rows in view
+fn table_list() -> App {
+    struct Item {
+        number: f64,
+        changed: bool,
+    }
+    let items: Vec<_> = (0..10_000)
+        .map(|i| Item {
+            number: f64::from(i * 37 % 1000) / 10.0,
+            changed: false,
+        })
+        .collect();
+    let items = Rc::new(RefCell::new(items));
+    let list = Rc::new(RefCell::new(None));
+    let (all, shown) = (items.clone(), list.clone());
+    let mut n = 0;
+    page(include_str!("../../../../bench/apps/web/table-list.html"))
+        .ready(move |cx| {
+            let items = all.clone();
+            *shown.borrow_mut() = Some(cx.query("#rows").list(10_000, move |i| {
+                let Item { number, changed } = items.borrow()[i];
+                let class = if changed { "changed" } else { "" };
+                let state = if i % 3 == 0 { "waiting" } else { "ready" };
+                format!("<tr class='{class}'><td>{i}</td><td>Item {i}</td><td>{number}</td><td>{state}</td></tr>")
+            }));
+        })
+        .on("#update", "click", move |_| {
+            n += 1;
+            for (i, item) in items.borrow_mut().iter_mut().enumerate().skip(n % 10).step_by(10) {
+                item.number = ((i * 37 + n) % 1000) as f64 / 10.0;
+                item.changed = !item.changed;
+            }
+            if let Some(list) = &*list.borrow() {
+                list.refresh();
             }
         })
 }
