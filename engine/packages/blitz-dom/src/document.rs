@@ -536,6 +536,11 @@ pub(crate) struct DocumentScratch {
     /// `(paint order, node)` pairs of the paint lists under construction in
     /// `build_paint_tree_impl`.
     pub(crate) keyed_children: Vec<((i32, i32), NodeId)>,
+    /// Out-of-flow boxes by the stacking context that paints them, if it is below their
+    /// containing block. Filled from the containing blocks in `escaped_boxes_seen`, and only
+    /// used while the paint tree is built.
+    pub(crate) escaped_boxes: HashMap<NodeId, Vec<NodeId>>,
+    pub(crate) escaped_boxes_seen: HashSet<NodeId>,
 }
 
 bitflags! {

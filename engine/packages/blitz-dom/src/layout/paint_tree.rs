@@ -10,6 +10,7 @@
 
 use blitz_traits::node_id::NodeId;
 use std::cell::Cell;
+use std::cmp::Ordering;
 use std::range::Range;
 use stylo_taffy::CopyStyleGetters;
 use thin_vec::ThinVec;
@@ -63,6 +64,18 @@ pub fn hoisted_child_position(tree: &NodeTree, sc_root_id: NodeId, child_id: Nod
         position.x += location.x - scroll_offset.x as f32;
         position.y += location.y - scroll_offset.y as f32;
         current = node.containing_block();
+    }
+    if current.is_none() {
+        // The stacking context is not on the positioning chain of the child, so take the
+        // difference of their positions in the document.
+        let mut current = Some(sc_root_id);
+        while let Some(node) = current.and_then(|id| tree.get(id)) {
+            let location = node.final_layout().location;
+            let scroll_offset = *node.scroll_offset();
+            position.x -= location.x - scroll_offset.x as f32;
+            position.y -= location.y - scroll_offset.y as f32;
+            current = node.containing_block();
+        }
     }
     position
 }
@@ -219,6 +232,8 @@ impl BaseDocument {
     /// enclosing stacking context are replayed from `Node::sc_contribution_cache`.
     pub(crate) fn build_paint_tree(&mut self, root_id: NodeId) {
         self.build_paint_tree_impl(root_id, None);
+        self.scratch.escaped_boxes.clear();
+        self.scratch.escaped_boxes_seen.clear();
     }
 
     /// `stacking_context` is the entry list of the nearest ancestor stacking
@@ -299,13 +314,22 @@ impl BaseDocument {
             // containing block, as recorded by Taffy's out-of-flow pass in the
             // containing block's `hoisted_children`. A box whose containing
             // block is not its layout parent is owned by the containing block;
-            // its layout parent neither visits nor lists it.
+            // its layout parent neither visits nor lists it. If there is a stacking
+            // context between the two, that one owns the box.
             let owned_here = |doc: &Self, child_id: NodeId| -> bool {
-                doc.nodes[child_id]
-                    .oof_containing_block
-                    .get()
-                    .is_none_or(|cb| cb == node_id)
+                doc.paint_owner(child_id)
+                    .is_none_or(|owner| owner == node_id)
             };
+            let escaped_boxes = if is_sc_root {
+                self.escaped_boxes(node_id)
+            } else {
+                Vec::new()
+            };
+            let mut paints_escaped_boxes = !escaped_boxes.is_empty()
+                || children.iter().any(|&id| {
+                    let cb = self.nodes[id].oof_containing_block.get();
+                    cb.is_some_and(|cb| cb != node_id) && owned_here(self, id)
+                });
             // Boxes hoisted to this node from further down the tree, keyed by
             // the index of the layout child they descend from: they are visited
             // and listed in tree order, directly after that child (CSS 2.1
@@ -320,7 +344,9 @@ impl BaseDocument {
                     self.nodes
                         .get(id)
                         .is_some_and(|n| n.layout_parent.get() != Some(node_id))
+                        && self.paint_owner(id) == Some(node_id)
                 })
+                .chain(escaped_boxes)
                 .map(|id| {
                     let anchor = self
                         .layout_child_containing(node_id, id)
@@ -337,9 +363,10 @@ impl BaseDocument {
             let keyed_base = self.scratch.keyed_children.len();
 
             for (index, &child_id) in children.iter().enumerate() {
+                let first_entry = entries.len();
+                let mut child_order = 0;
                 if owned_here(self, child_id) {
                     let is_sc_root = self.nodes[child_id].is_stacking_context_root(is_flex_or_grid);
-                    let first_entry = entries.len();
                     has_blending_descendant |= self.build_paint_tree_impl(
                         child_id,
                         match is_sc_root {
@@ -353,10 +380,17 @@ impl BaseDocument {
                     // z-sorted list (CSS 2.1 Appendix E).
                     let child = &self.nodes[child_id];
                     let z_index = child.z_index();
-                    let paint_order = node_to_paint_order(child, is_flex_or_grid);
+                    let mut paint_order = node_to_paint_order(child, is_flex_or_grid);
+                    if is_sc_root {
+                        // Also those of `opacity` and the like, on boxes that are not positioned
+                        paint_order.0 = 2;
+                    }
+                    let is_out_of_flow = child.oof_containing_block.get().is_some();
                     if is_sc_root && z_index != 0 {
                         entries.push(HoistedPaintChild::new(child_id, z_index))
-                    } else if !is_layer_root && child.is_in_flow_positioned() {
+                    } else if !is_layer_root
+                        && (child.is_in_flow_positioned() || (is_sc_root && !is_out_of_flow))
+                    {
                         // Positioned boxes paint above all in-flow content of
                         // the nearest positioned (or clipping) ancestor, not just
                         // of their parent: lift them out of this static box.
@@ -365,29 +399,51 @@ impl BaseDocument {
                         self.scratch.keyed_children.push((paint_order, child_id));
                     }
 
-                    // Positioned descendants lifted out of the static boxes of
-                    // this child's subtree join this node's positioned paint
-                    // level, in tree order after the child.
-                    if is_layer_root && entries.len() > first_entry {
-                        let subtree_entries: ThinVec<_> = entries.drain(first_entry..).collect();
-                        for entry in subtree_entries {
-                            if entry.z_index == 0 {
-                                self.scratch
-                                    .keyed_children
-                                    .push(((2, paint_order.1), entry.node_id));
-                            } else {
-                                entries.push(entry);
-                            }
-                        }
-                    }
+                    child_order = paint_order.1;
                 }
 
+                let mut insert_at = first_entry;
                 while let Some(&(anchor, hoisted_id)) = hoisted_past_parent.get(next_hoisted)
                     && anchor == index
                 {
-                    has_blending_descendant |=
-                        self.attach_hoisted_past_parent(hoisted_id, is_flex_or_grid, &mut entries);
                     next_hoisted += 1;
+                    if !is_layer_root {
+                        has_blending_descendant |= self.attach_hoisted_past_parent(
+                            hoisted_id,
+                            is_flex_or_grid,
+                            &mut entries,
+                        );
+                        continue;
+                    }
+                    let mut hoisted_entries = ThinVec::new();
+                    has_blending_descendant |=
+                        self.build_hoisted_past_parent(hoisted_id, &mut hoisted_entries);
+                    let z_index = self.nodes[hoisted_id].z_index();
+                    hoisted_entries.push(HoistedPaintChild::new(hoisted_id, z_index));
+                    // Both lists are in tree order
+                    insert_at += entries[insert_at..].partition_point(|entry| {
+                        self.compare_document_order(entry.node_id, hoisted_id) == Ordering::Less
+                    });
+                    for entry in hoisted_entries {
+                        entries.insert(insert_at, entry);
+                        insert_at += 1;
+                    }
+                }
+
+                // Positioned descendants lifted out of the static boxes of this child's subtree,
+                // or hoisted past them, join this node's positioned paint level, in tree order
+                // after the child.
+                if is_layer_root && entries.len() > first_entry {
+                    let subtree_entries: ThinVec<_> = entries.drain(first_entry..).collect();
+                    for entry in subtree_entries {
+                        if entry.z_index == 0 {
+                            self.scratch
+                                .keyed_children
+                                .push(((2, child_order), entry.node_id));
+                        } else {
+                            entries.push(entry);
+                        }
+                    }
                 }
             }
             for &(_, hoisted_id) in &hoisted_past_parent[next_hoisted..] {
@@ -410,7 +466,12 @@ impl BaseDocument {
                     .map(|(_, id)| id),
             );
 
-            let node = &self.nodes[node_id];
+            paints_escaped_boxes |= children
+                .iter()
+                .any(|&id| self.nodes[id].flags.paints_escaped_boxes());
+            let node = &mut self.nodes[node_id];
+            node.flags
+                .set(NodeFlags::PAINTS_ESCAPED_BOXES, paints_escaped_boxes);
             *node.paint_children.borrow_mut() = Some(paint_children);
             *node.layout_children.borrow_mut() = Some(children);
         }
@@ -437,6 +498,67 @@ impl BaseDocument {
         }
     }
 
+    /// The node that paints an out-of-flow box: its containing block, or the innermost stacking
+    /// context between the two. `None` for boxes that their parent paints.
+    fn paint_owner(&self, id: NodeId) -> Option<NodeId> {
+        let containing_block = self.nodes[id].oof_containing_block.get()?;
+        let mut current = self.nodes[id].layout_parent.get();
+        while let Some(node) = current.and_then(|id| self.nodes.get(id))
+            && node.id != containing_block
+        {
+            let parent = node.layout_parent.get();
+            let is_flex_or_grid_item = parent
+                .and_then(|id| self.nodes[id].display_style())
+                .is_some_and(|display| {
+                    matches!(
+                        display.inside(),
+                        DisplayInside::Flex | DisplayInside::Grid | DisplayInside::GridLanes
+                    )
+                });
+            if node.is_stacking_context_root(is_flex_or_grid_item) {
+                return Some(node.id);
+            }
+            current = parent;
+        }
+        Some(containing_block)
+    }
+
+    /// The out-of-flow boxes below the stacking context `node_id`, other than its layout
+    /// children, that it paints although their containing block is further up.
+    fn escaped_boxes(&mut self, node_id: NodeId) -> Vec<NodeId> {
+        let mut current = self.nodes[node_id].layout_parent.get();
+        while let Some(id) = current {
+            let Some(node) = self.nodes.get(id) else {
+                break;
+            };
+            current = node.layout_parent.get();
+            if node.hoisted_children.borrow().is_empty()
+                || !self.scratch.escaped_boxes_seen.insert(id)
+            {
+                continue;
+            }
+            for &child_id in self.nodes[id].hoisted_children.borrow().iter() {
+                let Some(child) = self.nodes.get(child_id) else {
+                    continue;
+                };
+                if let Some(owner) = self.paint_owner(child_id)
+                    && owner != id
+                    && child.layout_parent.get() != Some(owner)
+                {
+                    self.scratch
+                        .escaped_boxes
+                        .entry(owner)
+                        .or_default()
+                        .push(child_id);
+                }
+            }
+        }
+        self.scratch
+            .escaped_boxes
+            .remove(&node_id)
+            .unwrap_or_default()
+    }
+
     /// The layout child of `node_id` whose subtree contains `id`, following
     /// `layout_parent`.
     fn layout_child_containing(&self, node_id: NodeId, id: NodeId) -> Option<NodeId> {
@@ -450,6 +572,16 @@ impl BaseDocument {
         }
     }
 
+    /// Build the paint lists of an out-of-flow box hoisted past its layout parent.
+    fn build_hoisted_past_parent(
+        &mut self,
+        child_id: NodeId,
+        entries: &mut ThinVec<HoistedPaintChild>,
+    ) -> bool {
+        let is_sc_root = self.nodes[child_id].is_stacking_context_root(false);
+        self.build_paint_tree_impl(child_id, (!is_sc_root).then_some(entries))
+    }
+
     /// Visit an out-of-flow box hoisted to its containing block past its
     /// layout parent and place it in the paint lists: z-indexed boxes go to
     /// the enclosing stacking context like any other z-indexed positioned
@@ -461,13 +593,7 @@ impl BaseDocument {
         is_flex_or_grid: bool,
         entries: &mut ThinVec<HoistedPaintChild>,
     ) -> bool {
-        let blends = self.build_paint_tree_impl(
-            child_id,
-            match self.nodes[child_id].is_stacking_context_root(false) {
-                true => None,
-                false => Some(entries),
-            },
-        );
+        let blends = self.build_hoisted_past_parent(child_id, entries);
 
         let z_index = self.nodes[child_id].z_index();
         if z_index != 0 {

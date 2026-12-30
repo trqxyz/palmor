@@ -106,3 +106,65 @@ fn inset_outline_paints_above_background_and_content() {
     );
     assert_eq!(px, [255, 0, 0]);
 }
+
+#[test]
+fn unpositioned_stacking_context_paints_its_positioned_descendants() {
+    // The containing block of the box is outside of the faded element
+    let faded = |style: &str| {
+        center_pixel(&format!(
+            r#"<html><body style="margin:0; background:#fff">
+                <div style="position:relative; height:100px; display:flow-root"><div style="opacity:0.5; {style}">
+                    <div style="position:absolute; inset:0; background:#000"></div>
+                </div></div>
+            </body></html>"#
+        ))
+    };
+    for style in ["", "height:10px; margin-top:20px", "margin-top:300px"] {
+        let px = faded(style);
+        assert!((px[0] as i32 - 128).abs() <= 1, "{style}: {px:?}");
+    }
+}
+
+#[test]
+fn unpositioned_stacking_context_paints_above_earlier_positioned_box() {
+    let px = center_pixel(
+        r#"<html><body style="margin:0">
+            <div style="position:absolute; inset:0; background:#0000ff"></div>
+            <div><div style="isolation:isolate; height:100px; background:#ff0000"></div></div>
+        </body></html>"#,
+    );
+    assert_eq!(px, [255, 0, 0]);
+}
+
+#[test]
+fn escaped_box_is_hit_where_it_is_painted() {
+    let mut doc = HtmlDocument::from_html(
+        r#"<html><body style="margin:0"><div style="position:relative; margin:10px; height:80px">
+            <div style="opacity:0.5; margin-top:30px"><div id="box"
+                style="position:absolute; top:0; left:0; width:20px; height:20px"></div></div>
+        </div></body></html>"#,
+        DocumentConfig {
+            viewport: Some(Viewport::new(100, 100, 1.0, ColorScheme::Light)),
+            html_parser_provider: Some(Arc::new(HtmlProvider) as _),
+            ..Default::default()
+        },
+    );
+    doc.resolve_at_time_origin();
+    let id = doc.query_selector("#box").unwrap().unwrap();
+    let rect = doc.get_client_bounding_rect(id).unwrap();
+    let hit = doc.hit(rect.x as f32 + 5.0, rect.y as f32 + 5.0).unwrap();
+    assert_eq!(hit.node_id, id);
+}
+
+#[test]
+fn positioned_boxes_in_a_static_body_paint_in_tree_order() {
+    for z_index in ["auto", "3"] {
+        let px = center_pixel(&format!(
+            r#"<html><body style="margin:0">
+                <div style="position:absolute; inset:0; background:#0000ff; z-index:{z_index}"></div>
+                <div style="position:relative; height:100px; background:#ff0000; z-index:{z_index}"></div>
+            </body></html>"#
+        ));
+        assert_eq!(px, [255, 0, 0], "z-index: {z_index}");
+    }
+}

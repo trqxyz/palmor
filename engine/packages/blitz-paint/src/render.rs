@@ -626,11 +626,12 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         // Cull elements that fall entirely outside the current clip rectangle. In addition to
         // the viewport, `clip_rect` is narrowed by any ancestor scrollport (see below), so this
         // also culls elements scrolled out of view inside a clipping/scrolling container.
-        if screen_bbox.x1 < clip_rect.x0
+        let is_outside = screen_bbox.x1 < clip_rect.x0
             || screen_bbox.x0 > clip_rect.x1
             || screen_bbox.y1 < clip_rect.y0
-            || screen_bbox.y0 > clip_rect.y1
-        {
+            || screen_bbox.y0 > clip_rect.y1;
+        // What it paints for a containing block further up can be anywhere
+        if is_outside && !node.flags.paints_escaped_boxes() {
             return;
         }
 

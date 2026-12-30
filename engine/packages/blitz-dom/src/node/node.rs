@@ -71,10 +71,18 @@ bitflags! {
         const HAS_FIELDSET_CONTENT = 0b01000000;
         /// Laid out as a separate root until removed from the top layer.
         const TOP_LAYER = 0b10000000;
+        /// The node or a descendant paints out-of-flow boxes whose containing block is further
+        /// up, and which its scrollable overflow does not include.
+        const PAINTS_ESCAPED_BOXES = 0b1_00000000;
     }
 }
 
 impl NodeFlags {
+    #[inline(always)]
+    pub fn paints_escaped_boxes(&self) -> bool {
+        self.contains(Self::PAINTS_ESCAPED_BOXES)
+    }
+
     #[inline(always)]
     pub fn is_inline_root(&self) -> bool {
         self.contains(Self::IS_INLINE_ROOT)
@@ -1978,7 +1986,12 @@ impl Node {
             && y >= (overflow.y0 / scale) as f32
             && y <= (overflow.y1 / scale) as f32;
 
-        if !matches_self && !matches_content && !matches_hoisted_content && !matches_overflow {
+        if !matches_self
+            && !matches_content
+            && !matches_hoisted_content
+            && !matches_overflow
+            && !self.flags.paints_escaped_boxes()
+        {
             return None;
         }
 
@@ -2046,18 +2059,16 @@ impl Node {
             let child_position = child.position();
             let mut child_x = x;
             let mut child_y = y;
-            if child_position.is_absolutely_positioned() {
+            if child_position == Position::Fixed && self.is_root_element() {
                 // Fixed-position children of the root element are positioned
                 // against the viewport and do not scroll with it. (A fixed box
                 // whose containing block is a transformed ancestor scrolls with
                 // that ancestor like any other out-of-flow box.)
-                if child_position == Position::Fixed && self.is_root_element() {
-                    child_x -= self.scroll_offset().x as f32;
-                    child_y -= self.scroll_offset().y as f32;
-                    let viewport_scroll = self.tree().viewport_scroll();
-                    child_x -= viewport_scroll.x as f32;
-                    child_y -= viewport_scroll.y as f32;
-                }
+                child_x -= self.scroll_offset().x as f32;
+                child_y -= self.scroll_offset().y as f32;
+                let viewport_scroll = self.tree().viewport_scroll();
+                child_x -= viewport_scroll.x as f32;
+                child_y -= viewport_scroll.y as f32;
             } else if let Some(offset) = child.lifted_paint_offset(self.id) {
                 child_x -= offset.x;
                 child_y -= offset.y;
