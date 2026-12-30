@@ -202,6 +202,30 @@ fn compressible_size(
     }
 }
 
+/// The size that `contain-intrinsic-size` gives to the content of a box with size containment,
+/// in the writing mode of the box
+fn contain_intrinsic_size(style: &style::properties::ComputedValues) -> taffy::Size<Option<f32>> {
+    use style::values::computed::ContainIntrinsicSize;
+
+    // TODO: `auto` stands for the last size the box had without size containment
+    let length = |size: &ContainIntrinsicSize| match size {
+        ContainIntrinsicSize::Length(length) | ContainIntrinsicSize::AutoLength(length) => {
+            Some(length.px())
+        }
+        ContainIntrinsicSize::None | ContainIntrinsicSize::AutoNone => None,
+    };
+    let position = style.get_position();
+    let size = taffy::Size {
+        width: length(&position.contain_intrinsic_width),
+        height: length(&position.contain_intrinsic_height),
+    };
+    if style.writing_mode.is_vertical() {
+        size.transpose()
+    } else {
+        size
+    }
+}
+
 impl BaseDocument {
     /// Recursively clear hoisted child lists for this node and its subtree,
     /// including anonymous blocks and pseudo-elements.
@@ -406,12 +430,79 @@ impl LayoutPassState<'_> {
         }
     }
 
+    /// Lays out a box with size containment as if it were empty, and has its content laid out
+    /// into a box of that size. Returns the output if there is nothing left to do.
+    fn apply_size_containment(
+        &mut self,
+        node_id: crate::NodeId,
+        inputs: &mut taffy::tree::LayoutInput,
+    ) -> Option<taffy::tree::LayoutOutput> {
+        let node = &self.nodes[node_id];
+        if !matches!(
+            node.data,
+            NodeData::Element(_) | NodeData::AnonymousBlock(_)
+        ) {
+            return None;
+        }
+        let (inline, block) = node.size_containment();
+        if !inline {
+            return None;
+        }
+        let intrinsic_size = node
+            .primary_styles()
+            .map(|style| contain_intrinsic_size(&style))
+            .unwrap_or(taffy::Size::NONE);
+        let empty_inputs = taffy::tree::LayoutInput {
+            run_mode: RunMode::ComputeSize,
+            axis: taffy::RequestedAxis::Both,
+            ..*inputs
+        };
+        let mut empty = compute_leaf_layout(
+            empty_inputs,
+            &node.layout_style(),
+            resolve_calc_value,
+            |_, _| intrinsic_size.unwrap_or(taffy::Size::ZERO),
+        );
+        if node.taffy_display() == Display::Grid
+            && (intrinsic_size.width.is_none() || intrinsic_size.height.is_none())
+        {
+            // The tracks of a grid have sizes of their own
+            let children = self.nodes[node_id].layout_children.take();
+            *self.nodes[node_id].layout_children.borrow_mut() = Some(Default::default());
+            let output = compute_grid_layout(self, taffy_node_id(node_id), empty_inputs);
+            *self.nodes[node_id].layout_children.borrow_mut() = children;
+            if intrinsic_size.width.is_none() {
+                empty.size.width = output.size.width;
+            }
+            if intrinsic_size.height.is_none() {
+                empty.size.height = output.size.height;
+            }
+        }
+        if inputs.run_mode == RunMode::ComputeSize
+            && (block || inputs.axis == taffy::RequestedAxis::Horizontal)
+        {
+            return Some(empty);
+        }
+        if inputs.known_dimensions.width.is_none() {
+            inputs.known_dimensions.width = Some(empty.size.width);
+        }
+        if block && inputs.known_dimensions.height.is_none() {
+            inputs.known_dimensions.height = Some(empty.size.height);
+            inputs.known_dimensions_are_definite.height = false;
+        }
+        None
+    }
+
     fn dispatch_child_layout(
         &mut self,
         node_id: NodeId,
         inputs: taffy::tree::LayoutInput,
         block_ctx: Option<&mut BlockContext<'_>>,
     ) -> taffy::tree::LayoutOutput {
+        let mut inputs = inputs;
+        if let Some(size) = self.apply_size_containment(dom_node_id(node_id), &mut inputs) {
+            return size;
+        }
         let orthogonal_percent_basis = self.orthogonal_percent_basis_of(dom_node_id(node_id));
         let image_density = self.image_density(dom_node_id(node_id));
         let scale = self.viewport.scale();

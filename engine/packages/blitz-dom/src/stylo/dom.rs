@@ -714,10 +714,14 @@ impl<'a> TElement for BlitzNode<'a> {
 
     fn query_container_size(
         &self,
-        _display: &style::values::specified::Display,
+        display: &style::values::specified::Display,
     ) -> euclid::default::Size2D<Option<app_units::Au>> {
-        // FIXME: Implement container queries. For now this effectively disables them without panicking.
-        Default::default()
+        // The size as of the last layout. Layout runs again if it turns out to have changed, see
+        // `BaseDocument::invalidate_resized_containers`.
+        match self.0.query_container_size(*display) {
+            Some(size) => euclid::default::Size2D::new(Some(size.width), Some(size.height)),
+            None => Default::default(),
+        }
     }
 
     fn each_custom_state<F>(&self, _callback: F)

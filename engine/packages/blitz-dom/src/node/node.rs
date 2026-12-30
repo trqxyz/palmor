@@ -1375,6 +1375,9 @@ impl Node {
             .expect("layout_style() called on a node without computed styles");
 
         let mut flags = stylo_taffy::StyleFlags::empty();
+        if styles.get_box().container_type.is_size_container_type() {
+            flags |= stylo_taffy::StyleFlags::IS_FLOW_ROOT;
+        }
         let mut fieldset_style = None;
         if self.flags.is_fieldset_content() {
             flags |= stylo_taffy::StyleFlags::IS_FIELDSET_CONTENT;
@@ -1475,6 +1478,62 @@ impl Node {
 
     /// Whether the node is a grid container whose `subgrid` tracks (if it has any) take effect. Containment
     /// is checked by Taffy.
+    /// The size of this element's content box in the last layout, for the container queries of
+    /// its descendants. `None` if the element has no box that could be a size container.
+    pub(crate) fn query_container_size(
+        &self,
+        display: style::values::specified::Display,
+    ) -> Option<euclid::default::Size2D<app_units::Au>> {
+        let has_principal_box = match display.outside() {
+            DisplayOutside::None => false,
+            DisplayOutside::InternalTable => display.inside() == DisplayInside::TableCell,
+            _ => !display.is_inline_flow() && !display.is_contents(),
+        };
+        has_principal_box.then(|| {
+            let layout = self.unrounded_layout();
+            let inset = layout.border + layout.padding;
+            let size = |outer: f32, start: f32, end: f32| {
+                app_units::Au::from_f32_px((outer - start - end).max(0.0))
+            };
+            euclid::default::Size2D::new(
+                size(layout.size.width, inset.left, inset.right),
+                size(layout.size.height, inset.top, inset.bottom),
+            )
+        })
+    }
+
+    /// The axes in which the content of this box doesn't affect its size: the inline axis and the
+    /// block axis (<https://drafts.csswg.org/css-contain-3/#containment-size>)
+    pub(crate) fn size_containment(&self) -> (bool, bool) {
+        use style::values::specified::box_::ContainerType;
+
+        let Some(style) = self.primary_styles() else {
+            return (false, false);
+        };
+        let box_style = style.get_box();
+        let contain = box_style.contain;
+        let container_type = box_style.container_type;
+        let block =
+            contain.contains(Contain::SIZE) || container_type.intersects(ContainerType::SIZE);
+        let inline = block
+            || contain.contains(Contain::INLINE_SIZE)
+            || container_type.intersects(ContainerType::INLINE_SIZE);
+        if !inline {
+            return (false, false);
+        }
+        let display = style.clone_display();
+        let applies = !display.is_inline_flow()
+            && !matches!(
+                display.outside(),
+                DisplayOutside::InternalTable | DisplayOutside::InternalRuby
+            )
+            && display.inside() != DisplayInside::Table
+            && self.data.downcast_element().is_none_or(|element| {
+                !crate::layout::replaced::is_replaced_element(&element.name.local)
+            });
+        (applies && inline, applies && block)
+    }
+
     pub(crate) fn can_be_subgrid(&self) -> bool {
         use style::values::specified::box_::ContainerType;
 

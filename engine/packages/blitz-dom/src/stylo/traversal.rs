@@ -104,6 +104,9 @@ impl crate::document::BaseDocument {
             // A subtree that becomes `display: none` skips the out-of-flow pass.
             // Clear its hoisted lists so rounding won't visit boxes from the
             // last visible layout that have lost their styles or been removed.
+            for node_id in std::mem::take(traverser.query_containers.get_mut().unwrap()) {
+                self.query_containers.entry(node_id).or_default();
+            }
             for node_id in traverser.newly_hidden_nodes.into_inner().unwrap() {
                 self.clear_subtree_hoisted_children(node_id);
             }
@@ -211,6 +214,8 @@ pub struct RecalcStyle<'a> {
     nodes_needing_style_image_flush: Mutex<Vec<NodeId>>,
     newly_hidden_nodes: Mutex<Vec<NodeId>>,
     has_counter_styles: AtomicBool,
+    /// The size containers of container queries that were styled during this traversal
+    query_containers: Mutex<Vec<NodeId>>,
 }
 
 impl<'a> RecalcStyle<'a> {
@@ -220,6 +225,7 @@ impl<'a> RecalcStyle<'a> {
             nodes_needing_style_image_flush: Mutex::new(Vec::new()),
             newly_hidden_nodes: Mutex::new(Vec::new()),
             has_counter_styles: AtomicBool::new(doc_has_counters),
+            query_containers: Mutex::new(Vec::new()),
         }
     }
 }
@@ -266,6 +272,13 @@ impl<'dom> DomTraversal<BlitzNode<'dom>> for RecalcStyle<'_> {
             );
             if let Some(style) = data.styles.get_primary() {
                 el.record_out_of_flow(style);
+                if style
+                    .get_box()
+                    .get_container_type()
+                    .is_size_container_type()
+                {
+                    self.query_containers.lock().unwrap().push(el.id);
+                }
             }
 
             if !data.damage.is_empty() {

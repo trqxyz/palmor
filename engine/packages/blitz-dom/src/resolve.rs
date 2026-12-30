@@ -19,6 +19,8 @@ thread_local! {
     static INLINE_SCRATCH: RefCell<Option<Box<parley_web::InlineBuilderScratch>>> = const { RefCell::new(None) };
 }
 
+use style::invalidation::element::restyle_hints::RestyleHint;
+use stylo_taffy::CopyStyleGetters;
 use taffy::AvailableSpace;
 
 use crate::{
@@ -70,6 +72,42 @@ impl BaseDocument {
         self.resolve_and_then(|_| {});
     }
 
+    /// Restyle the descendants of the containers of container queries whose size isn't the one
+    /// their descendants were styled for. Returns whether there were any.
+    fn invalidate_resized_containers(&mut self) -> bool {
+        if self.query_containers.is_empty() {
+            return false;
+        }
+        let mut containers = std::mem::take(&mut self.query_containers);
+        let mut resized = Vec::new();
+        containers.retain(|&node_id, styled_for| {
+            let Some(node) = self.nodes.get(node_id) else {
+                return false;
+            };
+            let display = node
+                .primary_styles()
+                .filter(|style| {
+                    node.flags.is_in_document()
+                        && style.get_box().container_type.is_size_container_type()
+                })
+                .map(|style| style.clone_display());
+            let Some(display) = display else {
+                return false;
+            };
+            let size = node.query_container_size(display).unwrap_or_default();
+            if size != *styled_for {
+                *styled_for = size;
+                resized.push(node_id);
+            }
+            true
+        });
+        self.query_containers = containers;
+        for &node_id in &resized {
+            self.nodes[node_id].set_restyle_hint(RestyleHint::restyle_subtree());
+        }
+        !resized.is_empty()
+    }
+
     fn refresh_hover_after_layout(&mut self) {
         self.refresh_hover();
     }
@@ -114,55 +152,65 @@ impl BaseDocument {
         // accumulated since the last resolve as a single device rebuild.
         self.flush_pending_device_changes();
 
-        // we need to resolve stylist first since it will need to drive our layout bits
-        self.resolve_stylist(current_time_for_animations);
-        timer.record_time("style");
+        // Container queries depend on the sizes that layout gives to the containers, so style
+        // and layout are repeated until those settle. Each round settles at least one more level
+        // of nested containers.
+        const MAX_ROUNDS: usize = 12;
+        for round in 0..MAX_ROUNDS {
+            // we need to resolve stylist first since it will need to drive our layout bits
+            self.resolve_stylist(current_time_for_animations);
+            timer.record_time("style");
 
-        self.resolve_counters();
-        timer.record_time("counters");
+            self.resolve_counters();
+            timer.record_time("counters");
 
-        // Non-incremental mode is "every node is damaged every frame": mark the
-        // whole tree and let the same damage pipeline reconstruct and relayout
-        // everything.
-        if !self.incremental_layout {
-            self.mark_all_damaged();
-            timer.record_time("mark_all");
-        }
+            // Non-incremental mode is "every node is damaged every frame": mark the
+            // whole tree and let the same damage pipeline reconstruct and relayout
+            // everything.
+            if !self.incremental_layout {
+                self.mark_all_damaged();
+                timer.record_time("mark_all");
+            }
 
-        // Propagate damage flags (from mutation and restyles) up and down the tree
-        let damage = self.propagate_damage_flags(root_node_id);
-        timer.record_time("damage");
+            // Propagate damage flags (from mutation and restyles) up and down the tree
+            let damage = self.propagate_damage_flags(root_node_id);
+            timer.record_time("damage");
 
-        // Both passes below visit every box of the document (the second one to round
-        // positions), so skip them if nothing that affects layout has changed.
-        let layout_viewport = self.stylist.device().au_viewport_size();
-        let needs_layout = damage.intersects(LAYOUT_DAMAGE)
-            || self
-                .root_node()
-                .damage()
-                .is_some_and(|damage| damage.intersects(LAYOUT_DAMAGE))
-            || self.last_layout_viewport != Some(layout_viewport);
+            // Both passes below visit every box of the document (the second one to round
+            // positions), so skip them if nothing that affects layout has changed.
+            let layout_viewport = self.stylist.device().au_viewport_size();
+            let needs_layout = damage.intersects(LAYOUT_DAMAGE)
+                || self
+                    .root_node()
+                    .damage()
+                    .is_some_and(|damage| damage.intersects(LAYOUT_DAMAGE))
+                || self.last_layout_viewport != Some(layout_viewport);
 
-        // Fix up tree for layout (insert anonymous blocks as necessary, etc)
-        if needs_layout {
-            self.resolve_layout_children();
-        }
-        #[cfg(debug_assertions)]
-        self.assert_layout_parents_consistent();
-        timer.record_time("construct");
+            // Fix up tree for layout (insert anonymous blocks as necessary, etc)
+            if needs_layout {
+                self.resolve_layout_children();
+            }
+            #[cfg(debug_assertions)]
+            self.assert_layout_parents_consistent();
+            timer.record_time("construct");
 
-        let needs_layout = needs_layout || !self.deferred_construction_nodes.is_empty();
-        self.resolve_deferred_tasks();
-        // Flush background/mask images from style to dedicated storage on the
-        // nodes whose style changed (queued by the style traversal and by
-        // pseudo-element box construction), fetching any not-yet-loaded images.
-        self.flush_pending_style_images();
-        timer.record_time("pconstruct");
+            let needs_layout = needs_layout || !self.deferred_construction_nodes.is_empty();
+            self.resolve_deferred_tasks();
+            // Flush background/mask images from style to dedicated storage on the
+            // nodes whose style changed (queued by the style traversal and by
+            // pseudo-element box construction), fetching any not-yet-loaded images.
+            self.flush_pending_style_images();
+            timer.record_time("pconstruct");
 
-        // Next we resolve layout with the data resolved by stlist
-        if needs_layout {
-            self.resolve_layout();
-            self.last_layout_viewport = Some(layout_viewport);
+            // Next we resolve layout with the data resolved by stlist
+            if needs_layout {
+                self.resolve_layout();
+                self.last_layout_viewport = Some(layout_viewport);
+            }
+
+            if round + 1 == MAX_ROUNDS || !self.invalidate_resized_containers() {
+                break;
+            }
         }
         self.clamp_viewport_scroll();
         self.clamp_scroll_animation();
