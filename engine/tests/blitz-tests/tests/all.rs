@@ -45,6 +45,7 @@ mod fixed_position_client_rect;
 mod flex_aspect_ratio;
 mod flex_br;
 mod flex_grid_order;
+mod fluid_pictures;
 mod focus_redraw;
 mod focus_visible;
 mod focus_within;

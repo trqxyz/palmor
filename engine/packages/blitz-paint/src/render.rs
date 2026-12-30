@@ -1097,10 +1097,16 @@ fn to_image_quality(image_rendering: ImageRendering) -> peniko::ImageQuality {
     }
 }
 
-/// The transform from an SVG's rendered tree to a viewport of the given size.
+/// See [`blitz_dom::node::SvgImageData::viewport_transform`]
 #[cfg(feature = "svg")]
-fn svg_viewport_affine(svg: &blitz_dom::node::SvgImageData, width: f32, height: f32) -> Affine {
-    let t = svg.viewport_transform(width, height);
+fn svg_viewport_affine(
+    svg: &blitz_dom::node::SvgImageData,
+    width: f32,
+    height: f32,
+    scale: f64,
+    inline: bool,
+) -> Affine {
+    let t = svg.viewport_transform(width, height, scale as f32, inline);
     Affine::new([t.sx, t.ky, t.kx, t.sy, t.tx, t.ty].map(f64::from))
 }
 
@@ -1688,9 +1694,19 @@ impl ElementCx<'_, '_> {
 
         // Apply object-fit algorithm
         let container_size = taffy::Size { width, height };
-        let object_size = taffy::Size {
-            width: svg_size.width() * self.object_scale(),
-            height: svg_size.height() * self.object_scale(),
+        let object_size = if svg.natural_aspect_ratio().is_none() {
+            let natural = |size: Option<f32>, available| {
+                size.map_or(available, |size| size * self.object_scale())
+            };
+            taffy::Size {
+                width: natural(svg.intrinsic_width(), width),
+                height: natural(svg.intrinsic_height(), height),
+            }
+        } else {
+            taffy::Size {
+                width: svg_size.width() * self.object_scale(),
+                height: svg_size.height() * self.object_scale(),
+            }
         };
         let paint_size = compute_object_fit(container_size, Some(object_size), object_fit);
 
@@ -1704,12 +1720,14 @@ impl ElementCx<'_, '_> {
         let x = x + x_offset.px() as f64;
         let y = y + y_offset.px() as f64;
 
-        let viewport = svg_viewport_affine(svg, paint_size.width, paint_size.height);
+        let inline = self.node.data.is_element_with_tag_name(&local_name!("svg"));
+        let viewport =
+            svg_viewport_affine(svg, paint_size.width, paint_size.height, self.scale, inline);
         let transform = self.transform * Affine::translate(Vec2 { x, y }) * viewport;
 
         // An inline `<svg>`'s `transform` attribute is applied inside the tree, so its
         // viewport clip is left to `overflow`.
-        if self.node.data.is_element_with_tag_name(&local_name!("svg")) {
+        if inline {
             self.with_replaced_content_clip(
                 scene,
                 container_size,

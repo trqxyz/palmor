@@ -706,24 +706,13 @@ impl LayoutPassState<'_> {
                             }
                             #[cfg(feature = "svg")]
                             ImageData::Svg(svg) => {
-                                let mut width = svg.intrinsic_width();
-                                let mut height = svg.intrinsic_height();
-                                // An SVG with no declared dimensions and no viewBox has no
-                                // intrinsic dimensions per CSS, but usvg still resolves a
-                                // concrete size; use it in place of the default object size.
-                                if width.is_none()
-                                    && height.is_none()
-                                    && svg.viewbox_aspect_ratio().is_none()
-                                {
-                                    let size = svg.tree.size();
-                                    width = Some(size.width());
-                                    height = Some(size.height());
-                                }
+                                let width = svg.intrinsic_width();
+                                let height = svg.intrinsic_height();
                                 (
                                     IntrinsicSizes {
                                         width: width.map(|width| width / image_density),
                                         height: height.map(|height| height / image_density),
-                                        ratio: Some(svg.aspect_ratio()),
+                                        ratio: svg.natural_aspect_ratio(),
                                     },
                                     DEFAULT_OBJECT_SIZE,
                                 )

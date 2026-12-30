@@ -611,6 +611,13 @@ impl<T: Deref<Target = ComputedValues>> TaffyStyloStyle<T> {
 #[cfg(feature = "block")]
 impl<T: Deref<Target = ComputedValues>> taffy::BlockItemStyle for TaffyStyloStyle<T> {
     #[inline]
+    fn auto_width_is_fit_content(&self) -> bool {
+        self.flags.intersects(
+            StyleFlags::IS_BUTTON | StyleFlags::IS_BUTTON_INPUT | StyleFlags::IS_SELECT_MENU,
+        )
+    }
+
+    #[inline]
     fn is_table(&self) -> bool {
         convert::is_table(self.effective_display())
     }

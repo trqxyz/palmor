@@ -629,6 +629,8 @@ impl ElementCx<'_, '_> {
             svg,
             (bg_size.width * self.scale) as f32,
             (bg_size.height * self.scale) as f32,
+            self.scale,
+            false,
         );
 
         let bg_pos = compute_layer_position(

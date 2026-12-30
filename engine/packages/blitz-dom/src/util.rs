@@ -175,7 +175,12 @@ pub(crate) fn parse_svg(
         },
         font: &crate::text::svg_fonts::SvgFontResolver::new(font_ctx),
     };
-    crate::node::SvgImageData::from_data(source, &usvg::Options::default(), &resolvers)
+    let options = usvg::Options {
+        // The default object size of CSS
+        default_size: usvg::Size::from_wh(300.0, 150.0).unwrap(),
+        ..Default::default()
+    };
+    crate::node::SvgImageData::from_data(source, &options, &resolvers)
 }
 
 /// A loaded image as an image usvg can render

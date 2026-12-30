@@ -146,13 +146,36 @@ impl SvgImageData {
             .map(|view_box| view_box.width() / view_box.height())
     }
 
+    /// The aspect ratio in terms of CSS: of the declared `width` and `height`, or else of the
+    /// `viewBox`
+    pub fn natural_aspect_ratio(&self) -> Option<f32> {
+        match (self.intrinsic_width(), self.intrinsic_height()) {
+            (Some(w), Some(h)) => Some(w / h),
+            _ => self.viewbox_aspect_ratio(),
+        }
+    }
+
     /// The transform from the rendered tree (in [`usvg::Tree::size`] units) to a
     /// viewport of the given size, applying the root `viewBox` and
-    /// `preserveAspectRatio`. Without a `viewBox` the tree is stretched to fill it.
-    pub fn viewport_transform(&self, width: f32, height: f32) -> usvg::Transform {
+    /// `preserveAspectRatio`.
+    ///
+    /// Without a `viewBox` the units of the tree are CSS pixels, `scale` of the units of the
+    /// viewport each. Only an image (not an `inline` element) that has a size is stretched to
+    /// fill the viewport, as if that size was its `viewBox`.
+    pub fn viewport_transform(
+        &self,
+        width: f32,
+        height: f32,
+        scale: f32,
+        inline: bool,
+    ) -> usvg::Transform {
         let size = self.tree.size();
         let stretch = usvg::Transform::from_scale(width / size.width(), height / size.height());
         let Some(view_box) = self.intrinsic_dimensions.view_box else {
+            let has_size = self.intrinsic_width().is_some() && self.intrinsic_height().is_some();
+            if inline || !has_size {
+                return usvg::Transform::from_scale(scale, scale);
+            }
             return stretch;
         };
         let aspect = self.intrinsic_dimensions.preserve_aspect_ratio;
@@ -210,26 +233,20 @@ impl SvgImageData {
 
     /// The intrinsic dimensions of the SVG resolved per CSS replaced element
     /// sizing: a missing dimension is computed from the declared one and the
-    /// intrinsic aspect ratio; if neither is declared, the resolved
-    /// [`usvg::Tree::size`] is used as a fallback.
+    /// intrinsic aspect ratio, or else taken from the default object size of 300x150.
     pub fn intrinsic_size(&self) -> (f32, f32) {
-        let aspect_ratio = self.aspect_ratio();
+        let ratio = self.natural_aspect_ratio();
         match (self.intrinsic_width(), self.intrinsic_height()) {
             (Some(w), Some(h)) => (w, h),
-            (Some(w), None) => (w, w / aspect_ratio),
-            (None, Some(h)) => (h * aspect_ratio, h),
-            (None, None) => {
-                // No intrinsic dimensions. If there is an intrinsic aspect ratio, apply
-                // the CSS default sizing algorithm: contain within the default object
-                // size of 300x150. Otherwise fall back to the resolved tree size.
-                if self.viewbox_aspect_ratio().is_some() {
-                    let scale = (300.0 / aspect_ratio).min(150.0);
-                    (scale * aspect_ratio, scale)
-                } else {
-                    let size = self.tree.size();
-                    (size.width(), size.height())
+            (Some(w), None) => (w, ratio.map_or(150.0, |ratio| w / ratio)),
+            (None, Some(h)) => (ratio.map_or(300.0, |ratio| h * ratio), h),
+            (None, None) => match ratio {
+                Some(ratio) => {
+                    let height = (300.0 / ratio).min(150.0);
+                    (height * ratio, height)
                 }
-            }
+                None => (300.0, 150.0),
+            },
         }
     }
 }

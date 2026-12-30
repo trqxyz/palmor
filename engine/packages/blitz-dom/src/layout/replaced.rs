@@ -160,8 +160,8 @@ pub fn compute_replaced_layout(
     // missing intrinsic dimensions are derived from the aspect ratio when
     // possible, otherwise taken from the default object size. An element with
     // only an intrinsic aspect ratio uses the stretch-fit width in normal flow
-    // (CSS2 §10.3.2) when the available width is definite; shrink-to-fit
-    // contexts (min/max-content) contain it within the default object size.
+    // (CSS2 §10.3.2) when the available width is definite, and is zero wide in
+    // shrink-to-fit contexts (min/max-content).
     //
     // Only the intrinsic ratio participates here: the `aspect-ratio` property
     // affects the sizing of the box, not the natural dimensions of its content.
@@ -187,23 +187,15 @@ pub fn compute_replaced_layout(
                 // A ratio-only replaced element stretches to fit the width it is laid out
                 // in: the available width if definite, else (under a max-content constraint)
                 // its containing block, per CSS2 §10.3.2.
-                let stretch_fit_width = match available_space.width {
-                    AvailableSpace::Definite(width) => Some(width),
-                    AvailableSpace::MaxContent => parent_size.width,
-                    AvailableSpace::MinContent => None,
+                // It has no width of its own, so it adds nothing to a box that shrinks to fit.
+                let width = match available_space.width {
+                    AvailableSpace::Definite(width) => width,
+                    AvailableSpace::MaxContent => parent_size.width.unwrap_or(0.0),
+                    AvailableSpace::MinContent => 0.0,
                 };
-                if let Some(width) = stretch_fit_width {
-                    Size {
-                        width,
-                        height: width / ratio,
-                    }
-                } else {
-                    // Contain within the default object size
-                    let scale = (default_size.width / ratio).min(default_size.height);
-                    Size {
-                        width: scale * ratio,
-                        height: scale,
-                    }
+                Size {
+                    width,
+                    height: width / ratio,
                 }
             }
             None => default_size,

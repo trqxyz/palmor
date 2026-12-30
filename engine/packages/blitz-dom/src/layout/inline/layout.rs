@@ -438,12 +438,84 @@ impl LayoutPassState<'_> {
         self.compute_child_layout(node_id, inputs)
     }
 
-    fn compute_inline_layout_inner(
+    /// Whether an inline box is a picture that has a ratio but no size, like an `<svg>` with only
+    /// a `viewBox`
+    fn is_fluid_picture(&self, box_id: u64) -> bool {
+        let node = &self.nodes[NodeId::from_u64(box_id)];
+        #[cfg(feature = "svg")]
+        if let Some(crate::node::ImageData::Svg(svg)) =
+            node.element_data().and_then(|el| el.image_data())
+        {
+            let size = node.layout_style().size();
+            return size.width.is_auto()
+                && size.height.is_auto()
+                && svg.intrinsic_width().is_none()
+                && svg.intrinsic_height().is_none()
+                && svg.viewbox_aspect_ratio().is_some();
+        }
+        let _ = node;
+        false
+    }
+
+    /// The width of a box that shrinks to fit its content, if that has to be known before the
+    /// content is laid out: a picture without a size adds nothing to it, but fills it.
+    fn width_around_fluid_pictures(
         &mut self,
         node_id: NodeId,
         inputs: taffy::tree::LayoutInput,
         block_ctx: &mut BlockContext<'_>,
+    ) -> Option<f32> {
+        let AvailableSpace::Definite(available) = inputs.available_space.width else {
+            return None;
+        };
+        if inputs.known_dimensions.width.is_some()
+            || !self.nodes[node_id].layout_style().size().width.is_auto()
+        {
+            return None;
+        }
+        let layout = self.nodes[node_id]
+            .element_data()?
+            .inline_layout_data
+            .as_ref()?;
+        if !layout
+            .layout
+            .inline_boxes()
+            .any(|ibox| self.is_fluid_picture(ibox.id))
+        {
+            return None;
+        }
+        let mut measure = |width| {
+            let inputs = LayoutInput {
+                run_mode: RunMode::ComputeSize,
+                axis: RequestedAxis::Horizontal,
+                available_space: Size {
+                    width,
+                    ..inputs.available_space
+                },
+                ..inputs
+            };
+            self.compute_inline_layout_inner(node_id, inputs, block_ctx)
+                .size
+                .width
+        };
+        let max_content = measure(AvailableSpace::MaxContent);
+        Some(if max_content <= available {
+            max_content
+        } else {
+            measure(AvailableSpace::MinContent).max(available)
+        })
+    }
+
+    fn compute_inline_layout_inner(
+        &mut self,
+        node_id: NodeId,
+        mut inputs: taffy::tree::LayoutInput,
+        block_ctx: &mut BlockContext<'_>,
     ) -> taffy::LayoutOutput {
+        if let Some(width) = self.width_around_fluid_pictures(node_id, inputs, block_ctx) {
+            inputs.known_dimensions.width = Some(width);
+            inputs.known_dimensions_are_definite.width = false;
+        }
         let LayoutInput {
             known_dimensions,
             parent_size,
