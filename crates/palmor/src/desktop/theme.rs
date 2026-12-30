@@ -1,11 +1,14 @@
 //! The dark or light theme of the desktop, for `prefers-color-scheme`.
 //!
-//! Wayland itself does not tell it, the settings portal does.
+//! Wayland itself does not tell it, the settings portal does. On Windows and macOS the window
+//! knows it.
 
 use blitz_traits::shell::ColorScheme;
 use std::sync::mpsc::Receiver;
+#[cfg(not(any(windows, target_os = "macos")))]
 use std::time::Duration;
 
+#[cfg(not(any(windows, target_os = "macos")))]
 /// Waiting longer for the first answer would be noticed when the app starts
 const PATIENCE: Duration = Duration::from_millis(5);
 
@@ -22,7 +25,7 @@ impl Theme {
                 changed(scheme);
             }
         };
-        #[cfg(unix)]
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             let thread = std::thread::Builder::new()
                 .name("palmor-theme".into())
@@ -30,17 +33,20 @@ impl Theme {
             // Without the portal the theme stays light
             let _ = thread.spawn(move || listen(tell));
         }
-        #[cfg(not(unix))]
+        #[cfg(any(windows, target_os = "macos"))]
         drop(tell);
         Self(receiver)
     }
 
     pub fn first(self) -> Option<ColorScheme> {
+        #[cfg(any(windows, target_os = "macos"))]
+        return self.0.try_recv().ok();
+        #[cfg(not(any(windows, target_os = "macos")))]
         self.0.recv_timeout(PATIENCE).ok()
     }
 }
 
-#[cfg(unix)]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn listen(tell: impl Fn(ColorScheme)) -> Result<(), String> {
     use super::dbus::{Arg, Connection};
 

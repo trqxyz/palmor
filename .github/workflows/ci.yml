@@ -102,7 +102,12 @@ jobs:
           tar -c "$dir" | zstd -19 -T0 -o "$dir.tar.zst"
           sha256sum "$dir.tar.zst" > "$dir.tar.zst.sha256"
       - name: Publish
-        run: gh release create "v$VERSION" palmor-v*.tar.zst* --target "$GITHUB_SHA" --title "palmor $VERSION" --generate-notes ${PRE:+--prerelease}
+        # GitHub refuses a release of a commit whose workflows differ from the newest ones. The run
+        # of the newer commit makes it then.
+        run: |
+          newest=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$newest" != "$GITHUB_SHA" ]; then echo "::notice::$newest is newer"; exit 0; fi
+          gh release create "v$VERSION" palmor-v*.tar.zst* --target "$GITHUB_SHA" --title "palmor $VERSION" --generate-notes ${PRE:+--prerelease}
         env:
           GH_TOKEN: ${{ github.token }}
           # Versions before 1.0 are marked as pre-releases

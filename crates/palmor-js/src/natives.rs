@@ -881,6 +881,7 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
             });
             about.map(List).collect::<Vec<_>>()
         };
+        system = |s| std::env::consts::OS;
         readFile = |s, ctx: Ctx<'js>, path: String| match s.host.read_file(path.as_ref()) {
             Ok(bytes) => ArrayBuffer::new(ctx, bytes),
             Err(error) => Err(rquickjs::Exception::throw_message(&ctx, &error)),

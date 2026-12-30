@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use winit_core::application::ApplicationHandler;
 use winit_core::event::WindowEvent;
 use winit_core::event_loop::{ActiveEventLoop, ControlFlow};
-use winit_core::window::{WindowAttributes, WindowId};
+use winit_core::window::{UserAttentionType, WindowAttributes, WindowId};
 
 #[cfg(all(debug_assertions, feature = "cpu", not(feature = "gpu")))]
 use anyrender_vello_cpu::VelloCpuImageRenderer as ImageRenderer;
@@ -144,6 +144,7 @@ impl App {
             timers: RefCell::default(),
             page: Cell::new(0),
             reload: Cell::new(false),
+            activate: Cell::new(false),
             storage: RefCell::default(),
             storage_changed: Cell::new(false),
         };
@@ -427,6 +428,13 @@ impl Runner {
                 // The frame that the system draws follows, too
                 view.window.set_theme(Some(theme_of(theme)));
                 view.set_theme_override(Some(theme_of(theme)));
+            }
+            if self.core.activate.replace(false) {
+                view.window.set_minimized(false);
+                view.window.focus_window();
+                // Wayland lets no app take the focus, but it can ask for a look
+                view.window
+                    .request_user_attention(Some(UserAttentionType::Informational));
             }
             view.poll();
             if self.core.reload.replace(false) {

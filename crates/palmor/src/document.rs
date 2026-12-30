@@ -161,8 +161,7 @@ impl PalmorDocument {
                     }
                 }
                 Message::Opened(args) => {
-                    let shell = self.dom.doc.borrow().shell_provider.clone();
-                    shell.set_window_minimized(false);
+                    self.core.activate.set(true);
                     if let Some(opened) = &self.core.opened {
                         self.with_cx(|cx| opened(cx, args));
                     }

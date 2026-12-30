@@ -462,7 +462,8 @@ Object.defineProperty(g, "location", { get: () => location, set: navigate, confi
 const go = (d) => setTimeout(() => { if (!entries[entry + d] || !d) return; entry += d; here = new URL(entries[entry][1]); g.dispatchEvent(new g.PopStateEvent("popstate", { state: entries[entry][0] })); }, 0);
 g.history = { get length() { return entries.length; }, get state() { return entries[entry][0]; }, scrollRestoration: "auto", back: () => go(-1), forward: () => go(1), go,
     pushState(s, _, u) { if (u != null) here = new URL(u, here.href); entries.length = entry + 1; entries.push([s, here.href]); entry++; }, replaceState(s, _, u) { if (u != null) here = new URL(u, here.href); entries[entry] = [s, here.href]; } };
-g.navigator = { userAgent: "Mozilla/5.0 (X11; Linux x86_64) palmor/0.1 Blitz", platform: "Linux x86_64", vendor: "", language: n.language(), languages: [n.language()], onLine: true, maxTouchPoints: 0, hardwareConcurrency: 4, cookieEnabled: false, webdriver: false,
+const [PLATFORM, SYSTEM] = { macos: ["MacIntel", "Macintosh; Intel Mac OS X 10_15_7"], windows: ["Win32", "Windows NT 10.0; Win64; x64"] }[n.system()] ?? ["Linux x86_64", "X11; Linux x86_64"];
+g.navigator = { userAgent: `Mozilla/5.0 (${SYSTEM}) palmor/0.1 Blitz`, platform: PLATFORM, vendor: "", language: n.language(), languages: [n.language()], onLine: true, maxTouchPoints: 0, hardwareConcurrency: 4, cookieEnabled: false, webdriver: false,
     clipboard: { writeText: async (t) => { if (!n.clipboardWrite(String(t))) throw new DOMException("Clipboard is not available", "NotAllowedError"); }, readText: async () => { throw new DOMException("Reading the clipboard is only possible in a paste event", "NotAllowedError"); } }, vibrate: () => false };
 const fonts = Object.assign(new EventTarget(), { status: "loaded", ready: Promise.resolve(), check: () => true, load: async () => [], add() {}, delete() {}, forEach() {}, size: 0, [Symbol.iterator]: () => [][Symbol.iterator]() });
 

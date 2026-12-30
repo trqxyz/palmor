@@ -50,6 +50,12 @@ ureq = { version = "2.12", optional = true, default-features = false, features =
 [target.'cfg(target_os = "linux")'.dependencies]
 winit-wayland = "=0.31.0-beta.5"
 
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+rfd = { version = "0.17", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.7"
+
 [dev-dependencies]
 blitz-test-harness = { path = "../../engine/packages/blitz-test-harness" }
 keyboard-types = "0.8"

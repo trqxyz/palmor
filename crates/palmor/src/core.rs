@@ -150,6 +150,8 @@ pub(crate) struct Core {
     /// Which load of the page this is. Results for an earlier page are dropped.
     pub page: Cell<u32>,
     pub reload: Cell<bool>,
+    /// Bring the window to the front
+    pub activate: Cell<bool>,
     /// The localStorage content, written to disk when the app is idle
     pub storage: RefCell<Vec<(String, String)>>,
     pub storage_changed: Cell<bool>,

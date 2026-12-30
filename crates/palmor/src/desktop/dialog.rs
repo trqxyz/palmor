@@ -103,12 +103,39 @@ impl FileDialog {
         Ok(self.show("SaveFile")?.into_iter().next())
     }
 
-    #[cfg(not(unix))]
-    fn show(&self, _: &str) -> Result<Vec<PathBuf>, String> {
-        Err("file dialogs are not supported on this system yet".into())
+    #[cfg(any(windows, target_os = "macos"))]
+    fn show(&self, member: &str) -> Result<Vec<PathBuf>, String> {
+        let mut dialog = rfd::AsyncFileDialog::new();
+        if !self.title.is_empty() {
+            dialog = dialog.set_title(&self.title);
+        }
+        if let Some(name) = &self.name {
+            dialog = dialog.set_file_name(name);
+        }
+        if let Some(folder) = &self.folder {
+            dialog = dialog.set_directory(folder);
+        }
+        for (name, extensions) in &self.filters {
+            let extensions: Vec<_> = extensions
+                .iter()
+                .map(|e| e.trim_start_matches("*.").trim_start_matches('.'))
+                .collect();
+            dialog = dialog.add_filter(name, &extensions);
+        }
+        let one = |file: Option<rfd::FileHandle>| file.into_iter().collect();
+        let files: Vec<rfd::FileHandle> = pollster::block_on(async {
+            match (member, self.directory, self.multiple) {
+                ("SaveFile", ..) => one(dialog.save_file().await),
+                (_, true, true) => dialog.pick_folders().await.unwrap_or_default(),
+                (_, true, false) => one(dialog.pick_folder().await),
+                (_, false, true) => dialog.pick_files().await.unwrap_or_default(),
+                (_, false, false) => one(dialog.pick_file().await),
+            }
+        });
+        Ok(files.iter().map(|file| file.path().to_owned()).collect())
     }
 
-    #[cfg(unix)]
+    #[cfg(not(any(windows, target_os = "macos")))]
     fn show(&self, member: &str) -> Result<Vec<PathBuf>, String> {
         use super::dbus::{Arg, Connection};
         use std::os::unix::ffi::OsStrExt as _;
@@ -183,7 +210,7 @@ impl FileDialog {
 }
 
 /// The dialogs compare names exactly, but `PHOTO.PNG` is a `png` too
-#[cfg(unix)]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn any_case(extension: &str) -> String {
     let letters = extension.chars().map(|c| {
         if c.is_ascii_alphabetic() {

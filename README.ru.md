@@ -158,7 +158,7 @@ JavaScript работает в QuickJS, это интерпретатор без
 
 ## Ограничения
 
-- Нет Canvas 2D, WebGL, видео, звука, Shadow DOM, Web Workers, 3D-преобразований и выбора файлов. Полный список: [docs/COMPAT.md](docs/COMPAT.md).
+- Нет Canvas 2D, WebGL, видео, звука, Shadow DOM, Web Workers и 3D-преобразований. Полный список: [docs/COMPAT.md](docs/COMPAT.md).
 - Некоторые страницы немного отличаются от Chromium: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 - Пакеты npm нужно собрать в один файл, например с Vite или esbuild.
 - Большие таблицы, где на странице все строки, тяжёлые: 10 000 строк занимают больше 200 МБ. Для них есть `list`.

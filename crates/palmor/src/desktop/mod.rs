@@ -1,6 +1,8 @@
 //! What the desktop offers: file dialogs, notifications, the dark theme, one running copy.
+//!
+//! Linux and the BSDs are asked over D-Bus, Windows and macOS through their own libraries.
 
-#[cfg(unix)]
+#[cfg(not(any(windows, target_os = "macos")))]
 mod dbus;
 mod dialog;
 mod instance;
