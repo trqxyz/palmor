@@ -42,6 +42,7 @@ mod event_queue;
 mod fieldset_layout;
 mod fixed_position;
 mod fixed_position_client_rect;
+mod flex_aspect_ratio;
 mod flex_br;
 mod flex_grid_order;
 mod focus_redraw;
