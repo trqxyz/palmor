@@ -230,7 +230,7 @@ pub(crate) fn evaluate_content_text(
     }
 }
 
-fn format_counter(value: i32, style: &CounterStyle, out: &mut String) {
+pub(super) fn format_counter(value: i32, style: &CounterStyle, out: &mut String) {
     match style {
         CounterStyle::None => {}
         CounterStyle::String(s) => out.push_str(s.as_ref()),

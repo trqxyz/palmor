@@ -1,3 +1,4 @@
+use super::counters::format_counter;
 use blitz_traits::node_id::NodeId;
 use markup5ever::local_name;
 use parley::FontFamily;
@@ -152,7 +153,14 @@ fn marker_for_style(list_style_type: &ListStyleType, index: i64) -> Option<Marke
             "square" => Marker::Char('▪'),
             "disclosure-open" => Marker::Char('▾'),
             "disclosure-closed" => Marker::Char('▸'),
-            _ => Marker::Char('□'),
+            // Unknown styles are like `decimal`
+            _ => {
+                let mut marker = String::new();
+                let ordinal = i32::try_from(index + 1).unwrap_or(i32::MAX);
+                format_counter(ordinal, &list_style_type.0, &mut marker);
+                marker.push_str(". ");
+                Marker::String(marker)
+            }
         },
         CounterStyle::String(atom_string) => Marker::String(atom_string.as_ref().to_string()),
         CounterStyle::Symbols { symbols, .. } => {
@@ -273,6 +281,22 @@ mod tests {
         for (index, expected) in [(0, "01. "), (8, "09. "), (9, "10. "), (99, "100. ")] {
             assert_eq!(
                 marker_for_style(&style, index),
+                Some(Marker::String(expected.into()))
+            );
+        }
+    }
+
+    #[test]
+    fn test_marker_for_other_styles() {
+        for (style, index, expected) in [
+            ("lower-roman", 3, "iv. "),
+            ("upper-roman", 8, "IX. "),
+            ("lower-greek", 1, "β. "),
+            ("lower-latin", 2, "c. "),
+            ("unknown", 4, "5. "),
+        ] {
+            assert_eq!(
+                marker_for_style(&list_style(style), index),
                 Some(Marker::String(expected.into()))
             );
         }
