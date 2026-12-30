@@ -453,6 +453,9 @@ impl<Rend: WindowRenderer> View<Rend> {
         }
 
         if !is_blocked && is_visible {
+            // The next `RedrawRequested` comes when the compositor wants a frame. Without this
+            // an animation is drawn as often as the processor can.
+            self.window.pre_present_notify();
             self.renderer.render(|scene| {
                 paint_scene(
                     scene,
