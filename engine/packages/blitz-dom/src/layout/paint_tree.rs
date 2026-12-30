@@ -515,7 +515,9 @@ impl BaseDocument {
                         DisplayInside::Flex | DisplayInside::Grid | DisplayInside::GridLanes
                     )
                 });
-            if node.is_stacking_context_root(is_flex_or_grid_item) {
+            if node.is_stacking_context_root(is_flex_or_grid_item)
+                && !node.is_clip_without_effects()
+            {
                 return Some(node.id);
             }
             current = parent;
@@ -627,6 +629,17 @@ impl Node {
                     || e.sub_doc_data().is_some()
                     || e.text_input_data().is_some()
             })
+    }
+
+    /// Whether this box clips its overflow, and has no effect that applies to all that it
+    /// contains. Out-of-flow boxes that are not positioned against it are not clipped.
+    fn is_clip_without_effects(&self) -> bool {
+        self.primary_styles().is_some_and(|style| {
+            let clip = self.overflow_clip_axes(&style);
+            (clip.x || clip.y)
+                && !Self::has_mix_blend_mode(&style)
+                && !Self::applies_atomic_paint_effect(&style)
+        })
     }
 
     /// Whether this is a `position: relative` or `sticky` box.

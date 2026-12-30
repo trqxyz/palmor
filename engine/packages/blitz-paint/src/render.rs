@@ -329,9 +329,14 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                 .and_then(|id| self.dom.get_node(id));
             if let Some(node) = canvas_node {
                 let root_layout = *root_element.final_layout();
-                let mut cx = self.element_cx(node, *node.final_layout(), root_transform, None);
+                // The canvas does not have the transform of the root element
+                let origin = root_layout.location;
+                let transform = root_parent_transform.pre_translate(
+                    Vec2::new(f64::from(origin.x), f64::from(origin.y)) * self.scale,
+                );
+                let mut cx = self.element_cx(node, *node.final_layout(), transform, None);
                 cx.frame = self
-                    .element_cx(root_element, root_layout, root_transform, None)
+                    .element_cx(root_element, root_layout, transform, None)
                     .frame;
                 cx.draw_canvas_background_images(scene);
             }

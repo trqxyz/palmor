@@ -1773,7 +1773,7 @@ impl Node {
     }
 
     /// Whether the styles apply an atomic paint effect to the subtree.
-    fn applies_atomic_paint_effect(style: &ComputedValues) -> bool {
+    pub(crate) fn applies_atomic_paint_effect(style: &ComputedValues) -> bool {
         use style::values::computed::basic_shape::ClipPath;
         use style::values::generics::image::GenericImage;
 
