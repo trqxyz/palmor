@@ -859,8 +859,8 @@ impl SystemFonts {
 }
 
 const GENERIC_FAMILY_NAMES: &[(GenericFamily, &CStr)] = &[
-    (GenericFamily::Serif, c"serif"),
-    (GenericFamily::SansSerif, c"sans-serif"),
+    (GenericFamily::Serif, c"Times New Roman"),
+    (GenericFamily::SansSerif, c"Arial"),
     (GenericFamily::Monospace, c"monospace"),
     (GenericFamily::Cursive, c"cursive"),
     (GenericFamily::Fantasy, c"fantasy"),
