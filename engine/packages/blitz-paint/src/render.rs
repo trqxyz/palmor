@@ -1,3 +1,4 @@
+mod backdrop;
 mod background;
 mod border;
 pub(crate) mod box_shadow;
@@ -338,6 +339,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             } else {
                 root_parent_transform
             };
+            self.draw_backdrop(scene, id);
             self.render_element(scene, id, transform, viewport_clip_rect);
         }
         self.draw_select_popup(scene);

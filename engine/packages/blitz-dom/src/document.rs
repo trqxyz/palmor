@@ -286,7 +286,10 @@ pub(crate) struct ResizeObserverEntry {
 
 pub(crate) struct TopLayerEntry {
     node: NodeId,
-    invoker: NodeId,
+    /// The button that opened a popover
+    invoker: Option<NodeId>,
+    /// Whether this is a modal dialog, which makes the rest of the document inert
+    is_modal: bool,
 }
 
 pub struct BaseDocument {
@@ -2287,20 +2290,53 @@ impl BaseDocument {
         cb(&mut self.nodes[node_id]);
     }
 
-    /// Open a popover from its invoker, or close it when passed None.
-    pub(crate) fn set_popover_open(&mut self, id: NodeId, invoker: Option<NodeId>) {
-        use crate::node::NodeFlags;
-        let active = invoker.is_some();
-        self.top_layer.retain(|entry| entry.node != id);
-        if let Some(invoker) = invoker {
-            self.top_layer.push(TopLayerEntry { node: id, invoker });
+    /// Open or close a popover. `invoker` is the button that opened it, if any.
+    pub fn set_popover_open(&mut self, id: NodeId, is_open: bool, invoker: Option<NodeId>) {
+        if !self.nodes.contains_key(id) {
+            return;
         }
-        self.snapshot_node_and(id, ElementState::POPOVER_OPEN, |node| {
-            node.flags.set(NodeFlags::TOP_LAYER, active);
+        let entry = is_open.then_some(TopLayerEntry {
+            node: id,
+            invoker,
+            is_modal: false,
+        });
+        self.set_top_layer_entry(id, entry);
+    }
+
+    /// Show a dialog as a modal one, or stop showing it as such. The `open` attribute of the
+    /// dialog is up to the caller.
+    pub fn set_modal(&mut self, id: NodeId, is_modal: bool) {
+        if !self.nodes.contains_key(id) {
+            return;
+        }
+        let entry = is_modal.then_some(TopLayerEntry {
+            node: id,
+            invoker: None,
+            is_modal: true,
+        });
+        self.set_top_layer_entry(id, entry);
+    }
+
+    /// Put a node on top of the top layer, or take it out when passed None.
+    pub(crate) fn set_top_layer_entry(&mut self, id: NodeId, entry: Option<TopLayerEntry>) {
+        use crate::node::NodeFlags;
+        let old = self.top_layer.iter().position(|entry| entry.node == id);
+        if old.is_none() && entry.is_none() {
+            return;
+        }
+        if let Some(index) = old {
+            self.top_layer.remove(index);
+        }
+        let is_active = entry.is_some();
+        let is_modal = entry.as_ref().is_some_and(|entry| entry.is_modal);
+        self.top_layer.extend(entry);
+        let states = ElementState::POPOVER_OPEN | ElementState::MODAL;
+        self.snapshot_node_and(id, states, |node| {
+            node.flags.set(NodeFlags::TOP_LAYER, is_active);
             if let Some(element) = node.element_data_mut() {
-                element
-                    .element_state
-                    .set(ElementState::POPOVER_OPEN, active);
+                let state = &mut element.element_state;
+                state.set(ElementState::POPOVER_OPEN, is_active && !is_modal);
+                state.set(ElementState::MODAL, is_modal);
             }
             node.mark_ancestors_dirty();
             node.insert_damage(ALL_DAMAGE);
@@ -2308,6 +2344,34 @@ impl BaseDocument {
         if let Some(parent) = self.nodes[id].parent {
             self.nodes[parent].insert_damage(ALL_DAMAGE);
         }
+        self.has_changes = true;
+        self.shell_provider.request_redraw();
+    }
+
+    /// The modal dialog on top, outside of which the document is inert.
+    pub fn active_modal(&self) -> Option<NodeId> {
+        let index = self.top_layer.iter().rposition(|entry| entry.is_modal)?;
+        self.visible_layer_root(index)
+    }
+
+    /// Whether an active modal dialog keeps the user from reaching the node.
+    pub fn is_inert(&self, id: NodeId) -> bool {
+        let Some(modal) = self.active_modal() else {
+            return false;
+        };
+        let mut current = Some(id);
+        while let Some(id) = current {
+            // What was opened after the dialog is above it
+            let is_above = || {
+                let index = |id| self.top_layer.iter().position(|entry| entry.node == id);
+                index(id) > index(modal)
+            };
+            if id == modal || (self.nodes[id].is_layer_root() && is_above()) {
+                return false;
+            }
+            current = self.nodes[id].parent;
+        }
+        true
     }
 
     /// The button that opened this popover, if it is still in the document.
@@ -2316,7 +2380,7 @@ impl BaseDocument {
             .top_layer
             .iter()
             .find(|entry| entry.node == id)?
-            .invoker;
+            .invoker?;
         self.get_node(invoker)?
             .flags
             .is_in_document()
@@ -2568,7 +2632,9 @@ impl BaseDocument {
 
     pub(crate) fn focus_next_node_at(&mut self, timestamp: Timestamp) -> Option<NodeId> {
         let focussed_node_id = self.get_focussed_node_id().unwrap_or(self.root_node_id);
-        let id = self.next_node(&self.nodes[focussed_node_id], |node| node.is_focussable())?;
+        let id = self.next_node(&self.nodes[focussed_node_id], |node| {
+            node.is_focussable() && !self.is_inert(node.id)
+        })?;
         self.set_focus_to_with_source_at(id, FocusSource::Keyboard, timestamp);
         Some(id)
     }
@@ -2580,7 +2646,9 @@ impl BaseDocument {
 
     pub(crate) fn focus_prev_node_at(&mut self, timestamp: Timestamp) -> Option<NodeId> {
         let focussed_node_id = self.get_focussed_node_id().unwrap_or(self.root_node_id);
-        let id = self.prev_node(&self.nodes[focussed_node_id], |node| node.is_focussable())?;
+        let id = self.prev_node(&self.nodes[focussed_node_id], |node| {
+            node.is_focussable() && !self.is_inert(node.id)
+        })?;
         self.set_focus_to_with_source_at(id, FocusSource::Keyboard, timestamp);
         Some(id)
     }
@@ -3001,6 +3069,7 @@ impl BaseDocument {
         let page_y = y + scroll.y as f32;
         let scale = self.viewport().scale_f64();
         let mut scrollbar = None;
+        let modal = self.active_modal();
         for id in self.visible_layer_roots().rev() {
             let node = &self.nodes[id];
             // Fixed top-layer roots are positioned directly in the viewport.
@@ -3011,6 +3080,17 @@ impl BaseDocument {
             };
             if let Some(hit) = node.hit_inner(layer_x, layer_y, scale, &mut scrollbar) {
                 return (Some(hit), scrollbar);
+            }
+            // The backdrop covers everything below and belongs to its dialog
+            if modal == Some(id) {
+                let location = node.final_layout().location;
+                let hit = HitResult {
+                    node_id: id,
+                    is_text: false,
+                    x: layer_x - location.x,
+                    y: layer_y - location.y,
+                };
+                return (Some(hit), None);
             }
         }
         let hit = self

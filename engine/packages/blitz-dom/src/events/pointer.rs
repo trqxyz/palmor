@@ -959,5 +959,5 @@ fn activate_popover(doc: &mut BaseDocument, invoker: NodeId) {
     if action.eq_ignore_ascii_case(if open { "show" } else { "hide" }) {
         return;
     }
-    doc.set_popover_open(id, (!open).then_some(invoker));
+    doc.set_popover_open(id, !open, Some(invoker));
 }
