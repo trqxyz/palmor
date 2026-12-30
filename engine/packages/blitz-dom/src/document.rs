@@ -457,6 +457,7 @@ pub struct BaseDocument {
 
     /// The size containers of container queries, with the content size their descendants were
     /// last styled for
+    pub(crate) sticky_boxes: Vec<crate::sticky::StickyBox>,
     pub(crate) query_containers: HashMap<NodeId, euclid::default::Size2D<app_units::Au>>,
     /// Load state (abort controller and in-flight request id) for each
     /// `<iframe>` element whose sub-document is loaded automatically
@@ -667,6 +668,7 @@ impl BaseDocument {
             subdoc_is_animating: false,
             has_canvas: false,
             sub_document_nodes: HashSet::new(),
+            sticky_boxes: Vec::new(),
             query_containers: HashMap::new(),
             iframe_loads: HashMap::new(),
 
@@ -3728,6 +3730,7 @@ impl BaseDocument {
 
     pub fn set_viewport_scroll(&mut self, scroll: crate::Point<f64>) {
         self.nodes.set_viewport_scroll(scroll);
+        self.update_sticky_boxes();
     }
 
     /// Find the node targeted by a URL fragment (the `#...` part of a URL).

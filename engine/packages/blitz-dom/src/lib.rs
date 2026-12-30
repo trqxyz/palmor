@@ -81,6 +81,7 @@ mod responsive_images;
 mod scrolling;
 mod selection;
 /// Implementations that interact with servo's style engine
+mod sticky;
 mod stylo;
 mod stylo_to_cursor_icon;
 mod stylo_to_kurbo;

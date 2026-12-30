@@ -208,6 +208,7 @@ impl BaseDocument {
         if clamped != current {
             *self.nodes[node_id].scroll_offset_mut() = clamped;
             self.nodes.bump_geometry_generation();
+            self.update_sticky_boxes();
             self.queue_scroll_event(ScrollTarget::Node(node_id), self.frame_time());
         }
     }
@@ -481,6 +482,7 @@ impl BaseDocument {
                 }
 
                 self.nodes.bump_geometry_generation();
+                self.update_sticky_boxes();
                 self.queue_scroll_event(ScrollTarget::Node(node_id), timestamp);
 
                 self.show_scrollbars(node_id);
@@ -794,7 +796,7 @@ impl BaseDocument {
     /// Duration of an animated scroll.
     const SMOOTH_SCROLL_DURATION: Duration = Duration::from_millis(300);
 
-    fn viewport_overflow(&self) -> (Overflow, Overflow, bool) {
+    pub(crate) fn viewport_overflow(&self) -> (Overflow, Overflow, bool) {
         let Some(root) = self.try_root_element() else {
             return (Overflow::Visible, Overflow::Visible, false);
         };
@@ -1104,6 +1106,7 @@ impl BaseDocument {
                     if next != cur {
                         *self.nodes[parent_id].scroll_offset_mut() = next;
                         self.nodes.bump_geometry_generation();
+                        self.update_sticky_boxes();
                         self.show_scrollbars(parent_id);
                         changed = true;
                     }

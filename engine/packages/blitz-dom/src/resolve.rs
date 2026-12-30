@@ -235,6 +235,7 @@ impl BaseDocument {
                 self.build_paint_tree(id);
             }
         }
+        self.update_sticky_boxes();
         timer.record_time("paint_tree");
 
         // Clear all damage and dirty flags, walking only subtrees which are
@@ -284,6 +285,15 @@ impl BaseDocument {
         timer.print_times(&format!("Resolve({}): ", self.id()));
     }
 
+    /// Update the transform of one node, without what `position: sticky` adds to it.
+    pub(crate) fn resolve_node_transform(&mut self, node_id: NodeId) -> Option<Affine> {
+        let scale = self.viewport.scale_f64();
+        let (width, height) = self.viewport.window_size;
+        let viewport = kurbo::Size::new(f64::from(width) / scale, f64::from(height) / scale);
+        let offset = self.nodes[node_id].offset_transform(viewport);
+        self.nodes[node_id].set_transform(scale as f32, offset)
+    }
+
     fn resolve_transforms(&mut self, node_id: NodeId, resolve_all: bool) -> Rect {
         if !self.nodes.contains_key(node_id) {
             return Rect::ZERO;
@@ -313,10 +323,8 @@ impl BaseDocument {
             return transform.transform_rect_bbox(overflow);
         }
 
-        let (width, height) = self.viewport.window_size;
-        let viewport = kurbo::Size::new(f64::from(width) / scale, f64::from(height) / scale);
-        let offset = self.nodes[node_id].offset_transform(viewport);
-        let transform = self.nodes[node_id].set_transform(scale as f32, offset);
+        self.track_sticky_box(node_id);
+        let transform = self.resolve_node_transform(node_id);
 
         let w = self.nodes[node_id].final_layout().size.width as f64 * scale;
         let h = self.nodes[node_id].final_layout().size.height as f64 * scale;
