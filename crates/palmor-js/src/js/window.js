@@ -485,6 +485,8 @@ const KINDS = [
 n.install({
     // Returns bit flags: 1 default prevented, 2 propagation stopped, 4 a listener ran
     dispatch(chain, type, kind, flags, time, nums, strs) {
+        // The page itself scrolls: the document is the target, and the event bubbles to the window
+        if ((type === "scroll" || type === "scrollend") && chain.length === 1 && chain[0] === document.documentElement?.$) { chain = [document.$]; flags |= 1; }
         const e = KINDS[kind](type, nums, strs);
         e.bubbles = !!(flags & 1); e.cancelable = !!(flags & 2); e.isTrusted = !!(flags & 4); e.timeStamp = time;
         e.$t = chain.length ? chain[0] : g;
