@@ -94,6 +94,8 @@ pub struct MediaData {
     /// Whether the user prefers reduced transparency
     #[ignore_malloc_size_of = "Pure stack type"]
     pub prefers_reduced_transparency: PrefersReducedTransparency,
+    /// Whether the document can run scripts
+    pub scripting: bool,
     /// The capabilities of the primary pointer input
     #[ignore_malloc_size_of = "Pure stack type"]
     pub primary_pointer_capabilities: PointerCapabilities,
@@ -401,6 +403,11 @@ impl Device {
     /// `Stylist::force_stylesheet_origins_dirty`.
     pub fn set_primary_pointer_capabilities(&mut self, capabilities: PointerCapabilities) {
         self.extra.media_data.primary_pointer_capabilities = capabilities;
+    }
+
+    /// Whether the document can run scripts
+    pub fn scripting(&self) -> bool {
+        self.extra.media_data.scripting
     }
 
     /// Returns the pointer capabilities of this [`Device`].

@@ -45,6 +45,17 @@ pub enum PrefersColorScheme {
     Dark,
 }
 
+/// Values for the scripting media feature.
+/// https://drafts.csswg.org/mediaqueries-5/#scripting
+#[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]
+#[repr(u8)]
+#[allow(missing_docs)]
+pub enum Scripting {
+    None,
+    InitialOnly,
+    Enabled,
+}
+
 /// Values for the prefers-reduced-motion media feature.
 /// https://drafts.csswg.org/mediaqueries-5/#prefers-reduced-motion
 #[derive(Clone, Copy, Debug, FromPrimitive, Parse, PartialEq, ToCss)]

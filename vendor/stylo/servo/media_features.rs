@@ -8,10 +8,12 @@ use crate::derives::*;
 use crate::queries::feature::{AllowsRanges, Evaluator, FeatureFlags, QueryFeatureDescription};
 use crate::queries::values::{
     Orientation, PrefersColorScheme, PrefersContrast, PrefersReducedMotion,
-    PrefersReducedTransparency,
+    PrefersReducedTransparency, Scripting,
 };
 use crate::values::computed::{CSSPixelLength, Context, Ratio, Resolution};
+use crate::Atom;
 use std::fmt::Debug;
+use std::sync::LazyLock;
 
 /// https://drafts.csswg.org/mediaqueries-4/#width
 fn eval_width(context: &Context) -> CSSPixelLength {
@@ -76,6 +78,18 @@ fn eval_prefers_color_scheme(context: &Context, query_value: Option<PrefersColor
     match query_value {
         Some(v) => context.device().color_scheme() == v,
         None => true,
+    }
+}
+
+fn eval_scripting(context: &Context, query_value: Option<Scripting>) -> bool {
+    let scripting = if context.device().scripting() {
+        Scripting::Enabled
+    } else {
+        Scripting::None
+    };
+    match query_value {
+        Some(v) => scripting == v,
+        None => scripting != Scripting::None,
     }
 }
 
@@ -199,7 +213,8 @@ fn eval_aspect_ratio(context: &Context) -> Ratio {
 }
 
 /// A list with all the media features that Servo supports.
-pub static MEDIA_FEATURES: [QueryFeatureDescription; 19] = [
+pub static MEDIA_FEATURES: LazyLock<[QueryFeatureDescription; 20]> = LazyLock::new(|| {
+    [
     feature!(
         atom!("width"),
         AllowsRanges::Yes,
@@ -317,4 +332,12 @@ pub static MEDIA_FEATURES: [QueryFeatureDescription; 19] = [
         ),
         FeatureFlags::empty(),
     ),
-];
+    // palmor: its name is not among the static atoms
+    feature!(
+        Atom::from("scripting"),
+        AllowsRanges::No,
+        keyword_evaluator!(eval_scripting, Scripting),
+        FeatureFlags::empty(),
+    ),
+    ]
+});
