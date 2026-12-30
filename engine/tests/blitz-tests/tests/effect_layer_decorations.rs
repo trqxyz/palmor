@@ -154,11 +154,14 @@ fn filter_and_backdrop_filter_layer_bounds() {
             _ => None,
         })
         .collect();
-    let bd = layers.iter().find(|l| l.backdrop_filter.is_some()).unwrap();
+    let bd = layers.iter().find(|l| l.filter.is_some()).unwrap();
     let op = layers
         .iter()
-        .find(|l| l.backdrop_filter.is_none() && (l.alpha - 0.5).abs() < 1e-4)
+        .find(|l| l.filter.is_none() && (l.alpha - 0.5).abs() < 1e-4)
         .unwrap();
-    assert_eq!(bd.clip.to_svg(), "M0,0 L60,0 L60,60 L0,60 Z");
-    assert_eq!(op.clip.to_svg(), "M-12,-12 L72,-12 L72,72 L-12,72 Z");
+    assert_eq!(bd.alpha, 0.5);
+    // The backdrop next to the element is blurred into it
+    let bounds = bd.clip.control_box();
+    assert!(bounds.x0 < -2.0 && bounds.y1 > 62.0, "{bounds:?}");
+    assert_eq!(op.clip.to_svg(), "M-20,-20 L100,-20 L100,100 L-20,100 Z");
 }

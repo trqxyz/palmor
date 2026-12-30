@@ -1,4 +1,5 @@
 mod backdrop;
+mod backdrop_filter;
 mod background;
 mod border;
 pub(crate) mod box_shadow;
@@ -9,6 +10,7 @@ mod mask;
 mod select_popup;
 pub(crate) mod text_input;
 
+use self::backdrop_filter::BackdropPass;
 use blitz_dom::CopyStyleGetters;
 use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
@@ -147,6 +149,8 @@ pub struct BlitzDomPainter<'dom, 'a> {
     #[cfg(feature = "scrollbars")]
     pub(crate) scrollbar_drag_target: Option<blitz_dom::node::ScrollbarRef>,
     pub(crate) layer_manager: LayerManager,
+    /// What is painted again below elements with a `backdrop-filter`
+    backdrop_pass: BackdropPass,
     /// Reusable scratch allocations shared by all text layouts painted for this document.
     pub(crate) draw_text_context: RefCell<DrawTextContext>,
     /// Cached selection ranges for O(1) lookup: node_id -> (start_offset, end_offset)
@@ -213,6 +217,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             #[cfg(feature = "scrollbars")]
             scrollbar_drag_target: dom.scrollbar_drag_target(),
             layer_manager,
+            backdrop_pass: BackdropPass::default(),
             draw_text_context: RefCell::new(DrawTextContext::default()),
             selection_ranges,
             text_inputs: None,
@@ -296,7 +301,12 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             )
             .clip_path_shape()
         });
-        let viewport_clip_rect = Rect::new(0.0, 0.0, self.width as f64, self.height as f64);
+        let viewport_clip_rect = self.backdrop_pass.clip_rect().unwrap_or(Rect::new(
+            0.0,
+            0.0,
+            self.width as f64,
+            self.height as f64,
+        ));
         let draw_document = |scene: &mut S| {
             if let Some(bg_color) = background_color {
                 let bg_color = bg_color.as_srgb_color();
@@ -347,6 +357,9 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         }
         self.layer_manager.maybe_pop_layer(scene, root_layer_pushed);
         for id in self.dom.as_ref().visible_layer_roots() {
+            if self.backdrop_pass.is_done() {
+                return;
+            }
             let node = &self.dom.as_ref().tree()[id];
             let transform = if node.position()
                 == style::properties::generated::longhands::position::computed_value::T::Fixed
@@ -361,6 +374,9 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             };
             self.draw_backdrop(scene, id);
             self.render_element(scene, id, transform, viewport_clip_rect);
+        }
+        if self.backdrop_pass.is_active() {
+            return;
         }
         self.draw_select_popup(scene);
 
@@ -573,6 +589,9 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         parent_style_transform: Affine,
         clip_rect: Rect,
     ) {
+        if self.backdrop_pass.stops_at(node_id) {
+            return;
+        }
         let node = &self.dom.as_ref().tree()[node_id];
 
         // Only draw elements with a style
@@ -694,11 +713,8 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         // outside it, as browsers bound such a layer by its ink overflow, not the border box. Layout
         // overflow misses shadows and positioned descendants, so the layer, and its filter's region, reach
         // the viewport instead (mapped into this element's space): nothing outside it is seen. A filter
-        // region left at the border box cuts the overflow off as soon as a blur runs. Backdrop filters stay
-        // clipped to the element.
-        let unclipped = !should_clip
-            && effects.backdrop_filter.0.is_empty()
-            && (has_opacity || !effects.filter.0.is_empty());
+        // region left at the border box cuts the overflow off as soon as a blur runs.
+        let unclipped = !should_clip && (has_opacity || !effects.filter.0.is_empty());
         let mut content_bounds = border_box;
         if unclipped && cx.transform.determinant().abs() > f64::EPSILON {
             let viewport = Rect::new(
@@ -710,9 +726,14 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             content_bounds =
                 content_bounds.union(cx.transform.inverse().transform_rect_bbox(viewport));
         }
-        let filter = convert_filters(&effects.filter.0, content_bounds).map(Arc::new);
-        let backdrop_filter = convert_filters(&effects.backdrop_filter.0, border_box).map(Arc::new);
-        let has_effect_layer = has_opacity || filter.is_some() || backdrop_filter.is_some();
+        // An element whose own backdrop is painted has none of its effects
+        let is_backdrop_root = self.backdrop_pass.starts_at(node_id);
+        let has_opacity = has_opacity && !is_backdrop_root;
+        let opacity = if is_backdrop_root { 1.0 } else { opacity };
+        let filter = convert_filters(&effects.filter.0, content_bounds, self.scale as f32)
+            .filter(|_| !is_backdrop_root)
+            .map(Arc::new);
+        let has_effect_layer = has_opacity || filter.is_some();
 
         // If this element clips its overflow it establishes a scrollport: narrow the clip
         // rectangle passed to descendants to the visible (clipped) region so that content
@@ -824,20 +845,25 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                 effect_layer_clip.x1 += filter_expansion_area.x1;
                 effect_layer_clip.y1 += filter_expansion_area.y1;
 
-                let split_backdrop_layer =
-                    backdrop_filter.is_some() && effect_layer_clip != border_box;
-                if split_backdrop_layer {
-                    self.layer_manager.maybe_with_layer(
+                if !effects.backdrop_filter.0.is_empty() && !is_backdrop_root {
+                    self.draw_filtered_backdrop(
                         scene,
-                        true,
-                        BlendMode::default(),
+                        &cx,
+                        &effects.backdrop_filter.0,
                         opacity,
-                        cx.transform,
-                        &border_box,
-                        None,
-                        backdrop_filter.clone(),
-                        |_| {},
+                        screen_transform,
+                        clip_rect,
                     );
+                }
+                let has_own_backdrop = !is_backdrop_root
+                    && (has_effect_layer
+                        || has_clip_path
+                        || mask_layer_pushed
+                        || blend != BlendMode::default()
+                        || !effects.backdrop_filter.0.is_empty());
+                if has_own_backdrop {
+                    self.backdrop_pass
+                        .enter_root(node_id, parent_style_transform);
                 }
 
                 // Opacity/Filter layer if box has opacity or a filter.
@@ -845,9 +871,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                 // A backend that ignores the filter must still isolate blending descendants.
                 self.layer_manager.maybe_with_layer(
                     scene,
-                    has_opacity
-                        || filter.is_some()
-                        || (!split_backdrop_layer && backdrop_filter.is_some()),
+                    has_effect_layer,
                     BlendMode::default(),
                     if needs_isolation && opacity == 1.0 {
                         ALMOST_OPAQUE
@@ -857,11 +881,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                     cx.transform,
                     &effect_layer_clip,
                     filter,
-                    if split_backdrop_layer {
-                        None
-                    } else {
-                        backdrop_filter
-                    },
+                    None,
                     |scene| {
                         if paints_own_box {
                             cx.draw_outset_box_shadow(scene);
@@ -911,6 +931,10 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                             },
                         );
 
+                        if self.backdrop_pass.is_done() {
+                            return;
+                        }
+
                         // Outlines go above the content, which can cover an inset one
                         cx.transform = unscrolled_transform;
                         cx.draw_outline(scene);
@@ -924,6 +948,10 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                         }
                     },
                 );
+
+                if has_own_backdrop {
+                    self.backdrop_pass.leave_root();
+                }
 
                 // Apply the CSS `mask` (if any) to the content drawn above
                 cx.transform = unscrolled_transform;
