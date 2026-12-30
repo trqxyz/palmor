@@ -31,6 +31,7 @@ use crate::layout::LayoutPassState;
 use crate::node::SpecialElementData;
 use crate::{BaseDocument, taffy_node_id};
 
+use super::construct::create_anonymous_box;
 use super::damage::{CONSTRUCT_BOX, CONSTRUCT_DESCENDENT, CONSTRUCT_FC};
 use super::resolve_calc_value;
 
@@ -739,13 +740,19 @@ fn table_height_is_a_minimum(style: &mut taffy::Style<Atom>) {
 pub(crate) fn build_table_context(
     doc: &mut BaseDocument,
     table_root_node_id: NodeId,
-) -> (TableContext, Vec<NodeId>) {
+) -> (TableContext, Vec<NodeId>, Vec<NodeId>) {
     let mut cells: Vec<TableCell> = Vec::new();
     let mut oof_children: Vec<(NodeId, taffy::Position)> = Vec::new();
     let mut captions: Vec<(NodeId, CaptionSide)> = Vec::new();
     let mut rows: Vec<TableRow> = Vec::new();
     let mut row = 0u16;
     let mut cursor = ColumnCursor::default();
+    let mut anonymous = AnonymousCells {
+        table_id: table_root_node_id,
+        open_cell: None,
+        is_in_row: false,
+        boxes: Vec::new(),
+    };
 
     let wm = table_wm(doc, table_root_node_id);
     let root_node = &mut doc.nodes[table_root_node_id];
@@ -827,6 +834,7 @@ pub(crate) fn build_table_context(
                 &mut column_sizes,
                 &mut first_cell_border,
                 &mut percent_columns,
+                &mut anonymous,
             );
         }
     }
@@ -1017,6 +1025,7 @@ pub(crate) fn build_table_context(
             calc_values,
         },
         layout_children,
+        anonymous.boxes,
     )
 }
 
@@ -1096,6 +1105,78 @@ fn collect_columns(
     }
 }
 
+/// The anonymous cells around the children of a table, a row group or a row which aren't table
+/// parts, see <https://drafts.csswg.org/css-tables/#fixup>
+struct AnonymousCells {
+    table_id: NodeId,
+    /// The cell that the next such child goes to
+    open_cell: Option<NodeId>,
+    is_in_row: bool,
+    /// All boxes that were created. The table owns them.
+    boxes: Vec<NodeId>,
+}
+
+impl AnonymousCells {
+    #[allow(clippy::too_many_arguments)]
+    fn wrap(
+        &mut self,
+        doc: &mut BaseDocument,
+        child_id: NodeId,
+        row: &mut u16,
+        cursor: &mut ColumnCursor,
+        cells: &mut Vec<TableCell>,
+        rows: &mut Vec<TableRow>,
+        columns: &mut Vec<TrackSizingFunction>,
+    ) {
+        if let Some(cell_id) = self.open_cell {
+            doc.nodes[cell_id].children.push(child_id);
+            return;
+        }
+        // TODO: inherit from the row and not from the table
+        let cell_id = create_anonymous_box(doc, self.table_id);
+        self.boxes.push(cell_id);
+        self.open_cell = Some(cell_id);
+        doc.nodes[cell_id].children.push(child_id);
+
+        if !self.is_in_row {
+            let row_id = create_anonymous_box(doc, self.table_id);
+            self.boxes.push(row_id);
+            *row += 1;
+            cursor.start_row();
+            rows.push(TableRow {
+                node_id: row_id,
+                group: None,
+                height: None,
+                is_constrained: false,
+            });
+        }
+
+        let column = cursor.next_free();
+        if *row == 1 && columns.len() <= column as usize {
+            columns.resize(column as usize + 1, style_helpers::auto());
+        }
+        cells.push(TableCell {
+            node_id: cell_id,
+            row: row.saturating_sub(1),
+            column,
+            colspan: 1,
+            width: ColumnWidth::Auto,
+            style: taffy::Style {
+                grid_column: taffy::Line {
+                    start: style_helpers::auto(),
+                    end: style_helpers::span(1),
+                },
+                grid_row: taffy::Line {
+                    start: style_helpers::line(*row as i16),
+                    end: style_helpers::span(1),
+                },
+                ..Default::default()
+            },
+        });
+        cursor.place(1, 1);
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn collect_table_cells(
     doc: &mut BaseDocument,
@@ -1112,10 +1193,18 @@ fn collect_table_cells(
     columns: &mut Vec<TrackSizingFunction>,
     first_cell_border: &mut Option<ServoArc<Border>>,
     percent_columns: &mut Vec<(u16, f32, f32)>,
+    anonymous: &mut AnonymousCells,
 ) {
     let node = &mut doc.nodes[node_id];
 
     if !node.is_element() {
+        // White space between the parts of a table is dropped even if it is preserved elsewhere
+        let is_text = node
+            .text_data()
+            .is_some_and(|text| !text.content.chars().all(|c| c.is_ascii_whitespace()));
+        if is_text || (node.is_text_node() && anonymous.open_cell.is_some()) {
+            anonymous.wrap(doc, node_id, row, cursor, cells, rows, columns);
+        }
         return;
     }
 
@@ -1145,6 +1234,7 @@ fn collect_table_cells(
             .get_inherited_table()
             .caption_side;
         captions.push((node_id, side));
+        anonymous.open_cell = None;
         return;
     }
 
@@ -1153,11 +1243,13 @@ fn collect_table_cells(
         | DisplayInside::TableHeaderGroup
         | DisplayInside::TableFooterGroup
         | DisplayInside::Contents => {
+            let is_group = display.inside() != DisplayInside::Contents;
+            if is_group {
+                anonymous.open_cell = None;
+            }
             let first_row = rows.len();
             let children = std::mem::take(&mut doc.nodes[node_id].children);
             for child_id in children.iter().copied() {
-                doc.nodes[child_id]
-                    .remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
                 collect_table_cells(
                     doc,
                     child_id,
@@ -1173,10 +1265,12 @@ fn collect_table_cells(
                     columns,
                     first_cell_border,
                     percent_columns,
+                    anonymous,
                 );
             }
             doc.nodes[node_id].children = children;
-            if display.inside() != DisplayInside::Contents {
+            if is_group {
+                anonymous.open_cell = None;
                 for row in &mut rows[first_row..] {
                     row.group.get_or_insert(node_id);
                 }
@@ -1186,6 +1280,8 @@ fn collect_table_cells(
             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
             *row += 1;
             cursor.start_row();
+            anonymous.open_cell = None;
+            anonymous.is_in_row = true;
 
             let height = node.primary_styles().and_then(|style| {
                 let height = stylo_taffy::convert::dimension(style.get_height());
@@ -1215,11 +1311,15 @@ fn collect_table_cells(
                     columns,
                     first_cell_border,
                     percent_columns,
+                    anonymous,
                 );
             }
             doc.nodes[node_id].children = children;
+            anonymous.open_cell = None;
+            anonymous.is_in_row = false;
         }
         DisplayInside::TableCell => {
+            anonymous.open_cell = None;
             // node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
             let stylo_style = &node.primary_styles().unwrap();
             let colspan: u16 = node
@@ -1363,11 +1463,12 @@ fn collect_table_cells(
         | DisplayInside::RubyBaseContainer
         | DisplayInside::RubyText
         | DisplayInside::RubyTextContainer
+        | DisplayInside::Table
         | DisplayInside::WebkitBox => {
-            node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
-            // TODO: wrap in an anonymous cell
+            anonymous.wrap(doc, node_id, row, cursor, cells, rows, columns);
         }
-        DisplayInside::TableColumnGroup | DisplayInside::TableColumn | DisplayInside::Table => {
+        DisplayInside::TableColumnGroup | DisplayInside::TableColumn => {
+            anonymous.open_cell = None;
             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
             //Ignore
         }

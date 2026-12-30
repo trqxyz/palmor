@@ -155,6 +155,7 @@ mod table_cell_line_height;
 mod table_collapsed_borders;
 mod table_column_widths;
 mod table_fixed_overfull_percent;
+mod table_fixup;
 mod table_height_minimum;
 mod table_property_invalidation;
 mod text_decoration_propagation;
