@@ -1905,6 +1905,33 @@ impl ComputedValues {
         })
     }
 
+    /// palmor: a copy with the animated values in it, without a cascade. `None` if one of them
+    /// changes more than how a finished box is moved or faded.
+    pub fn with_composited_values<'a>(
+        &self,
+        values: impl Iterator<Item = &'a crate::properties::animated_properties::AnimationValue>,
+    ) -> Option<Arc<Self>> {
+        use crate::properties::animated_properties::AnimationValue;
+        use crate::values::animated::ToAnimatedValue;
+
+        if !self.effective_zoom.is_one() || self.pseudo.is_some() {
+            return None;
+        }
+        let mut copy = self.clone();
+        for value in values {
+            match value {
+                % for name, struct in [("opacity", "effects"), ("transform", "box_"), ("translate", "box_"), ("rotate", "box_"), ("scale", "box_")]:
+                AnimationValue::${name.capitalize()}(value) => {
+                    let value = ToAnimatedValue::from_animated_value(value.clone());
+                    Arc::make_mut(&mut copy.inner.${struct}).set_${name}(value);
+                },
+                % endfor
+                _ => return None,
+            }
+        }
+        Some(Arc::new(copy))
+    }
+
     /// Get the initial computed values.
     pub fn initial_values_with_font_override(default_font: super::style_structs::Font) -> Arc<Self> {
         use crate::computed_value_flags::ComputedValueFlags;
