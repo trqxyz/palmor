@@ -535,6 +535,12 @@ pub(crate) fn compute_layout_damage(old: &ComputedValues, new: &ComputedValues) 
             return true;
         }
 
+        if new.get_box().display.outside() == DisplayOutside::TableCaption
+            && old.get_inherited_table().caption_side != new.get_inherited_table().caption_side
+        {
+            return true;
+        }
+
         matches!(
             display_inside,
             DisplayInside::Table
