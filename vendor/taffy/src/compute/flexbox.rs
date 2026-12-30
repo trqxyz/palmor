@@ -40,6 +40,8 @@ struct FlexItem {
     /// The raw size style of this item. Used to detect and resolve sizing
     /// keywords (`min-content`, `max-content`, `fit-content`, `fit-content(...)`, and `stretch`)
     size_style: Size<Dimension>,
+    /// Whether the cross size follows from the main size and the aspect ratio
+    cross_size_is_transferred: bool,
     /// The minimum allowable size of this item
     min_size: Size<Option<f32>>,
     /// The maximum allowable size of this item
@@ -856,14 +858,19 @@ fn generate_anonymous_flex_items(
             } else {
                 Size::ZERO
             };
+            // A cross size is transferred from the main size after flexing, in `determine_hypothetical_cross_size`
+            let style_size =
+                child_style.size().maybe_resolve(percent_resolution_size, |val, basis| tree.calc(val, basis));
+            let size = style_size
+                .maybe_apply_aspect_ratio(aspect_ratio)
+                .with_cross(constants.dir, style_size.cross(constants.dir));
             FlexItem {
                 node: child,
                 order: index as u32,
-                size: child_style
-                    .size()
-                    .maybe_resolve(percent_resolution_size, |val, basis| tree.calc(val, basis))
-                    .maybe_apply_aspect_ratio(aspect_ratio)
-                    .maybe_add(box_sizing_adjustment),
+                size: size.maybe_add(box_sizing_adjustment),
+                cross_size_is_transferred: aspect_ratio.is_some()
+                    && style_size.main(constants.dir).is_some()
+                    && style_size.cross(constants.dir).is_none(),
                 size_style: child_style.size(),
                 min_size: child_style
                     .min_size()
@@ -2032,9 +2039,18 @@ fn determine_hypothetical_cross_size(
         let transferred_min_cross = child.min_size.maybe_apply_aspect_ratio(child.aspect_ratio).cross(constants.dir);
         let transferred_max_cross = child.max_size.maybe_apply_aspect_ratio(child.aspect_ratio).cross(constants.dir);
 
-        let mut child_cross = child
-            .size
-            .cross(constants.dir)
+        let style_cross = if child.cross_size_is_transferred {
+            let adjustment = child.box_sizing_adjustment(&tree.get_flexbox_child_style(child.node));
+            let main = (child.target_size.main(constants.dir) - adjustment.main(constants.dir)).max(0.0);
+            Size::NONE
+                .with_main(constants.dir, Some(main))
+                .maybe_apply_aspect_ratio(child.aspect_ratio)
+                .cross(constants.dir)
+                .maybe_add(adjustment.cross(constants.dir))
+        } else {
+            child.size.cross(constants.dir)
+        };
+        let mut child_cross = style_cross
             .maybe_clamp(transferred_min_cross, transferred_max_cross)
             .maybe_max(padding_border_sum);
 
