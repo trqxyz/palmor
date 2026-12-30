@@ -6,7 +6,7 @@ use anyrender::{
     RenderContext,
 };
 use glifo::FontEmbolden;
-use kurbo::{Affine, Diagonal2, Shape, Stroke};
+use kurbo::{Affine, BezPath, Diagonal2, Shape, Stroke};
 use peniko::{BlendMode, Color, Compose, Fill, FontData, ImageBrush, Mix, StyleRef};
 use vello_common::paint::ImageSource;
 use vello_cpu::{PaintType, Pixmap};
@@ -160,6 +160,8 @@ pub struct VelloCpuScenePainter {
     frame: u64,
     layer_stack: Vec<LayerKind>,
     glyph_caching: bool,
+    /// The memory of the path that is filled, kept for the next one
+    path: BezPath,
 }
 
 impl VelloCpuScenePainter {
@@ -176,6 +178,7 @@ impl VelloCpuScenePainter {
             frame: 0,
             layer_stack: Vec::new(),
             glyph_caching: false,
+            path: BezPath::new(),
         }
     }
 
@@ -458,8 +461,9 @@ impl PaintScene for VelloCpuScenePainter {
         if let Some(rect) = shape.as_rect() {
             self.render_ctx.fill_rect(&rect);
         } else {
-            self.render_ctx
-                .fill_path(&shape.into_path(DEFAULT_TOLERANCE));
+            self.path.truncate(0);
+            self.path.extend(shape.path_elements(DEFAULT_TOLERANCE));
+            self.render_ctx.fill_path(&self.path);
         }
         self.render_ctx.set_aliasing_threshold(None);
     }

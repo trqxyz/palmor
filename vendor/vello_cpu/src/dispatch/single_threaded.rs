@@ -7,12 +7,13 @@ use crate::coarse::depth::DepthBuffer;
 use crate::dispatch::Dispatcher;
 use crate::filter::context::FilterContext;
 use crate::fine::{Fine, FineKernel, FineRenderParams, FineResources, rasterize_region};
-use crate::kurbo::{Affine, BezPath, Rect, Stroke};
+use crate::kurbo::{Affine, BezPath, PathEl, Point, Rect, Stroke};
 use crate::peniko::{BlendMode, Fill};
 use crate::record::RecordedFill;
 use crate::region::Regions;
 use core::cell::RefCell;
 use vello_common::TargetInit;
+use vello_common::clip::ClipShape;
 use vello_common::color::AlphaColor;
 use vello_common::encode::EncodedPaint;
 use vello_common::fearless_simd::{Level, Simd};
@@ -308,7 +309,9 @@ impl Dispatcher for SingleThreadedDispatcher {
                     transform,
                     aliasing_threshold,
                     strip_storage,
-                    clip_path.map(|clip| clip.path),
+                    clip_path
+                        .filter(|clip| !is_inside_clip(path, transform, clip.shape))
+                        .map(|clip| clip.path),
                 );
             });
         self.record_fill(strip_start, paint, blend_mode, mask);
@@ -544,6 +547,24 @@ fn save_filtered_layer_debug(pixmap: &Pixmap, layer_id: usize) {
     if let Ok(png_data) = pixmap.clone().into_png() {
         let _ = std::fs::write(&filename, &png_data);
     }
+}
+
+/// palmor: whether a rectangular clip leaves a path as it is, so that it need not be intersected
+fn is_inside_clip(path: &BezPath, transform: Affine, clip: ClipShape) -> bool {
+    let ClipShape::AxisAlignedRect(clip) = clip else {
+        return false;
+    };
+    let inside = |point: Point| {
+        let point = transform * point;
+        point.x >= clip.x0 && point.x <= clip.x1 && point.y >= clip.y0 && point.y <= clip.y1
+    };
+    // A curve stays inside of the hull of its control points
+    path.elements().iter().all(|el| match *el {
+        PathEl::MoveTo(a) | PathEl::LineTo(a) => inside(a),
+        PathEl::QuadTo(a, b) => inside(a) && inside(b),
+        PathEl::CurveTo(a, b, c) => inside(a) && inside(b) && inside(c),
+        PathEl::ClosePath => true,
+    })
 }
 
 #[cfg(test)]
