@@ -550,6 +550,8 @@ bitflags! {
         const HAS_COUNTERS = 0b0000_0010;
         /// CSS counter evaluation is needed on the next resolve pass.
         const COUNTERS_DIRTY = 0b0000_0100;
+        /// The keyframes of the CSS animations have to be computed again.
+        const KEYFRAMES_DIRTY = 0b0000_1000;
     }
 }
 

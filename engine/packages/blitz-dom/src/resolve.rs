@@ -105,7 +105,12 @@ impl BaseDocument {
         for &node_id in &resized {
             self.nodes[node_id].set_restyle_hint(RestyleHint::restyle_subtree());
         }
-        !resized.is_empty()
+        if resized.is_empty() {
+            return false;
+        }
+        // Keyframes may use container query units
+        self.flags.insert(DocumentFlags::KEYFRAMES_DIRTY);
+        true
     }
 
     fn refresh_hover_after_layout(&mut self) {

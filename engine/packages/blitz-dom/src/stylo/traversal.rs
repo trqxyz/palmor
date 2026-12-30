@@ -64,7 +64,12 @@ impl crate::document::BaseDocument {
 
         // Build the style context used by the style traversal
         let context = SharedStyleContext {
-            traversal_flags: TraversalFlags::empty(),
+            // Computes the keyframes of the CSS animations again
+            traversal_flags: if self.flags.contains(DocumentFlags::KEYFRAMES_DIRTY) {
+                TraversalFlags::ForCSSRuleChanges
+            } else {
+                TraversalFlags::empty()
+            },
             stylist: &self.stylist,
             options: GLOBAL_STYLE_DATA.options.clone(),
             guards,
@@ -121,6 +126,7 @@ impl crate::document::BaseDocument {
             }
         }
         self.snapshots.clear();
+        self.flags.remove(DocumentFlags::KEYFRAMES_DIRTY);
         drop(ua_or_user);
         drop(author);
 
