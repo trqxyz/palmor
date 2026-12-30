@@ -348,3 +348,5 @@ taffy = { path = "../vendor/taffy" }
 fontique = { path = "../vendor/fontique" }
 parley = { path = "../vendor/parley" }
 stylo = { path = "../vendor/stylo" }
+vello_cpu = { path = "../vendor/vello_cpu" }
+anyrender_vello_cpu = { path = "../vendor/anyrender_vello_cpu" }
