@@ -609,6 +609,8 @@ pub(crate) fn handle_pointerup(
     default_prevented: bool,
     timestamp: Timestamp,
 ) {
+    let down_target = doc.mousedown_node_id.take();
+
     if doc.devtools().highlight_hover {
         let mut node = doc.get_node(target).unwrap();
         if event.button == MouseEventButton::Secondary {
@@ -650,23 +652,49 @@ pub(crate) fn handle_pointerup(
         doc.shell_provider.request_redraw();
     }
 
-    if do_click {
+    let click_target = click_target(doc, down_target, target);
+    if do_click && let Some(click_target) = click_target {
+        let data = event.clone();
         match event.button {
             MouseEventButton::Main => {
                 if event.is_finger() {
-                    doc.focus_nearest_focussable_ancestor_at(target, timestamp);
+                    doc.focus_nearest_focussable_ancestor_at(click_target, timestamp);
                 }
-                doc.queue_ua_event(target, DomEventData::Click(event.clone()), timestamp);
+                doc.queue_ua_event(click_target, DomEventData::Click(data), timestamp);
             }
-            MouseEventButton::Secondary => {
-                doc.queue_ua_event(target, DomEventData::AuxClick(event.clone()), timestamp);
-                doc.queue_ua_event(target, DomEventData::ContextMenu(event.clone()), timestamp);
-            }
-            MouseEventButton::Auxiliary | MouseEventButton::Fourth | MouseEventButton::Fifth => {
-                doc.queue_ua_event(target, DomEventData::AuxClick(event.clone()), timestamp);
+            MouseEventButton::Secondary
+            | MouseEventButton::Auxiliary
+            | MouseEventButton::Fourth
+            | MouseEventButton::Fifth => {
+                doc.queue_ua_event(click_target, DomEventData::AuxClick(data), timestamp);
             }
         }
     }
+    if do_click && event.button == MouseEventButton::Secondary {
+        let data = DomEventData::ContextMenu(event.clone());
+        doc.queue_ua_event(target, data, timestamp);
+    }
+}
+
+/// The nearest common inclusive ancestor of the nodes where the button was pressed and released.
+///
+/// <https://w3c.github.io/uievents/#event-type-click>
+fn click_target(doc: &BaseDocument, down: Option<NodeId>, up: NodeId) -> Option<NodeId> {
+    let is_in_document = |id: NodeId| {
+        let node = doc.nodes.get(id);
+        node.is_some_and(|node| node.flags.is_in_document())
+    };
+    let down = down.filter(|id| is_in_document(*id))?;
+    if !is_in_document(up) {
+        return None;
+    }
+    if down == up {
+        return Some(up);
+    }
+    let down_chain = doc.node_chain(down);
+    doc.node_chain(up)
+        .into_iter()
+        .find(|id| down_chain.contains(id))
 }
 
 /// The checkbox or radio button that a click event is about to change.

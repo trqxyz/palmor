@@ -78,3 +78,48 @@ fn secondary_button_auxclicks_and_opens_context_menu() {
     let events = click_events(MouseEventButton::Secondary, MouseEventButtons::Secondary);
     assert_eq!(events, ["auxclick", "contextmenu"]);
 }
+
+/// Records the ids of the elements that are clicked
+#[derive(Default)]
+struct Targets(Vec<NodeId>);
+
+impl EventHandler for &mut Targets {
+    fn handle_event(
+        &mut self,
+        _chain: &[NodeId],
+        event: &mut DomEvent,
+        _doc: &mut dyn Document,
+        _event_state: &mut EventState,
+    ) {
+        if event.name() == "click" {
+            self.0.push(event.target);
+        }
+    }
+}
+
+#[test]
+fn releasing_on_another_element_clicks_the_common_ancestor() {
+    let mut doc = HtmlDocument::from_html(
+        r#"<html><body style="margin:0"><section><button id="a"
+            style="display:block; width:100px; height:50px"></button><button id="b"
+            style="display:block; width:100px; height:50px"></button></section></body></html>"#,
+        DocumentConfig {
+            viewport: Some(Viewport::new(100, 100, 1.0, ColorScheme::Light)),
+            html_parser_provider: Some(Arc::new(HtmlProvider) as _),
+            ..Default::default()
+        },
+    );
+    doc.resolve_at_time_origin();
+    let section = doc.query_selector("section").unwrap().unwrap();
+    let mut targets = Targets::default();
+    let mut driver = EventDriver::new(&mut doc, &mut targets);
+    let event = |y, buttons| {
+        let (id, button) = (BlitzPointerId::MOUSE, MouseEventButton::Main);
+        pointer_event(id, 50.0, y, button, buttons, Modifiers::default())
+    };
+    let down = UiEventData::PointerDown(event(20.0, MouseEventButtons::Primary));
+    let up = UiEventData::PointerUp(event(70.0, MouseEventButtons::None));
+    driver.handle_ui_event(UiEvent::untimed(down));
+    driver.handle_ui_event(UiEvent::untimed(up));
+    assert_eq!(targets.0, [section]);
+}
