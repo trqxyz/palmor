@@ -9,6 +9,7 @@ use std::mem;
 use std::ops::{Deref, DerefMut};
 use std::range::Range;
 
+use crate::document::meta_color_scheme;
 use crate::layout::damage::ALL_DAMAGE;
 use crate::net::{ResourceHandler, StylesheetHandler};
 use crate::node::{CanvasData, NodeFlags, SpecialElementData};
@@ -402,6 +403,11 @@ impl DocumentMutator<'_> {
 
         let tag = &element.name.local;
         let attr = &name.local;
+
+        if node_is_in_document && meta_color_scheme(element).is_some() {
+            self.style_nodes.insert(node_id);
+            return;
+        }
 
         if name.expanded() == nsname!("media") && matches!(tag.as_ref(), "style" | "link") {
             self.doc.update_stylesheet_media(node_id, value);
@@ -1455,6 +1461,9 @@ impl<'doc> DocumentMutator<'doc> {
             match tag {
                 "title" => self.title_node = Some(node_id),
                 "style" => {
+                    self.style_nodes.insert(node_id);
+                }
+                "meta" if meta_color_scheme(element).is_some() => {
                     self.style_nodes.insert(node_id);
                 }
                 _ if has_custom_widget => {}

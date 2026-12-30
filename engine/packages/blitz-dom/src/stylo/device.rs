@@ -72,6 +72,7 @@ impl DeviceChanges {
 pub(crate) fn make_device(
     viewport: &Viewport,
     media_type: MediaType,
+    scripting: bool,
     font_ctx: Arc<Mutex<FontContext>>,
 ) -> Device {
     Device::new(
@@ -79,7 +80,7 @@ pub(crate) fn make_device(
         Box::new(BlitzFontMetricsProvider { font_ctx }),
         "Submit Query".into(),
         document_random_hasher_key(),
-        make_media_data(viewport, media_type),
+        make_media_data(viewport, media_type, scripting),
     )
 }
 
@@ -92,7 +93,11 @@ fn document_random_hasher_key() -> (u64, u64) {
 
 /// The [`MediaData`] (the media-query-visible state of the [`Device`]) for the given viewport
 /// and media type.
-pub(crate) fn make_media_data(viewport: &Viewport, media_type: MediaType) -> MediaData {
+pub(crate) fn make_media_data(
+    viewport: &Viewport,
+    media_type: MediaType,
+    scripting: bool,
+) -> MediaData {
     let (width, height) = viewport.logical_size();
     let viewport_size = euclid::Size2D::new(width, height);
     let device_pixel_ratio = euclid::Scale::new(viewport.scale());
@@ -112,6 +117,7 @@ pub(crate) fn make_media_data(viewport: &Viewport, media_type: MediaType) -> Med
             ReducedMotion::Reduce => PrefersReducedMotion::Reduce,
         },
         prefers_reduced_transparency: PrefersReducedTransparency::NoPreference,
+        scripting,
         primary_pointer_capabilities: PointerCapabilities::default(),
         all_pointer_capabilities: PointerCapabilities::default(),
     }

@@ -106,13 +106,14 @@ impl<'m, 'doc> DocumentHtmlParser<'m, 'doc> {
     /// [`parse_markup_into_mutator`](Self::parse_markup_into_mutator) to sniff the
     /// content and choose between HTML and XML parsing automatically.
     pub fn parse_into_mutator<'a, 'd>(mutr: &'a mut DocumentMutator<'d>, html: &str) {
+        let scripting_enabled = mutr.doc.scripting();
         let mut sink = DocumentHtmlParser::new(mutr);
         sink.is_xml = false;
         let opts = ParseOpts {
             tokenizer: TokenizerOpts::default(),
             tree_builder: TreeBuilderOpts {
                 exact_errors: false,
-                scripting_enabled: false, // Enables parsing of <noscript> tags
+                scripting_enabled, // Whether the content of <noscript> is text
                 iframe_srcdoc: false,
                 drop_doctype: true,
                 quirks_mode: QuirksMode::NoQuirks,
@@ -166,6 +167,7 @@ impl<'m, 'doc> DocumentHtmlParser<'m, 'doc> {
         element_id: NodeId,
         html: &str,
     ) {
+        let scripting_enabled = mutr.doc.scripting();
         let fragment_doc_id = mutr.create_comment_node("");
         let sink = DocumentHtmlParser::with_document(mutr, fragment_doc_id);
 
@@ -173,7 +175,7 @@ impl<'m, 'doc> DocumentHtmlParser<'m, 'doc> {
             tokenizer: TokenizerOpts::default(),
             tree_builder: TreeBuilderOpts {
                 exact_errors: false,
-                scripting_enabled: false, // Enables parsing of <noscript> tags
+                scripting_enabled, // Whether the content of <noscript> is text
                 iframe_srcdoc: false,
                 drop_doctype: true,
                 quirks_mode: QuirksMode::NoQuirks,

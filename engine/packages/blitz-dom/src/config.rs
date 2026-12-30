@@ -48,6 +48,9 @@ pub struct DocumentConfig {
     pub shell_provider: Option<Arc<dyn ShellProvider>>,
     /// HTML parser provider. Used to parse HTML for setInnerHTML
     pub html_parser_provider: Option<Arc<dyn HtmlParserProvider>>,
+    /// Whether the embedder runs the scripts of the document, so that `<noscript>` is not
+    /// shown and `@media (scripting)` matches. Defaults to `false`.
+    pub scripting: bool,
     /// Parley `FontContext`
     pub font_ctx: Option<FontContext>,
     /// The CSS media type used to evaluate `@media` rules.
@@ -93,6 +96,7 @@ impl Default for DocumentConfig {
             incremental: None,
             abort_signal: None,
             subdocument_depth: 0,
+            scripting: false,
             time_origin: Timestamp::ZERO,
             #[cfg(feature = "devtools")]
             devtools_provider: None,

@@ -325,6 +325,8 @@ pub struct BaseDocument {
     /// How deeply this document is nested within other documents
     /// (0 for a root document). Used to limit `<iframe>` nesting depth.
     pub(crate) subdocument_depth: usize,
+    /// Whether the embedder runs the scripts of the document
+    pub(crate) scripting: bool,
 
     // Events
     pub(crate) tx: Sender<DocumentEvent>,
@@ -599,7 +601,12 @@ impl BaseDocument {
 
         let viewport = config.viewport.unwrap_or_default();
         let media_type = config.media_type.unwrap_or_else(MediaType::screen);
-        let device = make_device(&viewport, media_type.clone(), font_ctx.clone());
+        let device = make_device(
+            &viewport,
+            media_type.clone(),
+            config.scripting,
+            font_ctx.clone(),
+        );
         let stylist = Stylist::new(device, QuirksMode::NoQuirks);
         let snapshots = SnapshotMap::new();
         let nodes = Box::new(NodeTree::new());
@@ -649,6 +656,7 @@ impl BaseDocument {
             time_origin: config.time_origin,
             frame_time: config.time_origin,
             subdocument_depth: config.subdocument_depth,
+            scripting: config.scripting,
             devtool_settings: DevtoolSettings::default(),
             url: base_url,
             nodes_to_stylesheet: BTreeMap::new(),
@@ -1837,7 +1845,11 @@ impl BaseDocument {
     pub fn process_style_element(&mut self, target_id: NodeId) {
         // The document parser already supplies the style element's text.
         // HTML raw text and XML CDATA must retain literal entity spellings.
-        let css = self.nodes[target_id].text_content();
+        let node = &self.nodes[target_id];
+        let css = match node.element_data().and_then(meta_color_scheme) {
+            Some(scheme) => format!(":where(:root) {{ color-scheme: {scheme} }}"),
+            None => node.text_content(),
+        };
         let sheet = self.make_stylesheet(&css, Origin::Author);
         self.add_stylesheet_for_node(sheet, target_id);
     }
@@ -1847,6 +1859,11 @@ impl BaseDocument {
             self.stylist
                 .remove_stylesheet(sheet.0.clone(), &self.guard.read());
         }
+    }
+
+    /// Whether the embedder runs the scripts of the document
+    pub fn scripting(&self) -> bool {
+        self.scripting
     }
 
     /// The document's base URL
@@ -3553,7 +3570,7 @@ impl BaseDocument {
             return;
         }
 
-        let media_data = make_media_data(&self.viewport, self.media_type.clone());
+        let media_data = make_media_data(&self.viewport, self.media_type.clone(), self.scripting);
         let device = self.stylist.device_mut();
         let new_css_size = media_data.viewport_size;
         let viewport_size_changed = device.viewport_size() != new_css_size;
@@ -5858,4 +5875,16 @@ mod focus_visible_tests {
         assert!(doc.had_keyboard_event());
         assert!(doc.is_focus_visible(button));
     }
+}
+
+/// The value of a `<meta name="color-scheme">`, which sets the color schemes of the page unless
+/// its style does
+pub(crate) fn meta_color_scheme(element: &ElementData) -> Option<&str> {
+    let is_scheme = element.name.local == local_name!("meta")
+        && element
+            .attr(local_name!("name"))
+            .is_some_and(|name| name.eq_ignore_ascii_case("color-scheme"));
+    let content = element.attr(local_name!("content")).filter(|_| is_scheme)?;
+    let is_ident = |c: char| c.is_ascii_alphanumeric() || c == '-' || c.is_ascii_whitespace();
+    content.chars().all(is_ident).then_some(content)
 }
