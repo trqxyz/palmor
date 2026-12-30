@@ -879,7 +879,7 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
         checked = |s, id: Id| {
             let doc = s.doc.borrow();
             let element = doc.get_node(id.0).and_then(|n| n.element_data());
-            element.is_some_and(|e| e.checkbox_input_checked().unwrap_or_else(|| e.attr(local_name!("checked")).is_some()))
+            element.is_some_and(|e| e.is_checked())
         };
         setChecked = |s, id: Id, on: bool| s.doc.borrow_mut().set_checked(id.0, on);
         indeterminate = |s, id: Id| {

@@ -256,6 +256,25 @@ fn events() {
 }
 
 #[test]
+fn checked_before_the_input_is_in_the_page() {
+    let mut p = page("<div id=box></div>");
+    p.run(
+        "const make = (f) => { const i = document.createElement('input'); f(i); return i; };
+         const list = [
+             make((i) => { i.type = 'checkbox'; i.checked = true; }),
+             make((i) => { i.checked = true; i.type = 'checkbox'; }),
+             make((i) => { i.type = 'checkbox'; i.setAttribute('checked', ''); i.checked = false; }),
+             make((i) => { i.type = 'checkbox'; }),
+         ];",
+    );
+    let expected = json!([true, true, false, false]);
+    p.eq("list.map((i) => i.checked)", expected.clone());
+    p.run("box.append(...list)");
+    p.eq("list.map((i) => i.checked)", expected.clone());
+    p.eq("list.map((i) => i.matches(':checked'))", expected);
+}
+
+#[test]
 fn input_from_the_user() {
     use blitz_traits::events::*;
     let mut p = page(
