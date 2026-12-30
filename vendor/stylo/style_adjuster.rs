@@ -160,31 +160,34 @@ impl<'a, 'b: 'a> StyleAdjuster<'a, 'b> {
     /// This makes the element not be a flex container, with all that it
     /// implies, but it should be safe. It matches blink, see
     /// https://bugzilla.mozilla.org/show_bug.cgi?id=1786147#c10
-    #[cfg(feature = "gecko")]
+    ///
+    /// Other `-webkit-box`es become flex containers here, as the layout engine doesn't know them.
     fn adjust_for_webkit_line_clamp(&mut self) {
         use crate::properties::longhands::_moz_box_orient::computed_value::T as BoxOrient;
+        use crate::properties::longhands::flex_direction::computed_value::T as FlexDirection;
         use crate::values::specified::box_::DisplayOutside;
         let box_style = self.style.get_box();
-        let line_clamp = box_style.get_line_clamp();
-        if line_clamp.is_none() {
-            return;
-        }
-
+        let is_clamped = !box_style.get_line_clamp().is_none();
+        let is_vertical = *box_style.get__moz_box_orient() == BoxOrient::Vertical;
         let disp = *box_style.get_display();
-        if disp.inside() != DisplayInside::WebkitBox
-            || *self.style.get_xul().get__moz_box_orient() != BoxOrient::Vertical
-        {
+        if disp.inside() != DisplayInside::WebkitBox {
             return;
         }
-        let new_display = if disp.outside() == DisplayOutside::Block {
-            Display::FlowRoot
-        } else {
-            debug_assert_eq!(disp.outside(), DisplayOutside::Inline);
-            Display::InlineBlock
+        let is_block = disp.outside() == DisplayOutside::Block;
+        let new_display = match (is_clamped && is_vertical, is_block) {
+            (true, true) => Display::FlowRoot,
+            (true, false) => Display::InlineBlock,
+            (false, true) => Display::Flex,
+            (false, false) => Display::InlineFlex,
         };
         self.style
             .mutate_box()
             .set_adjusted_display(new_display, false);
+        if is_vertical {
+            self.style
+                .mutate_position()
+                .set_flex_direction(FlexDirection::Column);
+        }
     }
 
     /// CSS 2.1 section 9.7:
@@ -1096,7 +1099,6 @@ impl<'a, 'b: 'a> StyleAdjuster<'a, 'b> {
         }
         self.adjust_for_top_layer();
         self.blockify_if_necessary(layout_parent_style, element);
-        #[cfg(feature = "gecko")]
         self.adjust_for_webkit_line_clamp();
         self.adjust_for_position();
         self.adjust_for_overflow();
