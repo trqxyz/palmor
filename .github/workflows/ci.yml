@@ -1,0 +1,110 @@
+# Checks every change. When the version in Cargo.toml is new and the checks pass on main, it also
+# publishes a release: raise the version and push, nothing else is needed.
+name: CI
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "report/**", "bench/results/**", "bench/**.py"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "report/**", "bench/results/**", "bench/**.py"]
+  workflow_dispatch:
+
+# A newer push makes the older run useless. On main the running one finishes, as it may be a release
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  RUST: "1.100.1"
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: version
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          gh release view "v$version" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || echo "new=true" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: setup
+        uses: ./.github/actions/setup
+        with: { cache: lint, components: "clippy,rustfmt" }
+      - run: cargo fmt --check
+      - run: cargo clippy --workspace --all-targets --features palmor/testing --locked -- -D warnings
+      - &save
+        if: github.ref == 'refs/heads/main' && steps.setup.outputs.fresh != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+            target
+          key: ${{ steps.setup.outputs.key }}
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: setup
+        uses: ./.github/actions/setup
+        with: { cache: test }
+      - run: cargo test --workspace --features palmor/testing --locked
+      - *save
+
+  engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: setup
+        uses: ./.github/actions/setup
+        with: { cache: engine }
+      - run: cargo test -p blitz-tests --locked --target-dir ../target
+        working-directory: engine
+      - *save
+
+  release:
+    needs: [lint, test, engine]
+    if: github.ref == 'refs/heads/main' && needs.lint.outputs.new == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.lint.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: setup
+        uses: ./.github/actions/setup
+        with: { cache: release }
+      - run: cargo build --release --locked -p page -p counter -p todomvc
+      - name: Pack
+        run: |
+          dir="palmor-v$VERSION-linux-x86_64"
+          mkdir -p "$dir"
+          cp target/release/{page,counter-js,counter-rust,todo-js,todo-rust,todo-mixed} "$dir/"
+          cp README.md LICENSE-MIT LICENSE-APACHE docs/LICENSES.md "$dir/"
+          tar -c "$dir" | zstd -19 -T0 -o "$dir.tar.zst"
+          sha256sum "$dir.tar.zst" > "$dir.tar.zst.sha256"
+      - name: Publish
+        run: gh release create "v$VERSION" palmor-v*.tar.zst* --target "$GITHUB_SHA" --title "palmor $VERSION" --generate-notes ${PRE:+--prerelease}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Versions before 1.0 are marked as pre-releases
+          PRE: ${{ startsWith(needs.lint.outputs.version, '0.') && '1' || '' }}
+      - *save

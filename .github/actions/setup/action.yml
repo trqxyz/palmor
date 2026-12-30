@@ -1,0 +1,61 @@
+name: Set up
+description: Rust, system libraries and the build cache
+inputs:
+  cache:
+    description: Name of the cache. Jobs that build different things need different ones
+    required: true
+  target:
+    description: The target directory to keep
+    default: target
+  components:
+    description: Additional Rust components
+    default: ""
+outputs:
+  key:
+    description: The key to save the cache under
+    value: ${{ steps.key.outputs.key }}
+  fresh:
+    description: "'true' if exactly this cache exists already"
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        rustup toolchain install "$RUST" --profile minimal ${COMPONENTS:+--component $COMPONENTS} --no-self-update
+        rustup default "$RUST"
+        sudo apt-get install -y --no-install-recommends $PACKAGES || { sudo apt-get update && sudo apt-get install -y --no-install-recommends $PACKAGES; }
+      env:
+        COMPONENTS: ${{ inputs.components }}
+        PACKAGES: libfontconfig-dev libxkbcommon-dev libwayland-dev fonts-noto-core fonts-liberation
+    - id: key
+      shell: bash
+      run: |
+        prefix="$CACHE-$RUST-$(git ls-files -s '*Cargo.lock' '*Cargo.toml' .github/actions | sha256sum | cut -c1-16)"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        echo "key=$prefix-$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+      env:
+        CACHE: ${{ inputs.cache }}
+    - id: cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/registry/src
+          ${{ inputs.target }}
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}-
+    # Cargo rebuilds a crate when a file is newer than the last build, and a checkout makes all files
+    # new. Files with the content they had in that build get an old date; changed files stay new.
+    - shell: bash
+      run: |
+        mkdir -p "$TARGET"
+        git ls-files -s | sort > "$RUNNER_TEMP/files"
+        if [ -f "$TARGET/ci-files" ]; then
+          comm -12 "$TARGET/ci-files" "$RUNNER_TEMP/files" | cut -f2 | tr '\n' '\0' | xargs -0 -r touch -h -d 2000-01-01
+        fi
+        cp "$RUNNER_TEMP/files" "$TARGET/ci-files"
+      env:
+        TARGET: ${{ inputs.target }}
+        LC_ALL: C
