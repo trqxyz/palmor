@@ -801,20 +801,24 @@ pub(crate) fn build_table_context(
     // Percentage widths set on first-row cells: (column index, percentage, padding + border)
     let mut percent_columns: Vec<(u16, f32, f32)> = Vec::new();
     let mut calc_values: Vec<LengthPercentage> = Vec::new();
-    // Header row groups are laid out before other rows, and footer row groups after
-    let row_group_order = |doc: &BaseDocument, child_id: NodeId| -> u8 {
-        let display = doc.nodes[child_id]
-            .primary_styles()
-            .map(|s| s.clone_display());
-        match display.map(|d| d.inside()) {
-            Some(DisplayInside::TableHeaderGroup) => 0,
-            Some(DisplayInside::TableFooterGroup) => 2,
-            _ => 1,
-        }
+    // The first header row group is laid out before the other rows and the first footer row
+    // group after them. Any further ones are like other row groups
+    let first_group = |inside: DisplayInside| {
+        children.iter().copied().find(|child_id| {
+            let styles = doc.nodes[*child_id].primary_styles();
+            styles.is_some_and(|styles| styles.clone_display().inside() == inside)
+        })
+    };
+    let header = first_group(DisplayInside::TableHeaderGroup);
+    let footer = first_group(DisplayInside::TableFooterGroup);
+    let row_group_order = |child_id: NodeId| match Some(child_id) {
+        child if child == header => 0,
+        child if child == footer => 2,
+        _ => 1,
     };
     for order in 0..3 {
         for child_id in children.iter().copied() {
-            if row_group_order(doc, child_id) != order {
+            if row_group_order(child_id) != order {
                 continue;
             }
             collect_table_cells(

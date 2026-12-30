@@ -133,3 +133,14 @@ fn no_border_inside_of_a_spanning_cell() {
     let (down, right) = lines(css, "<tr><td rowspan=2><td><tr><td>", 17);
     assert_eq!((down.as_str(), right.as_str()), ("r.r.", "r.r.r."));
 }
+
+#[test]
+fn only_the_first_header_and_footer_group_move() {
+    let harness = Harness::from_html(
+        "<table><tfoot><tr><td id=f1>x</tfoot><tbody><tr><td id=b>x</tbody>\
+         <thead><tr><td id=h1>x</thead><tfoot><tr><td id=f2>x</tfoot><thead><tr><td id=h2>x</thead></table>",
+    );
+    let mut order = ["#f1", "#b", "#h1", "#f2", "#h2"];
+    order.sort_by_key(|id| harness.layout_rect(id).y as i32);
+    assert_eq!(order, ["#h1", "#b", "#f2", "#h2", "#f1"]);
+}
