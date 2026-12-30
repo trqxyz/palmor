@@ -811,7 +811,7 @@ mod tests {
         for &(offset, components) in stops {
             gradient.stops.push(ColorStop {
                 offset,
-                color: DynamicColor::from_alpha_color(Color::new(components)),
+                color: DynamicColor::from_alpha_color(crate::color::Color::new(components)),
             });
         }
         resolve_color_stops::<()>(

@@ -53,19 +53,17 @@ fn painted_baselines(scroll_y: f64, scale: f64) -> Vec<f64> {
     mutator.append_children(root_id, &[html]);
     drop(mutator);
 
-    doc.resolve(0.0);
+    doc.resolve_at_time_origin();
     doc.set_viewport_scroll(blitz_dom::Point {
         x: 0.0,
         y: scroll_y,
     });
-    doc.resolve(0.0);
+    doc.resolve_at_time_origin();
 
     // Paint at an offset, as a sub-document would be.
     let (x_offset, y_offset) = (50, 70);
     let mut scene = Scene::new();
-    paint_scene(
-        &mut scene, &mut doc, scale, width, height, x_offset, y_offset,
-    );
+    paint_scene(&mut scene, &mut doc, 1.0, width, height, x_offset, y_offset);
 
     scene
         .commands
