@@ -59,6 +59,27 @@ pub fn resolve_2d_transform(
     box_styles: &BoxStyleStruct,
     reference_box: Rect<CSSPixelLength>,
 ) -> Option<Affine> {
+    resolve_2d_transform_with_offset(box_styles, reference_box, None)
+}
+
+/// The point that `transform-origin` names, relative to the border box
+pub(crate) fn resolve_transform_origin(
+    box_styles: &BoxStyleStruct,
+    reference_box: Rect<CSSPixelLength>,
+) -> Vec2 {
+    let origin = &box_styles.transform_origin;
+    Vec2 {
+        x: (reference_box.origin.x + origin.horizontal.resolve(reference_box.width())).px() as f64,
+        y: (reference_box.origin.y + origin.vertical.resolve(reference_box.height())).px() as f64,
+    }
+}
+
+/// [`resolve_2d_transform`] with the transform that the `offset` properties add
+pub(crate) fn resolve_2d_transform_with_offset(
+    box_styles: &BoxStyleStruct,
+    reference_box: Rect<CSSPixelLength>,
+    offset: Option<Affine>,
+) -> Option<Affine> {
     let translate = match &box_styles.translate {
         Translate::None => None,
         Translate::Translate(x, y, _z) => Some(Vec2 {
@@ -121,10 +142,12 @@ pub fn resolve_2d_transform(
             })
     };
 
-    // TODO: support the "offset" property
-    // <https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/offset>
-
-    if translate.is_none() && rotate.is_none() && scale_transform.is_none() && transform.is_none() {
+    if translate.is_none()
+        && rotate.is_none()
+        && scale_transform.is_none()
+        && offset.is_none()
+        && transform.is_none()
+    {
         return None;
     }
 
@@ -132,13 +155,7 @@ pub fn resolve_2d_transform(
     //   - Translating by the origin offset
     //   - Applying our transform
     //   - Translating by the inverse of the origin offset
-    let transform_origin = &box_styles.transform_origin;
-    let origin_translation = Affine::translate(Vec2 {
-        x: (reference_box.origin.x + transform_origin.horizontal.resolve(reference_box.width()))
-            .px() as f64,
-        y: (reference_box.origin.y + transform_origin.vertical.resolve(reference_box.height())).px()
-            as f64,
-    });
+    let origin_translation = Affine::translate(resolve_transform_origin(box_styles, reference_box));
 
     let mut resolved = Affine::IDENTITY;
 
@@ -152,6 +169,10 @@ pub fn resolve_2d_transform(
 
     if let Some(scale_transform) = scale_transform {
         resolved *= Affine::scale_non_uniform(scale_transform.x, scale_transform.y)
+    }
+
+    if let Some(offset) = offset {
+        resolved *= offset;
     }
 
     if let Some(transform) = transform {

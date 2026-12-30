@@ -502,7 +502,25 @@ impl Node {
         }
     }
 
-    pub fn set_transform(&mut self, scale: f32) -> Option<Affine> {
+    /// The transform of `offset-path` in CSS pixels
+    pub(crate) fn offset_transform(&self, viewport: kurbo::Size) -> Option<Affine> {
+        let style = self.primary_styles()?;
+        let box_styles = style.get_box();
+        if matches!(box_styles.offset_path, OffsetPath::None) {
+            return None;
+        }
+        let containing_block = self.with(self.containing_block()?);
+        let reference_box = crate::stylo_to_kurbo::css_transform_reference_box(
+            self.final_layout(),
+            box_styles.transform_box,
+        );
+        let origin = crate::stylo_to_kurbo::resolve_transform_origin(box_styles, reference_box);
+        crate::motion_path::offset_transform(self, containing_block, origin.to_point(), viewport)
+    }
+
+    /// Compute the transform of the node. `offset` is the part of the `offset` properties, from
+    /// [`Self::offset_transform`].
+    pub(crate) fn set_transform(&mut self, scale: f32, offset: Option<Affine>) -> Option<Affine> {
         let transform = self.primary_styles().and_then(|s| {
             let box_styles = s.get_box();
             let reference_box = crate::stylo_to_kurbo::css_transform_reference_box(
@@ -511,7 +529,12 @@ impl Node {
             );
             // Resolve the transform in CSS pixels, then convert it to device-pixel space
             // (S * T * S^-1): translation components are scaled, linear components are not.
-            crate::resolve_2d_transform(box_styles, reference_box).map(|t| {
+            crate::stylo_to_kurbo::resolve_2d_transform_with_offset(
+                box_styles,
+                reference_box,
+                offset,
+            )
+            .map(|t| {
                 let scale = scale as f64;
                 let [m11, m12, m21, m22, m41, m42] = t.as_coeffs();
                 Affine::new([m11, m12, m21, m22, m41 * scale, m42 * scale])

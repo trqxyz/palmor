@@ -259,7 +259,10 @@ impl BaseDocument {
             return transform.transform_rect_bbox(overflow);
         }
 
-        let transform = self.nodes[node_id].set_transform(scale as f32);
+        let (width, height) = self.viewport.window_size;
+        let viewport = kurbo::Size::new(f64::from(width) / scale, f64::from(height) / scale);
+        let offset = self.nodes[node_id].offset_transform(viewport);
+        let transform = self.nodes[node_id].set_transform(scale as f32, offset);
 
         let w = self.nodes[node_id].final_layout().size.width as f64 * scale;
         let h = self.nodes[node_id].final_layout().size.height as f64 * scale;

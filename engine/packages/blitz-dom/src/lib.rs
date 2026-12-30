@@ -50,7 +50,9 @@ pub fn resolve_style_image(
 /// The DOM implementation.
 ///
 /// This is the primary entry point for this crate.
+mod basic_shape;
 mod document;
+mod motion_path;
 
 /// The nodes themsleves, and their data.
 pub mod node;
@@ -90,6 +92,7 @@ mod tree;
 
 mod url;
 
+pub use basic_shape::basic_shape_to_path;
 pub use cssom::{CssRuleInfo, CssomError};
 pub use resolved_style::{
     css_property_is_supported, parse_transform_matrix, resolved_style_property_names,
