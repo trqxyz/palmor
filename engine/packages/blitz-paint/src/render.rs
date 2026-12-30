@@ -978,6 +978,12 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         }
 
         let element = node.element_data().unwrap();
+        // The border of a table is only around its grid
+        if let blitz_dom::node::SpecialElementData::TableRoot(table) = &element.special_data {
+            let (above, below) = *table.caption_space.borrow();
+            frame.border_box.y0 += above as f64 * scale;
+            frame.border_box.y1 -= below as f64 * scale;
+        }
 
         ElementCx {
             context: self,

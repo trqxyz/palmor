@@ -48,7 +48,6 @@ use self::multicol::{LayoutMulticolContainer, MulticolContainerStyle, compute_mu
 use self::replaced::{
     IntrinsicSizes, ReplacedContext, compute_replaced_layout, is_replaced_element,
 };
-use self::table::TableTreeWrapper;
 
 /// The default object size for replaced elements
 /// (https://drafts.csswg.org/css-images/#default-object-size).
@@ -821,17 +820,10 @@ impl LayoutPassState<'_> {
                     };
                     let context = Arc::clone(context);
 
-                    let mut table_wrapper = TableTreeWrapper {
-                        doc: self,
-                        ctx: context,
-                        style_override: None,
-                    };
-                    table_wrapper.style_override = table_wrapper.auto_layout_style(inputs);
-                    let mut output = compute_grid_layout(&mut table_wrapper, node_id, inputs);
+                    let mut output = self.compute_table_with_captions(&context, node_id, inputs);
 
                     // Absolutely positioned children take no part in the table grid. Their
                     // static position is the top-left of the table's content box.
-                    let context = table_wrapper.ctx;
                     if inputs.run_mode == RunMode::PerformLayout {
                         self.set_table_row_layouts(dom_node_id(node_id), &context);
                     }
@@ -847,7 +839,7 @@ impl LayoutPassState<'_> {
                             .resolve_or_zero(parent_width, resolve_calc_value);
                         let static_position = taffy::Point {
                             x: padding.left + border.left,
-                            y: padding.top + border.top,
+                            y: padding.top + border.top + context.caption_space.borrow().0,
                         }
                         .map(|pos| AxisStaticPosition::from_edge(pos, AxisStaticEdge::Start));
                         let in_flow_count = context.cells.len();

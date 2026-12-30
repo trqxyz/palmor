@@ -16,19 +16,20 @@ use style::values::computed::length_percentage::{
 use style::values::computed::{Length, LengthPercentage};
 use style::values::generics::Optional;
 use style::values::specified::box_::{DisplayInside, DisplayOutside};
+use style::values::specified::table::CaptionSide;
 use style::{
     Atom, computed_values::border_collapse::T as BorderCollapse,
     computed_values::table_layout::T as TableLayout, values::computed::BorderStyle,
 };
 use style_traits::values::specified::AllowedNumericType;
 use taffy::{
-    CalcHandle, DetailedGridInfo, LayoutPartialTree as _, MaybeResolve, ResolveOrZero,
+    CalcHandle, DetailedGridInfo, LayoutPartialTree as _, MaybeResolve, ResolveOrZero, RunMode,
     TrackSizingFunction, style_helpers,
 };
 
-use crate::BaseDocument;
 use crate::layout::LayoutPassState;
 use crate::node::SpecialElementData;
+use crate::{BaseDocument, taffy_node_id};
 
 use super::damage::{CONSTRUCT_BOX, CONSTRUCT_DESCENDENT, CONSTRUCT_FC};
 use super::resolve_calc_value;
@@ -528,6 +529,9 @@ pub struct TableContext {
     /// Absolutely positioned descendants of the table's row groups and rows (and of the
     /// table itself). They take no part in the table grid.
     pub oof_children: Vec<(NodeId, taffy::Position)>,
+    pub captions: Vec<(NodeId, CaptionSide)>,
+    /// The space above and below the grid that the captions take
+    pub caption_space: AtomicRefCell<(f32, f32)>,
     pub rows: Vec<TableRow>,
     pub columns: Vec<TableColumn>,
     pub computed_grid_info: AtomicRefCell<Option<DetailedGridInfo<Atom>>>,
@@ -738,6 +742,7 @@ pub(crate) fn build_table_context(
 ) -> (TableContext, Vec<NodeId>) {
     let mut cells: Vec<TableCell> = Vec::new();
     let mut oof_children: Vec<(NodeId, taffy::Position)> = Vec::new();
+    let mut captions: Vec<(NodeId, CaptionSide)> = Vec::new();
     let mut rows: Vec<TableRow> = Vec::new();
     let mut row = 0u16;
     let mut cursor = ColumnCursor::default();
@@ -817,6 +822,7 @@ pub(crate) fn build_table_context(
                 &mut cursor,
                 &mut cells,
                 &mut oof_children,
+                &mut captions,
                 &mut rows,
                 &mut column_sizes,
                 &mut first_cell_border,
@@ -990,6 +996,7 @@ pub(crate) fn build_table_context(
         .iter()
         .map(|cell| cell.node_id)
         .chain(oof_children.iter().map(|(node_id, _)| *node_id))
+        .chain(captions.iter().map(|(node_id, _)| *node_id))
         .collect();
     let root_node = &mut doc.nodes[table_root_node_id];
     root_node.children = children;
@@ -999,6 +1006,8 @@ pub(crate) fn build_table_context(
             style,
             cells,
             oof_children,
+            captions,
+            caption_space: AtomicRefCell::new((0.0, 0.0)),
             rows,
             columns,
             computed_grid_info: AtomicRefCell::new(None),
@@ -1098,6 +1107,7 @@ fn collect_table_cells(
     cursor: &mut ColumnCursor,
     cells: &mut Vec<TableCell>,
     oof_children: &mut Vec<(NodeId, taffy::Position)>,
+    captions: &mut Vec<(NodeId, CaptionSide)>,
     rows: &mut Vec<TableRow>,
     columns: &mut Vec<TrackSizingFunction>,
     first_cell_border: &mut Option<ServoArc<Border>>,
@@ -1128,6 +1138,16 @@ fn collect_table_cells(
         return;
     }
 
+    if display.outside() == DisplayOutside::TableCaption {
+        let side = node
+            .primary_styles()
+            .unwrap()
+            .get_inherited_table()
+            .caption_side;
+        captions.push((node_id, side));
+        return;
+    }
+
     match display.inside() {
         DisplayInside::TableRowGroup
         | DisplayInside::TableHeaderGroup
@@ -1148,6 +1168,7 @@ fn collect_table_cells(
                     cursor,
                     cells,
                     oof_children,
+                    captions,
                     rows,
                     columns,
                     first_cell_border,
@@ -1189,6 +1210,7 @@ fn collect_table_cells(
                     cursor,
                     cells,
                     oof_children,
+                    captions,
                     rows,
                     columns,
                     first_cell_border,
@@ -1343,11 +1365,7 @@ fn collect_table_cells(
         | DisplayInside::RubyTextContainer
         | DisplayInside::WebkitBox => {
             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
-            // Probably a table caption: ignore
-            // println!(
-            //     "Warning: ignoring non-table typed descendent of table ({:?})",
-            //     display.inside()
-            // );
+            // TODO: wrap in an anonymous cell
         }
         DisplayInside::TableColumnGroup | DisplayInside::TableColumn | DisplayInside::Table => {
             node.remove_damage(CONSTRUCT_DESCENDENT | CONSTRUCT_FC | CONSTRUCT_BOX);
@@ -1449,6 +1467,151 @@ impl BaseDocument {
             Some(SpecialElementData::TableRoot(table)) => table.cell_outset(),
             _ => taffy::Size::ZERO,
         }
+    }
+}
+
+impl LayoutPassState<'_> {
+    /// Lay out the grid of a table and its captions, which are above and below it. Unlike in the
+    /// box model of CSS, the box of the table includes its captions, as `getBoundingClientRect`
+    /// reports it. The border and the background are only around the grid.
+    pub(crate) fn compute_table_with_captions(
+        &mut self,
+        table: &Arc<TableContext>,
+        node_id: taffy::NodeId,
+        inputs: taffy::LayoutInput,
+    ) -> taffy::LayoutOutput {
+        let compute_grid = |doc: &mut Self, inputs: taffy::LayoutInput| {
+            let mut wrapper = TableTreeWrapper {
+                doc,
+                ctx: Arc::clone(table),
+                style_override: None,
+            };
+            wrapper.style_override = wrapper.auto_layout_style(inputs);
+            taffy::compute_grid_layout(&mut wrapper, node_id, inputs)
+        };
+        if table.captions.is_empty() {
+            return compute_grid(self, inputs);
+        }
+
+        let margin_of = |doc: &Self, id: NodeId| {
+            let style = doc.nodes[id].layout_style();
+            taffy::CoreStyle::margin(&style)
+                .resolve_or_zero(inputs.parent_size.width, resolve_calc_value)
+        };
+        let caption_inputs = |width: Option<f32>, available_width, run_mode| taffy::LayoutInput {
+            run_mode,
+            axis: taffy::RequestedAxis::Both,
+            known_dimensions: taffy::Size {
+                width,
+                height: None,
+            },
+            available_space: taffy::Size {
+                width: available_width,
+                height: taffy::AvailableSpace::MaxContent,
+            },
+            ..inputs
+        };
+
+        // The table is at least as wide as the longest word of its captions
+        let mut min_width = 0.0f32;
+        for (id, _) in &table.captions {
+            let margin = margin_of(self, *id);
+            let input = caption_inputs(
+                None,
+                taffy::AvailableSpace::MinContent,
+                RunMode::ComputeSize,
+            );
+            let size = self.compute_child_layout(taffy_node_id(*id), input).size;
+            min_width = min_width.max(size.width + margin.left + margin.right);
+        }
+        let mut grid_inputs = taffy::LayoutInput {
+            run_mode: RunMode::ComputeSize,
+            axis: taffy::RequestedAxis::Both,
+            ..inputs
+        };
+        let mut width = compute_grid(self, grid_inputs).size.width;
+        if width < min_width {
+            width = min_width;
+            grid_inputs.known_dimensions.width = Some(width);
+        }
+
+        let mut space = (0.0, 0.0);
+        let mut layouts = Vec::with_capacity(table.captions.len());
+        for (index, (id, side)) in table.captions.iter().enumerate() {
+            let margin = margin_of(self, *id);
+            let caption_width = (width - margin.left - margin.right).max(0.0);
+            let input = caption_inputs(
+                Some(caption_width),
+                taffy::AvailableSpace::Definite(caption_width),
+                inputs.run_mode,
+            );
+            let mut output = self.compute_child_layout(taffy_node_id(*id), input);
+            let space = match side {
+                CaptionSide::Top => &mut space.0,
+                CaptionSide::Bottom => &mut space.1,
+            };
+            let candidates = output.oof_candidates.take();
+            let position = (*space + margin.top, output.size);
+            layouts.push((*id, *side, index, margin, position, candidates));
+            *space += margin.top + output.size.height + margin.bottom;
+        }
+
+        grid_inputs.run_mode = inputs.run_mode;
+        grid_inputs.axis = inputs.axis;
+        if let Some(height) = &mut grid_inputs.known_dimensions.height {
+            *height = (*height - space.0 - space.1).max(0.0);
+        }
+        let mut output = compute_grid(self, grid_inputs);
+        let grid_height = output.size.height;
+        output.size.height += space.0 + space.1;
+        for baseline in [&mut output.baselines.first, &mut output.baselines.last] {
+            *baseline = baseline.map(|baseline| baseline + space.0);
+        }
+        if inputs.run_mode != RunMode::PerformLayout {
+            return output;
+        }
+
+        *table.caption_space.borrow_mut() = space;
+        if let Some(grid) = &mut *table.computed_grid_info.borrow_mut() {
+            for track in &mut grid.rows.positions {
+                track.start += space.0;
+                track.end += space.0;
+            }
+        }
+        for cell in &table.cells {
+            let layout = self.nodes[cell.node_id].unrounded_layout_mut();
+            layout.location.y += space.0;
+        }
+        output
+            .oof_candidates
+            .translate(taffy::Point { x: 0.0, y: space.0 });
+        for (id, side, index, margin, (y, size), mut candidates) in layouts {
+            let node = &self.nodes[id];
+            let style = node.layout_style();
+            let basis = Some(width);
+            let border =
+                taffy::CoreStyle::border(&style).resolve_or_zero(basis, resolve_calc_value);
+            let padding =
+                taffy::CoreStyle::padding(&style).resolve_or_zero(basis, resolve_calc_value);
+            let start = match side {
+                CaptionSide::Top => 0.0,
+                CaptionSide::Bottom => space.0 + grid_height,
+            };
+            drop(style);
+            let layout = self.nodes[id].unrounded_layout_mut();
+            layout.order = (table.cells.len() + index) as u32;
+            layout.location = taffy::Point {
+                x: margin.left,
+                y: start + y,
+            };
+            layout.size = size;
+            layout.border = border;
+            layout.padding = padding;
+            layout.margin = margin;
+            candidates.translate(layout.location);
+            output.oof_candidates.append(&mut candidates);
+        }
+        output
     }
 }
 
