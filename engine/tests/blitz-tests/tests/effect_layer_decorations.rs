@@ -231,3 +231,24 @@ fn opacity_layer_is_not_larger_than_needed() {
         .collect();
     assert_eq!(clips, ["M-1.5,-1.5 L21.5,-1.5 L21.5,21.5 L-1.5,21.5 Z"]);
 }
+
+/// A long text finds the borders of its elements with an index, a short one without
+#[test]
+fn inline_borders_look_the_same_in_long_texts() {
+    let render = |more: usize| {
+        let html = format!(
+            "<body style='margin:0;background:#fff'><style>a{{border:2px solid red;padding:0 3px;margin:0 2px}}u{{display:inline-block;width:9px;height:9px;background:lime}}</style>\
+             <div style='width:120px;font:12px sans-serif'>a<a>b<a>c</a></a><a><u></u></a> <a dir=rtl>d<u></u></a><u></u><br><br><br><br><br><br><br><br>{}</div>",
+            "<a><u></u></a> ".repeat(more)
+        );
+        let mut document = doc(&html, 1.0);
+        render_to_buffer::<VelloCpuImageRenderer, _>(
+            |scene| paint_scene(scene, &mut document, 1.0, CANVAS, CANVAS, 0, 0),
+            CANVAS,
+            60,
+        )
+    };
+    let short = render(0);
+    assert!(short.chunks(4).any(|p| p[0] > 250 && p[1] < 5));
+    assert!(short == render(40));
+}

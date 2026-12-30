@@ -44,7 +44,21 @@ pub struct TextLayout {
     pub offset_map: TextOffsetMap,
     /// The inline elements that have a margin, border or padding on their left or right
     pub(crate) inline_edges: Vec<InlineEdges>,
+    /// Finds `inline_edges` and `boxes` in texts that have many of them
+    lookup: Option<Box<Lookup>>,
 }
+
+/// Indices of [`TextLayout::inline_edges`] and [`TextLayout::boxes`] in the order of what they are
+/// looked up by.
+#[derive(Clone, Debug)]
+struct Lookup {
+    edges_by_start: Vec<u32>,
+    edges_by_end: Vec<u32>,
+    boxes_by_node: Vec<u32>,
+}
+
+/// Fewer edges and boxes than this are found as fast by looking at all of them
+const LOOKUP_MIN: usize = 16;
 
 /// The space an inline element takes up before and after its content, in device pixels
 #[derive(Clone, Debug)]
@@ -63,6 +77,82 @@ pub(crate) struct InlineEdges {
 }
 
 impl TextLayout {
+    /// To be called when `inline_edges` and `boxes` have been filled
+    pub(crate) fn build_lookup(&mut self) {
+        self.lookup = (self.inline_edges.len().max(self.boxes.len()) > LOOKUP_MIN).then(|| {
+            let edges = &self.inline_edges;
+            let mut edges_by_start: Vec<u32> = (0..edges.len() as u32).collect();
+            let mut edges_by_end = edges_by_start.clone();
+            let mut boxes_by_node: Vec<u32> = (0..self.boxes.len() as u32).collect();
+            edges_by_start.sort_by_key(|i| edges[*i as usize].text.start);
+            edges_by_end.sort_by_key(|i| edges[*i as usize].text.end);
+            boxes_by_node.sort_by_key(|i| self.boxes[*i as usize].node_id);
+            Box::new(Lookup {
+                edges_by_start,
+                edges_by_end,
+                boxes_by_node,
+            })
+        });
+    }
+
+    /// Calls `f` for the elements that start where `text` starts or end where it ends, with which
+    /// of the two they do.
+    fn for_edges_at(
+        &self,
+        text: &std::ops::Range<usize>,
+        mut f: impl FnMut(&InlineEdges, [bool; 2]),
+    ) {
+        let mut visit = |edges: &InlineEdges, skip_starting: bool| {
+            let at = [edges.text.start == text.start, edges.text.end == text.end];
+            if at != [false; 2] && !(skip_starting && at[0]) {
+                f(edges, at);
+            }
+        };
+        let Some(lookup) = &self.lookup else {
+            for edges in &self.inline_edges {
+                visit(edges, false);
+            }
+            return;
+        };
+        let edge = |i: &u32| &self.inline_edges[*i as usize];
+        let first = lookup
+            .edges_by_start
+            .partition_point(|i| edge(i).text.start < text.start);
+        for edges in lookup.edges_by_start[first..].iter().map(edge) {
+            if edges.text.start != text.start {
+                break;
+            }
+            visit(edges, false);
+        }
+        let first = lookup
+            .edges_by_end
+            .partition_point(|i| edge(i).text.end < text.end);
+        for edges in lookup.edges_by_end[first..].iter().map(edge) {
+            if edges.text.end != text.end {
+                break;
+            }
+            visit(edges, true);
+        }
+    }
+
+    fn inline_box(&self, node_id: NodeId) -> Option<&InlineLayoutBox> {
+        let Some(lookup) = &self.lookup else {
+            return self
+                .boxes
+                .iter()
+                .find(|inline_box| inline_box.node_id == node_id);
+        };
+        let inline_box = |i: &u32| &self.boxes[*i as usize];
+        let first = lookup
+            .boxes_by_node
+            .partition_point(|i| inline_box(i).node_id < node_id);
+        lookup
+            .boxes_by_node
+            .get(first)
+            .map(inline_box)
+            .filter(|found| found.node_id == node_id)
+    }
+
     /// How far the border box of the inline element `target` is inside of the left and right end
     /// of a run of its text. A run includes the space of the elements that start or end with it:
     /// that of the ancestors of `target`, and its own margin, are outside of its border box.
@@ -74,14 +164,10 @@ impl TextLayout {
         is_rtl: bool,
     ) -> [f32; 2] {
         let mut insets = [0.0; 2];
-        for edges in &self.inline_edges {
-            let at = [edges.text.start == text.start, edges.text.end == text.end];
-            if at == [false; 2] {
-                continue;
-            }
+        self.for_edges_at(&text, |edges, at| {
             let is_own = edges.node_id == target;
             if !is_own && !is_inside(nodes, target, edges.node_id) {
-                continue;
+                return;
             }
             for side in 0..2 {
                 if at[side] {
@@ -91,7 +177,7 @@ impl TextLayout {
                     }
                 }
             }
-        }
+        });
         if is_rtl {
             insets.reverse();
         }
@@ -145,20 +231,17 @@ impl TextLayout {
     /// elements that start or end with it.
     pub fn space_around_box(&self, node_id: NodeId) -> ([f32; 2], std::ops::Range<usize>) {
         let index = self
-            .boxes
-            .iter()
-            .find(|inline_box| inline_box.node_id == node_id)
+            .inline_box(node_id)
             .map_or(0, |inline_box| inline_box.text_index);
         let text = index..index + '\u{FFFC}'.len_utf8();
         let mut space = [0.0; 2];
-        for edges in &self.inline_edges {
-            if edges.text.start == text.start {
-                space[0] += edges.margin[0] + edges.frame[0];
+        self.for_edges_at(&text, |edges, at| {
+            for side in 0..2 {
+                if at[side] {
+                    space[side] += edges.margin[side] + edges.frame[side];
+                }
             }
-            if edges.text.end == text.end {
-                space[1] += edges.margin[1] + edges.frame[1];
-            }
-        }
+        });
         (space, text)
     }
 
