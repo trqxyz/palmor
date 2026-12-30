@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use url::Url;
 
 /// What the UI may reach outside of the app. Everything is denied by default.
@@ -11,6 +12,9 @@ pub struct Permissions {
     write: Vec<PathBuf>,
     programs: Vec<String>,
     links: bool,
+    notifications: bool,
+    /// Files that the user has chosen in a dialog. Shared by all clones.
+    chosen: Arc<Mutex<Vec<PathBuf>>>,
 }
 
 impl Permissions {
@@ -43,6 +47,31 @@ impl Permissions {
     pub fn open_links(mut self) -> Self {
         self.links = true;
         self
+    }
+
+    /// Allow showing notifications of the desktop
+    pub fn notifications(mut self) -> Self {
+        self.notifications = true;
+        self
+    }
+
+    /// Choosing a file in the system's dialog allows reading and writing it
+    pub(crate) fn choose(&self, path: &Path) {
+        // A new file does not exist yet, its folder does
+        let real = path.canonicalize().or_else(|_| {
+            let parent = path.parent().unwrap_or(Path::new("/")).canonicalize()?;
+            Ok::<_, std::io::Error>(parent.join(path.file_name().unwrap_or_default()))
+        });
+        if let Ok(real) = real {
+            self.chosen.lock().unwrap().push(real);
+        }
+    }
+
+    pub(crate) fn check_notifications(&self) -> Result<(), String> {
+        if self.notifications {
+            return Ok(());
+        }
+        Err("notifications are not allowed: add Permissions::notifications()".into())
     }
 
     pub(crate) fn check_url(&self, url: &Url) -> Result<(), String> {
@@ -111,6 +140,12 @@ impl Permissions {
             .iter()
             .filter_map(|dir| dir.canonicalize().ok())
             .any(|dir| real.starts_with(dir))
+            || self
+                .chosen
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|p| real.starts_with(p))
         {
             return Ok(real);
         }

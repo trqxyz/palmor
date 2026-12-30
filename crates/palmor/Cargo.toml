@@ -28,7 +28,7 @@ frame-times = []
 style = { version = "0.26", package = "stylo" }
 palmor-macros = { path = "../palmor-macros" }
 palmor-js = { path = "../palmor-js", optional = true }
-blitz-dom = { workspace = true, features = ["svg", "woff", "system-fonts", "floats", "text-transform-icu"] }
+blitz-dom = { workspace = true, features = ["svg", "woff", "system-fonts", "floats", "text-transform-icu", "file-input"] }
 blitz-html = { workspace = true }
 blitz-paint = { workspace = true, features = ["svg", "scrollbars"] }
 blitz-shell = { workspace = true, features = ["winit"] }
@@ -38,6 +38,8 @@ anyrender_vello_cpu = { version = "0.20", optional = true, default-features = fa
 anyrender_vello_gpu = { version = "0.13", optional = true }
 winit-core = "=0.31.0-beta.5"
 dpi = "0.1.2"
+kurbo = "0.13"
+png = "0.18"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 data-url = "0.3"
@@ -45,10 +47,17 @@ pollster = "1"
 url = "2.5"
 ureq = { version = "2.12", optional = true, default-features = false, features = ["tls"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+winit-wayland = "=0.31.0-beta.5"
+
 [dev-dependencies]
 blitz-test-harness = { path = "../../engine/packages/blitz-test-harness" }
 keyboard-types = "0.8"
 
 [[test]]
 name = "app"
+required-features = ["js", "testing"]
+
+[[test]]
+name = "desktop"
 required-features = ["js", "testing"]

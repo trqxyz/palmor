@@ -286,13 +286,19 @@ tag("HTMLButtonElement", "button", { get type() { const t = this.getAttribute("t
 mixin(g.HTMLButtonElement, formOf); mixin(g.HTMLButtonElement, validity);
 tag("HTMLInputElement", "input", {
     get type() { return (this.getAttribute("type") || "text").toLowerCase(); }, set type(v) { this.setAttribute("type", v); },
-    get value() { const v = n.value(this.$); return v === "" && /^(checkbox|radio)$/.test(this.type) && !this.hasAttribute("value") ? "on" : v; }, set value(v) { n.setValue(this.$, v == null ? "" : String(v)); },
+    get value() { if (this.type === "file") { const f = this.files[0]; return f ? "C:\\fakepath\\" + f.name : ""; } const v = n.value(this.$); return v === "" && /^(checkbox|radio)$/.test(this.type) && !this.hasAttribute("value") ? "on" : v; }, set value(v) { n.setValue(this.$, v == null ? "" : String(v)); },
     get valueAsNumber() { return this.value === "" ? NaN : Number(this.value); }, set valueAsNumber(v) { this.value = v; },
     get checked() { return n.checked(this.$); }, set checked(v) { n.setChecked(this.$, !!v); },
     get indeterminate() { return n.indeterminate(this.$); }, set indeterminate(v) { n.setIndeterminate(this.$, !!v); },
     get defaultValue() { return this.getAttribute("value") ?? ""; }, set defaultValue(v) { const cur = n.value(this.$), dirty = cur !== this.defaultValue; this.setAttribute("value", v); if (dirty) n.setValue(this.$, cur); },
     get defaultChecked() { return this.hasAttribute("checked"); }, set defaultChecked(v) { const c = this.checked; this.toggleAttribute("checked", !!v); n.setChecked(this.$, c); },
-    get files() { return this.type === "file" ? [] : null; },
+    get files() {
+        if (this.type !== "file") return null;
+        const now = n.files(this.$), key = JSON.stringify(now);
+        // The same files are the same objects
+        if (!this.$files || this.$files[0] !== key) this.$files = [key, new FileList(now.map(([path, size, lastModified]) => File.$chosen(path, size, lastModified)))];
+        return this.$files[1];
+    },
 }, { str: ["name", "placeholder", "min", "max", "step", "pattern", "accept", "autocomplete", "src", "alt"], bool: ["disabled", "required", "readOnly", "multiple"], num: [["maxLength", -1], ["minLength", -1], ["size", 20]] });
 tag("HTMLTextAreaElement", "textarea", {
     get type() { return "textarea"; },

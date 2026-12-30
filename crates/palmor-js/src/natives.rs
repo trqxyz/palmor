@@ -869,8 +869,28 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
                 None => attr(&doc, id.0, "value").unwrap_or_default(),
             }
         };
+        // Path, size and time of change of the files in a file input
+        files = |s, id: Id| {
+            let doc = s.doc.borrow();
+            let about = doc.files(id.0).iter().map(|path| {
+                let meta = path.metadata().ok();
+                let time = meta.as_ref().and_then(|m| m.modified().ok());
+                let time = time.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok());
+                let size = meta.map_or(0, |m| m.len());
+                (path.to_string_lossy().into_owned(), size as f64, time.map_or(0.0, |t| t.as_millis() as f64))
+            });
+            about.map(List).collect::<Vec<_>>()
+        };
+        readFile = |s, ctx: Ctx<'js>, path: String| match s.host.read_file(path.as_ref()) {
+            Ok(bytes) => ArrayBuffer::new(ctx, bytes),
+            Err(error) => Err(rquickjs::Exception::throw_message(&ctx, &error)),
+        };
         setValue = |s, id: Id, value: String| {
             let mut doc = s.doc.borrow_mut();
+            if doc.get_node(id.0).and_then(|n| n.element_data()).is_some_and(|e| e.is_file_input()) {
+                // A script can only empty it
+                return doc.clear_files(id.0);
+            }
             set_value(&mut doc, id.0, &value);
             if doc.get_node(id.0).and_then(|n| n.element_data()).is_some_and(|e| e.text_input_data().is_none()) {
                 s.caret_at_end.borrow_mut().insert(id.0);

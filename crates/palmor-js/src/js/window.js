@@ -331,10 +331,40 @@ class Blob {
     async text() { return new TextDecoder().decode(this.$b); } async arrayBuffer() { return this.$b.slice().buffer; } async bytes() { return this.$b.slice(); }
     slice(a, b, type) { return new Blob([this.$b.slice(a, b)], { type }); }
 }
-class File extends Blob { constructor(parts, name, o = {}) { super(parts, o); this.name = name; this.lastModified = o.lastModified ?? Date.now(); } }
+class File extends Blob {
+    constructor(parts, name, o = {}) { super(parts, o); this.name = String(name); this.lastModified = o.lastModified ?? Date.now(); this.webkitRelativePath = ""; }
+    // A file on disk, read when it is needed. `path` is an addition of palmor.
+    static $chosen(path, size, lastModified) {
+        const name = path.slice(path.lastIndexOf("/") + 1), f = new File([], name, { lastModified, type: MIME[name.slice(name.lastIndexOf(".") + 1).toLowerCase()] ?? "" });
+        let data; const load = async () => (data ??= new Uint8Array(await g.__palmor.fs.readBytes(path)));
+        Object.defineProperties(f, {
+            path: { value: path, enumerable: true }, size: { get: () => data?.length ?? size },
+            $b: { get: () => (data ??= new Uint8Array(n.readFile(path))) },
+            text: { value: async () => new TextDecoder().decode(await load()) }, bytes: { value: async () => (await load()).slice() }, arrayBuffer: { value: async () => (await load()).slice().buffer },
+        });
+        return f;
+    }
+}
+const MIME = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml", bmp: "image/bmp", avif: "image/avif", ico: "image/x-icon", txt: "text/plain", csv: "text/csv", html: "text/html", htm: "text/html", css: "text/css", js: "text/javascript", mjs: "text/javascript", md: "text/markdown", xml: "text/xml", json: "application/json", pdf: "application/pdf", zip: "application/zip", mp3: "audio/mpeg", ogg: "audio/ogg", opus: "audio/ogg", flac: "audio/flac", wav: "audio/wav", m4a: "audio/mp4", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" };
+class FileList extends Array { static get [Symbol.species]() { return Array; } constructor(files = []) { super(); files.forEach((f, i) => (this[i] = f)); } item(i) { return this[i] ?? null; } }
+class FileReader extends EventTarget {
+    readyState = 0; result = null; error = null; #run = 0;
+    #read(blob, convert) {
+        if (this.readyState === 1) throw new DOMException("The object is already busy reading Blobs.", "InvalidStateError");
+        this.readyState = 1; this.result = null; this.error = null; const run = ++this.#run;
+        const send = (type) => this.dispatchEvent(new ProgressEvent(type, { lengthComputable: true, loaded: this.result === null ? 0 : blob.size, total: blob.size }));
+        queueMicrotask(() => run === this.#run && send("loadstart"));
+        blob.bytes().then((b) => { this.result = convert(b); }, (e) => { this.error = e; }).then(() => { if (run !== this.#run) return; this.readyState = 2; if (!this.error) send("progress"); send(this.error ? "error" : "load"); send("loadend"); });
+    }
+    readAsText(b, label) { this.#read(b, (x) => new TextDecoder(label).decode(x)); } readAsArrayBuffer(b) { this.#read(b, (x) => x.buffer); }
+    readAsDataURL(b) { this.#read(b, (x) => n.blobUrl(b.type || "application/octet-stream", x.buffer)); } readAsBinaryString(b) { this.#read(b, (x) => { let s = ""; for (const c of x) s += String.fromCharCode(c); return s; }); }
+    abort() { if (this.readyState !== 1) return; this.#run++; this.readyState = 2; this.result = null; this.dispatchEvent(new ProgressEvent("abort")); this.dispatchEvent(new ProgressEvent("loadend")); }
+}
+for (const [i, k] of ["EMPTY", "LOADING", "DONE"].entries()) FileReader[k] = FileReader.prototype[k] = i;
+defineHandlers(FileReader.prototype, ["loadstart", "progress", "load", "abort", "error", "loadend"]);
 class FormData {
     #e = [];
-    constructor(form) { if (form) for (const e of form.elements) if (e.name && !e.disabled && !(/^(checkbox|radio)$/.test(e.type) && !e.checked) && !/^(submit|button|reset|file)$/.test(e.type)) this.append(e.name, e.value); }
+    constructor(form) { if (form) for (const e of form.elements) if (e.name && !e.disabled && !(/^(checkbox|radio)$/.test(e.type) && !e.checked) && !/^(submit|button|reset)$/.test(e.type)) { if (e.type === "file") for (const f of e.files.length ? e.files : [new File([], "", { type: "application/octet-stream" })]) this.append(e.name, f); else this.append(e.name, e.value); } }
     append(k, v) { this.#e.push([String(k), v instanceof Blob ? v : String(v)]); } set(k, v) { this.delete(k); this.append(k, v); } delete(k) { this.#e = this.#e.filter((e) => e[0] !== k); }
     get(k) { return this.#e.find((e) => e[0] === k)?.[1] ?? null; } getAll(k) { return this.#e.filter((e) => e[0] === k).map((e) => e[1]); } has(k) { return this.#e.some((e) => e[0] === k); }
     forEach(f) { this.#e.forEach(([k, v]) => f(v, k, this)); } entries() { return this.#e.values(); } keys() { return this.#e.map((e) => e[0]).values(); } values() { return this.#e.map((e) => e[1]).values(); } [Symbol.iterator]() { return this.entries(); }
@@ -355,7 +385,7 @@ class Response {
     clone() { return new Response(this.$b, this); } static json(v, o) { return new Response(JSON.stringify(v), { ...o, headers: { "content-type": "application/json", ...o?.headers } }); } static error() { return new Response(null, { status: 0 }); }
 }
 class Request { constructor(url, o = {}) { const r = url instanceof Request ? url : null; this.url = r ? r.url : new URL(url, location.href).href; this.method = (o.method ?? r?.method ?? "GET").toUpperCase(); this.headers = new Headers(o.headers ?? r?.headers); this.body = o.body ?? r?.body ?? null; this.signal = o.signal ?? r?.signal ?? null; } }
-Object.assign(g, { Blob, File, FormData, Headers, Response, Request });
+Object.assign(g, { Blob, File, FileList, FileReader, FormData, Headers, Response, Request });
 
 // ---- Calls into Rust: every pending call is a promise keyed by a number ------------------------
 const calls = new Map();
@@ -383,6 +413,11 @@ g.__palmor = {
         readText: async (path) => new TextDecoder().decode(await g.__palmor.invoke("palmor:read", { path })),
         write: (path, data) => g.__palmor.invoke("palmor:write", { path, data: typeof data === "string" ? new TextEncoder().encode(data) : data }),
     },
+    dialog: {
+        open: (options = {}) => g.__palmor.invoke("palmor:open", options),
+        save: async (options = {}) => (await g.__palmor.invoke("palmor:save", options))[0] ?? null,
+    },
+    notify: (title, body = "") => g.__palmor.invoke("palmor:notify", { title: String(title), body: String(body) }),
     run: (program, args = []) => g.__palmor.invoke("palmor:run", { program, args }),
     emit: (name, payload = null) => n.emit(String(name), payload),
     appWindow: { setTitle: (t) => n.setTitle(String(t)), minimize: () => n.window("minimize"), toggleMaximize: () => n.window("maximize"), close: () => n.window("close"), startDragging: () => n.window("drag"), setDecorations: (v) => n.window(v ? "decorate" : "undecorate") },

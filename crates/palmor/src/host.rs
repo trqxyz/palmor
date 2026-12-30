@@ -29,11 +29,55 @@ impl From<Reply> for palmor_js::Reply {
     }
 }
 
+/// The options that JavaScript gives to `dialog.open` and `dialog.save`
+#[derive(Default, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct DialogOptions {
+    title: String,
+    name: Option<String>,
+    folder: Option<String>,
+    /// `{ Pictures: ["png", "jpg"] }`
+    filters: serde_json::Map<String, serde_json::Value>,
+    multiple: bool,
+    directory: bool,
+}
+
+fn dialog(
+    command: &str,
+    options: serde_json::Map<String, serde_json::Value>,
+) -> Result<Vec<std::path::PathBuf>, String> {
+    let options: DialogOptions =
+        serde_json::from_value(options.into()).map_err(|e| format!("dialog: {e}"))?;
+    let mut dialog = crate::FileDialog::new().title(&options.title);
+    if let Some(name) = &options.name {
+        dialog = dialog.name(name);
+    }
+    if let Some(folder) = options.folder {
+        dialog = dialog.folder(folder);
+    }
+    for (name, extensions) in options.filters {
+        let extensions: Vec<String> = serde_json::from_value(extensions)
+            .map_err(|e| format!("dialog: the filter {name:?}: {e}"))?;
+        dialog = dialog.filter(&name, &extensions);
+    }
+    if options.multiple {
+        dialog = dialog.multiple();
+    }
+    if options.directory {
+        dialog = dialog.directory();
+    }
+    if command == "palmor:save" {
+        return Ok(dialog.save()?.into_iter().collect());
+    }
+    dialog.open()
+}
+
 /// File and process access behind [`Permissions`](crate::Permissions). Runs on a worker.
 fn builtin(
     command: &str,
     mut args: Args,
     core: &crate::Permissions,
+    app: &str,
 ) -> Option<Result<palmor_js::Reply, String>> {
     let mut text = |key: &str| match args.data.remove(key) {
         Some(serde_json::Value::String(s)) => Ok(s),
@@ -56,6 +100,14 @@ fn builtin(
             std::fs::write(real, data)
                 .map(|()| palmor_js::Reply::Json(().into()))
                 .map_err(|e| format!("{path}: {e}"))
+        }),
+        "palmor:notify" => core.check_notifications().and_then(|()| {
+            crate::notify(app, &text("title")?, &text("body")?)?;
+            Ok(palmor_js::Reply::Json(().into()))
+        }),
+        "palmor:open" | "palmor:save" => dialog(command, args.data).map(|paths| {
+            paths.iter().for_each(|path| core.choose(path));
+            palmor_js::Reply::Json(paths.iter().map(|p| p.to_string_lossy()).collect())
         }),
         "palmor:run" => text("program").and_then(|program| {
             core.check_program(&program)?;
@@ -98,8 +150,9 @@ impl Host for AppHost {
         let page = self.page;
         if name.starts_with("palmor:") {
             let (name, permissions) = (name.to_string(), self.core.permissions.clone());
+            let app = self.core.id.clone();
             self.core.pool.spawn(move || {
-                let result = builtin(&name, args, &permissions);
+                let result = builtin(&name, args, &permissions, &app);
                 let result = result.unwrap_or_else(|| Err(format!("unknown command {name:?}")));
                 handle.send(Message::Settle { page, call, result });
             });
@@ -195,6 +248,11 @@ impl Host for AppHost {
     fn fetch(&self, _: u32, request: FetchRequest) -> Result<(), String> {
         self.core.permissions.check_url(&request.url)?;
         Err("network access needs the `http` feature of palmor".into())
+    }
+
+    fn read_file(&self, path: &Path) -> Result<Vec<u8>, String> {
+        let real = self.core.permissions.check_read(path)?;
+        std::fs::read(real).map_err(|e| format!("{}: {e}", path.display()))
     }
 
     fn storage_load(&self) -> Vec<(String, String)> {

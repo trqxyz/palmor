@@ -160,8 +160,7 @@ To repeat the measurements: `bench/run.sh`. The raw data is in [`bench/results`]
 
 ## Limits
 
-- Tested only on Linux with Wayland. Windows and macOS have not been tried.
-- No Canvas 2D, WebGL, video, audio, Shadow DOM, Web Workers, 3D transforms or file inputs. Full list (in Russian): [docs/COMPAT.md](docs/COMPAT.md).
+- No Canvas 2D, WebGL, video, audio, Shadow DOM, Web Workers, or 3D transforms. Full list (in Russian): [docs/COMPAT.md](docs/COMPAT.md).
 - Some pages look slightly different than in Chromium: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) (in Russian).
 - Bundle npm packages into one file, for example with Vite or esbuild.
 - Large tables with every row in the page are heavy: 10,000 rows take more than 200 MB. Use `list` for them.

@@ -2,12 +2,14 @@ use crate::assets::{Assets, fingerprint};
 use crate::command::Command;
 use crate::core::{AppHandle, Core, EventRule, Message};
 use crate::cx::Cx;
+use crate::desktop::{Instance, Theme, claim};
 use crate::document::{Clock, PalmorDocument};
 use crate::permissions::Permissions;
 use crate::pool::Pool;
 use blitz_shell::{
     BlitzApplication, BlitzShellProxy, View, WindowConfig, create_default_event_loop,
 };
+use blitz_traits::shell::ColorScheme;
 use serde_json::Value;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -18,16 +20,26 @@ use winit_core::event::WindowEvent;
 use winit_core::event_loop::{ActiveEventLoop, ControlFlow};
 use winit_core::window::{WindowAttributes, WindowId};
 
+#[cfg(all(debug_assertions, feature = "cpu", not(feature = "gpu")))]
+use anyrender_vello_cpu::VelloCpuImageRenderer as ImageRenderer;
 #[cfg(all(feature = "cpu", not(feature = "gpu")))]
 use anyrender_vello_cpu::VelloCpuWindowRenderer as Renderer;
+#[cfg(all(debug_assertions, feature = "gpu"))]
+use anyrender_vello_gpu::VelloGpuImageRenderer as ImageRenderer;
 #[cfg(feature = "gpu")]
 use anyrender_vello_gpu::VelloGpuWindowRenderer as Renderer;
 #[cfg(not(any(feature = "cpu", feature = "gpu")))]
 compile_error!("enable the `cpu` or the `gpu` feature of palmor");
 
 /// Why the app could not run
-#[derive(Debug)]
 pub struct Error(String);
+
+/// `main` prints errors this way, so it is the plain text
+impl std::fmt::Debug for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
 
 impl std::fmt::Display for Error {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -45,6 +57,7 @@ pub struct Window {
     resizable: bool,
     decorations: bool,
     transparent: bool,
+    remember_size: bool,
 }
 
 impl Default for Window {
@@ -56,6 +69,7 @@ impl Default for Window {
             resizable: true,
             decorations: true,
             transparent: false,
+            remember_size: false,
         }
     }
 }
@@ -86,6 +100,12 @@ impl Window {
     }
     pub fn transparent(mut self, transparent: bool) -> Self {
         self.transparent = transparent;
+        self
+    }
+    /// Open with the size that the window had when it was closed. [`size`](Self::size) is for
+    /// the first time.
+    pub fn remember_size(mut self) -> Self {
+        self.remember_size = true;
         self
     }
 }
@@ -119,6 +139,8 @@ impl App {
             rules: RefCell::default(),
             listeners: RefCell::default(),
             ready: RefCell::default(),
+            opened: None,
+            theme: Cell::new(ColorScheme::Light),
             timers: RefCell::default(),
             page: Cell::new(0),
             reload: Cell::new(false),
@@ -202,6 +224,13 @@ impl App {
         self
     }
 
+    /// Run only one copy of the app. Starting it again brings the window back and calls `f`
+    /// with the arguments of the new copy, like the files to open.
+    pub fn single_instance(mut self, f: impl Fn(&Cx, Vec<String>) + 'static) -> Self {
+        self.core.opened = Some(Box::new(f));
+        self
+    }
+
     /// What JavaScript may reach outside of the app. Nothing by default.
     pub fn permissions(mut self, permissions: Permissions) -> Self {
         self.core.permissions = permissions;
@@ -225,15 +254,40 @@ impl App {
 
     /// Open the window. Returns when it is closed.
     pub fn run(self) -> Result<(), Error> {
+        #[cfg(debug_assertions)]
+        if let Some(picture) = std::env::var_os("PALMOR_CHECK") {
+            return check(self, &picture);
+        }
         let started = Instant::now();
         let core = Rc::new(self.core);
+        let _instance = core.opened.is_some().then(|| {
+            let handle = core.handle.clone();
+            claim(&core.id, move |args| handle.send(Message::Opened(args)))
+        });
+        if matches!(_instance, Some(Instance::Other)) {
+            return Ok(());
+        }
+        let handle = core.handle.clone();
+        let theme = Theme::watch(move |scheme| handle.send(Message::Theme(scheme)));
         core.load_storage();
-        let window = self.window;
+        let mut window = self.window;
+        let mut maximized = false;
+        let size_file = core.data_dir().filter(|_| window.remember_size);
+        let size_file = size_file.map(|dir| dir.join("window.json"));
+        if let Some(file) = &size_file
+            && let Ok(text) = std::fs::read(file)
+            && let Ok(((width, height), max)) = serde_json::from_slice::<((u32, u32), bool)>(&text)
+        {
+            window.size = (width.max(1), height.max(1));
+            maximized = max;
+        }
 
         let event_loop = create_default_event_loop();
         let (proxy, receiver) = BlitzShellProxy::new(event_loop.create_proxy());
         let _ = core.handle.0.proxy.set(proxy.clone());
 
+        let known = theme.first();
+        core.theme.set(known.unwrap_or_default());
         let page = PalmorDocument::load(core.clone(), window.size, Clock::Real(started));
         if let Some(dir) = core
             .assets
@@ -248,7 +302,15 @@ impl App {
             .with_surface_size(size(window.size))
             .with_resizable(window.resizable)
             .with_decorations(window.decorations)
-            .with_transparent(window.transparent);
+            .with_transparent(window.transparent)
+            .with_maximized(maximized)
+            .with_theme(known.map(theme_of));
+        // The desktop finds the icon and the menu entry of the app by this name
+        #[cfg(target_os = "linux")]
+        {
+            let name = winit_wayland::WindowAttributesWayland::default().with_name(&*core.id, "");
+            attributes = attributes.with_platform_attributes(Box::new(name));
+        }
         if let Some(min) = window.min_size {
             attributes = attributes.with_min_surface_size(size(min));
         }
@@ -262,6 +324,9 @@ impl App {
             shell,
             core: core.clone(),
             size: window.size,
+            theme: known.unwrap_or_default(),
+            maximized,
+            size_file,
             #[cfg(feature = "frame-times")]
             frame_times: FrameTimes::default(),
         };
@@ -295,6 +360,11 @@ struct Runner {
     shell: BlitzApplication<Renderer>,
     core: Rc<Core>,
     size: (u32, u32),
+    /// What the window shows now
+    theme: ColorScheme,
+    maximized: bool,
+    /// Where to keep the size, if it is to be remembered
+    size_file: Option<std::path::PathBuf>,
     #[cfg(feature = "frame-times")]
     frame_times: FrameTimes,
 }
@@ -318,6 +388,31 @@ impl FrameTimes {
     }
 }
 
+impl Drop for Runner {
+    fn drop(&mut self) {
+        let Some(file) = &self.size_file else { return };
+        let save = || -> std::io::Result<()> {
+            if let Some(dir) = file.parent() {
+                std::fs::create_dir_all(dir)?;
+            }
+            std::fs::write(file, serde_json::to_vec(&(self.size, self.maximized))?)
+        };
+        if let Err(error) = save() {
+            eprintln!(
+                "palmor: cannot save the window size to {}: {error}",
+                file.display()
+            );
+        }
+    }
+}
+
+fn theme_of(scheme: ColorScheme) -> winit_core::window::Theme {
+    match scheme {
+        ColorScheme::Light => winit_core::window::Theme::Light,
+        ColorScheme::Dark => winit_core::window::Theme::Dark,
+    }
+}
+
 impl Runner {
     fn page(view: &mut View<Renderer>) -> &mut PalmorDocument {
         view.downcast_doc_mut()
@@ -326,6 +421,13 @@ impl Runner {
     fn drain(&mut self) {
         for view in self.shell.windows.values_mut() {
             Self::page(view).drain_messages();
+            let theme = self.core.theme.get();
+            if theme != self.theme {
+                self.theme = theme;
+                // The frame that the system draws follows, too
+                view.window.set_theme(Some(theme_of(theme)));
+                view.set_theme_override(Some(theme_of(theme)));
+            }
             view.poll();
             if self.core.reload.replace(false) {
                 let origin = Self::page(view).clock_origin().unwrap_or_else(Instant::now);
@@ -347,10 +449,18 @@ impl ApplicationHandler for Runner {
     }
 
     fn window_event(&mut self, event_loop: &dyn ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        #[cfg(feature = "js")]
         if let Some(view) = self.shell.windows.get_mut(&id) {
             match event {
+                WindowEvent::SurfaceResized(size) => {
+                    self.maximized = view.window.is_maximized();
+                    if !self.maximized {
+                        let size = size.to_logical(view.window.scale_factor());
+                        self.size = (size.width, size.height);
+                    }
+                }
+                #[cfg(feature = "js")]
                 WindowEvent::Occluded(hidden) => Self::page(view).set_visible(!hidden),
+                #[cfg(feature = "js")]
                 WindowEvent::Focused(focused) => Self::page(view).set_focused(focused),
                 _ => {}
             }
@@ -389,4 +499,74 @@ impl ApplicationHandler for Runner {
             });
         }
     }
+}
+
+/// `PALMOR_CHECK=1 cargo run`: load the page without a window, let it run for a moment and
+/// report what is wrong. `PALMOR_CHECK=page.png` writes a picture of it too. Debug builds only.
+#[cfg(debug_assertions)]
+fn check(app: App, picture: &std::ffi::OsStr) -> Result<(), Error> {
+    use blitz_dom::Document as _;
+    use blitz_traits::time::Timestamp;
+
+    const FRAMES: u32 = 120;
+    let (width, height) = app.window.size;
+    let now = Rc::new(Cell::new(Duration::ZERO));
+    let mut page = PalmorDocument::load(Rc::new(app.core), (width, height), Clock::Virtual(now));
+    for frame in 1..=FRAMES {
+        // The clock of the page is ahead of the real one. Commands need some real time.
+        if frame % 10 == 0 {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        page.poll(None);
+        let time = Duration::from_secs(1) * frame / 60;
+        page.resolve_and_settle(Timestamp::from_duration(time), None);
+    }
+    #[cfg(feature = "js")]
+    let errors = page.take_errors();
+    #[cfg(not(feature = "js"))]
+    let errors = Vec::<String>::new();
+    if picture != "1" {
+        let file = std::path::Path::new(picture);
+        paint(&mut page, (width, height), file)
+            .map_err(|e| Error(format!("{}: {e}", file.display())))?;
+        println!("palmor: the page is in {}", file.display());
+    }
+    match errors.len() {
+        0 => {
+            println!("palmor: the page loads and runs without errors");
+            Ok(())
+        }
+        1 => Err(Error("1 JavaScript error, see above".into())),
+        count => Err(Error(format!("{count} JavaScript errors, see above"))),
+    }
+}
+
+#[cfg(debug_assertions)]
+fn paint(
+    page: &mut PalmorDocument,
+    size: (u32, u32),
+    file: &std::path::Path,
+) -> Result<(), String> {
+    use anyrender::PaintScene as _;
+    use blitz_dom::Document as _;
+
+    let (width, height) = size;
+    let area = kurbo::Rect::new(0.0, 0.0, width.into(), height.into());
+    let pixels = anyrender::render_to_buffer::<ImageRenderer, _>(
+        |scene| {
+            let white = blitz_dom::util::Color::WHITE;
+            let (fill, place) = Default::default();
+            scene.fill(fill, place, white, None, &area, Default::default());
+            let mut doc = page.inner_mut();
+            blitz_paint::paint_scene(scene, &mut doc, 1.0, width, height, 0, 0);
+        },
+        width,
+        height,
+    );
+    let file = std::fs::File::create(file).map_err(|e| e.to_string())?;
+    let mut png = png::Encoder::new(std::io::BufWriter::new(file), width, height);
+    png.set_color(png::ColorType::Rgba);
+    png.write_header()
+        .and_then(|mut png| png.write_image_data(&pixels))
+        .map_err(|e| e.to_string())
 }

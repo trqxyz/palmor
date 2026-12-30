@@ -33,6 +33,7 @@ mod assets;
 mod command;
 mod core;
 mod cx;
+mod desktop;
 mod document;
 #[cfg(feature = "js")]
 mod host;
@@ -46,6 +47,7 @@ pub use assets::Assets;
 pub use command::{Bytes, Command, State};
 pub use core::AppHandle;
 pub use cx::{Cx, Element, Elements};
+pub use desktop::{FileDialog, notify};
 pub use document::PalmorDocument;
 pub use list::List;
 pub use palmor_macros::{assets, command, commands};

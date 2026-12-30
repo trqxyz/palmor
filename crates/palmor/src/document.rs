@@ -6,11 +6,12 @@ use crate::net::{self, Net};
 #[cfg(not(feature = "js"))]
 use blitz_dom::EventDriver;
 use blitz_dom::{
-    BaseDocument, DocGuard, DocGuardMut, Document, DocumentConfig, EventHandler, NodeId,
+    BaseDocument, DocGuard, DocGuardMut, Document, DocumentConfig, EventHandler, LocalName, NodeId,
+    local_name,
 };
 use blitz_html::{HtmlDocument, HtmlProvider};
 use blitz_traits::events::{DomEvent, EventState, UiEvent};
-use blitz_traits::shell::{ColorScheme, Viewport};
+use blitz_traits::shell::Viewport;
 use blitz_traits::time::Timestamp;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -56,7 +57,7 @@ impl PalmorDocument {
                 .unwrap_or_else(|e| format!("<h1>palmor</h1><p>{e}</p>")),
         };
         let config = DocumentConfig {
-            viewport: Some(Viewport::new(size.0, size.1, 1.0, ColorScheme::Light)),
+            viewport: Some(Viewport::new(size.0, size.1, 1.0, core.theme.get())),
             base_url: Some(base_url.to_string()),
             net_provider: Some(Arc::new(Net {
                 assets: core.assets,
@@ -66,6 +67,7 @@ impl PalmorDocument {
             navigation_provider: Some(Arc::new(net::Navigation(core.handle.clone()))),
             html_parser_provider: Some(Arc::new(HtmlProvider)),
             scripting: cfg!(feature = "js"),
+            defer_file_dialogs: true,
             ..Default::default()
         };
         #[cfg(feature = "js")]
@@ -147,6 +149,24 @@ impl PalmorDocument {
             match message {
                 Message::Run(f) => self.with_cx(f),
                 Message::Reload => self.core.reload.set(true),
+                // The window handles it
+                Message::Theme(scheme) => self.core.theme.set(scheme),
+                Message::Files(page, node, files) => {
+                    let mut doc = self.dom.doc.borrow_mut();
+                    if page == self.core.page.get() && !files.is_empty() {
+                        for file in &files {
+                            self.core.permissions.choose(file);
+                        }
+                        doc.set_files(node, files, Timestamp::from_duration(self.clock.now()));
+                    }
+                }
+                Message::Opened(args) => {
+                    let shell = self.dom.doc.borrow().shell_provider.clone();
+                    shell.set_window_minimized(false);
+                    if let Some(opened) = &self.core.opened {
+                        self.with_cx(|cx| opened(cx, args));
+                    }
+                }
                 Message::Navigate(url) => self.navigate(url),
                 #[cfg(feature = "js")]
                 Message::Emit(name, payload) => self.js.receive(&name, &payload),
@@ -238,7 +258,29 @@ impl PalmorDocument {
         }
     }
 
+    /// Show the dialog of a file input that was clicked
+    fn ask_for_files(&self) {
+        let mut doc = self.dom.doc.borrow_mut();
+        let Some(node) = doc.take_file_request() else {
+            return;
+        };
+        let attr = |name: LocalName| Some(doc.get_node(node)?.attr(name)?.to_string());
+        let mut dialog = crate::FileDialog::new();
+        if attr(local_name!("multiple")).is_some() {
+            dialog = dialog.multiple();
+        }
+        if let Some(accept) = attr(local_name!("accept")) {
+            dialog = dialog.accept(&accept);
+        }
+        let (handle, page) = (self.core.handle.clone(), self.core.page.get());
+        self.core.pool.spawn(move || match dialog.open() {
+            Ok(files) => handle.send(Message::Files(page, node, files)),
+            Err(error) => eprintln!("palmor: {error}"),
+        });
+    }
+
     fn flush_events(&mut self) -> bool {
+        self.ask_for_files();
         #[cfg(feature = "js")]
         return self.js.flush_events();
         #[cfg(not(feature = "js"))]

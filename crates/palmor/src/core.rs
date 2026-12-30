@@ -21,6 +21,11 @@ pub(crate) enum Message {
     Emit(String, Value),
     Navigate(url::Url),
     Reload,
+    Theme(blitz_traits::shell::ColorScheme),
+    /// Chosen for the file input of this page. Empty when the user cancelled.
+    Files(u32, blitz_dom::NodeId, Vec<std::path::PathBuf>),
+    /// Another copy was started, with these arguments
+    Opened(Vec<String>),
     #[cfg(feature = "js")]
     Settle {
         page: u32,
@@ -120,6 +125,7 @@ pub(crate) struct Timer {
 }
 
 type Ready = Box<dyn FnMut(&Cx)>;
+type Opened = Box<dyn Fn(&Cx, Vec<String>)>;
 type Listener = Rc<dyn Fn(&Cx, Value)>;
 
 pub(crate) struct Core {
@@ -137,6 +143,9 @@ pub(crate) struct Core {
     pub rules: RefCell<Vec<Rc<EventRule>>>,
     pub listeners: RefCell<Vec<(String, Listener)>>,
     pub ready: RefCell<Vec<Ready>>,
+    /// Set when only one copy may run
+    pub opened: Option<Opened>,
+    pub theme: Cell<blitz_traits::shell::ColorScheme>,
     pub timers: RefCell<Vec<Timer>>,
     /// Which load of the page this is. Results for an earlier page are dropped.
     pub page: Cell<u32>,
@@ -153,7 +162,7 @@ impl Core {
     }
 
     /// Where the app keeps its data
-    fn data_dir(&self) -> Option<std::path::PathBuf> {
+    pub fn data_dir(&self) -> Option<std::path::PathBuf> {
         let home = || std::env::var_os("HOME").map(std::path::PathBuf::from);
         let base = if cfg!(windows) {
             std::env::var_os("APPDATA").map(Into::into)

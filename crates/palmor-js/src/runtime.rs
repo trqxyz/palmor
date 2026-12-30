@@ -33,7 +33,7 @@ pub(crate) const STYLESHEETS_JS: &str = concat!(
     "\n})();\n"
 );
 pub(crate) const GEOMETRY_JS: &str = include_str!("js/geometry.js");
-const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow, fs, run, list } = p;\nexport default p;\n";
+const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow, fs, dialog, notify, run, list } = p;\nexport default p;\n";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogLevel {
@@ -88,6 +88,10 @@ pub trait Host {
     fn fetch(&self, call: u32, request: FetchRequest) -> Result<(), String> {
         let _ = call;
         Err(format!("network access to {} is not allowed", request.url))
+    }
+    /// Read a file that the user has chosen
+    fn read_file(&self, path: &std::path::Path) -> Result<Vec<u8>, String> {
+        Err(format!("reading {} is not allowed", path.display()))
     }
     fn storage_load(&self) -> Vec<(String, String)> {
         Vec::new()
