@@ -163,5 +163,71 @@ fn filter_and_backdrop_filter_layer_bounds() {
     // The backdrop next to the element is blurred into it
     let bounds = bd.clip.control_box();
     assert!(bounds.x0 < -2.0 && bounds.y1 > 62.0, "{bounds:?}");
-    assert_eq!(op.clip.to_svg(), "M-20,-20 L100,-20 L100,100 L-20,100 Z");
+    // The shadow reaches 12 pixels out of the box
+    assert_eq!(
+        op.clip.to_svg(),
+        "M-14.5,-14.5 L74.5,-14.5 L74.5,74.5 L-14.5,74.5 Z"
+    );
+}
+
+/// The layer of a faded element is as large as what its descendants paint. A text shadow, even an
+/// invisible one, makes it reach the edges of the viewport instead: both must look the same.
+#[test]
+fn opacity_layer_keeps_what_descendants_paint_outside() {
+    let cases = [
+        "<p style='position:absolute;left:-20px;top:50px;width:20px;height:20px;background:red'></p>",
+        "<p style='position:relative;z-index:1;left:35px;width:20px;height:20px;background:red'></p>",
+        "<p style='position:absolute;z-index:-1;top:-25px;width:20px;height:20px;background:red'></p>",
+        "<p style='margin-left:-20px;width:80px;height:20px;background:red'></p>",
+        "<p style='width:20px;height:20px;background:red;transform:translate(45px,-20px) rotate(45deg)'></p>",
+        "<p style='width:20px;height:20px;box-shadow:30px 30px 12px 4px red;outline:9px solid lime;outline-offset:3px'></p>",
+        "<p style='opacity:.5'><b style='position:absolute;left:50px;width:20px;height:20px;background:red;box-shadow:0 0 8px red'></b></p>",
+        "<p style='font:20px sans-serif;white-space:nowrap'>Overflowing jÅgy text</p>",
+        "<p style='font:20px sans-serif;line-height:4px;text-decoration:underline'>jÅgy</p>",
+        "<p style='font:20px sans-serif;text-indent:-15px'>jÅ</p>",
+        "<p style='font:20px sans-serif'>a<b style='box-shadow:0 0 0 30px red'>b</b></p>",
+        "<p style='display:list-item;list-style:inside square;font:20px sans-serif'>a</p>",
+        "<p style='display:list-item;font:20px sans-serif'>a</p>",
+        "<p style='position:fixed;left:2px;top:2px;width:20px;height:20px;background:red'></p>",
+        "<p style='overflow-x:clip;width:30px;height:20px'><b style='display:block;width:60px;height:70px;background:red'></b></p>",
+        "<svg width=20 height=20 style='overflow:visible'><circle cx=30 cy=10 r=25 fill=red /></svg>",
+    ];
+    for child in cases {
+        for style in ["", "transform:rotate(20deg) scale(.8);", "display:flex;"] {
+            let render = |extra: &str| {
+                let html = format!(
+                    "<body style='margin:0;background:#fff'><style>p{{margin:0}}</style>\
+                     <div style='position:relative;margin:30px;width:40px;height:40px;opacity:.5;background:#00f;{style}{extra}'>{child}</div>"
+                );
+                let mut document = doc(&html, 1.0);
+                render_to_buffer::<VelloCpuImageRenderer, _>(
+                    |scene| paint_scene(scene, &mut document, 1.0, CANVAS, CANVAS, 0, 0),
+                    CANVAS,
+                    CANVAS,
+                )
+            };
+            let (tight, whole) = (render(""), render("text-shadow:0 0 transparent"));
+            let differs = tight
+                .iter()
+                .zip(&whole)
+                .filter(|(a, b)| a.abs_diff(**b) > 1);
+            assert_eq!(differs.count(), 0, "{style} {child}");
+        }
+    }
+}
+
+#[test]
+fn opacity_layer_is_not_larger_than_needed() {
+    let scene = scene(
+        "<body style='margin:0'><div style='margin:30px;width:20px;height:20px;opacity:.5;background:#00f'></div>",
+    );
+    let clips: Vec<String> = scene
+        .commands
+        .iter()
+        .filter_map(|c| match c {
+            RenderCommand::PushLayer(layer) => Some(layer.clip.to_svg()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(clips, ["M-1.5,-1.5 L21.5,-1.5 L21.5,21.5 L-1.5,21.5 Z"]);
 }

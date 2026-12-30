@@ -5,6 +5,7 @@ mod border;
 pub(crate) mod box_shadow;
 mod clip_path;
 mod form_controls;
+mod ink_bounds;
 mod inline_box;
 mod mask;
 mod select_popup;
@@ -725,19 +726,23 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
 
         let border_box = cx.frame.border_box_path().bounding_box();
         // A faded or filtered element that doesn't clip its overflow keeps what its descendants draw
-        // outside it, as browsers bound such a layer by its ink overflow, not the border box. Layout
-        // overflow misses shadows and positioned descendants, so the layer, and its filter's region, reach
-        // the viewport instead (mapped into this element's space): nothing outside it is seen. A filter
-        // region left at the border box cuts the overflow off as soon as a blur runs.
+        // outside it, as browsers bound such a layer by its ink overflow, not the border box. If
+        // that is not known, the layer, and its filter's region, reach the viewport instead (mapped
+        // into this element's space): nothing outside it is seen. A filter region left at the border
+        // box cuts the overflow off as soon as a blur runs.
         let unclipped = !should_clip && (has_opacity || !effects.filter.0.is_empty());
         let mut content_bounds = border_box;
-        if unclipped && cx.transform.determinant().abs() > f64::EPSILON {
-            let viewport = Rect::new(
-                self.initial_x,
-                self.initial_y,
-                self.initial_x + self.width as f64,
-                self.initial_y + self.height as f64,
-            );
+        let ink_bounds = (unclipped && effects.filter.0.is_empty())
+            .then(|| self.ink_bounds(node))
+            .flatten();
+        if let Some(ink_bounds) = ink_bounds {
+            // An edge of the layer on an edge of the content would be antialiased twice
+            let pixel = cx.transform.determinant().abs().sqrt().max(0.01).recip();
+            content_bounds = content_bounds
+                .union(ink_bounds)
+                .inflate(1.5 * pixel, 1.5 * pixel);
+        } else if unclipped && cx.transform.determinant().abs() > f64::EPSILON {
+            let viewport = self.viewport_rect();
             content_bounds =
                 content_bounds.union(cx.transform.inverse().transform_rect_bbox(viewport));
         }
