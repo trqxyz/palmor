@@ -305,7 +305,10 @@ impl selectors::Element for BlitzNode<'_> {
             NonTSPseudoClass::PlaceholderShown => false,
             NonTSPseudoClass::ReadWrite => false,
             NonTSPseudoClass::ReadOnly => false,
-            NonTSPseudoClass::MozTableBorderNonzero => false,
+            // An empty or invalid value counts as 1
+            NonTSPseudoClass::MozTableBorderNonzero => self
+                .attr(local_name!("border"))
+                .is_some_and(|value| crate::stylo::presentational_hints::table_border(value) > 0.0),
             NonTSPseudoClass::Target => false,
             NonTSPseudoClass::Visited => false,
             NonTSPseudoClass::Autofill => false,

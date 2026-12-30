@@ -45,6 +45,11 @@ fn parse_pixels(value: &str) -> Option<u32> {
     style::servo::attr::parse_unsigned_integer(value.chars()).ok()
 }
 
+/// The width of the `border` attribute of a table in pixels
+pub(super) fn table_border(value: &str) -> f32 {
+    parse_pixels(value).unwrap_or(1) as f32
+}
+
 /// The declaration block that collects an element's hints.
 struct Hints(PropertyDeclarationBlock);
 
@@ -578,6 +583,15 @@ fn compute_presentational_hints(node: &Node, elem: &ElementData) -> Presentation
             hints.extend(apply_to_all!(BorderStyle::Solid =>
                 BorderTopStyle, BorderRightStyle, BorderBottomStyle, BorderLeftStyle,
             ));
+        }
+
+        // The styles, and the borders of the cells, are in the UA stylesheet
+        if *name == local_name!("border") && matches_tag!(tag, "table") {
+            hints.extend(
+                apply_to_all!(BorderSideWidth::from_px(table_border(value)) =>
+                    BorderTopWidth, BorderRightWidth, BorderBottomWidth, BorderLeftWidth,
+                ),
+            );
         }
 
         // `body` carries four legacy margin attributes, as pixel lengths:

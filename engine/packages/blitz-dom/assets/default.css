@@ -682,6 +682,7 @@ table:-moz-table-border-nonzero>td,
 table:-moz-table-border-nonzero>th {
     border-width: thin;
     border-style: inset;
+    border-color: inherit;
 }
 
 /* collapse only if rules are really specified */
@@ -788,6 +789,7 @@ table[align="center"]>caption[align="right"]:dir(rtl) {
 tr {
     display: table-row;
     vertical-align: inherit;
+    border-color: inherit;
 }
 
 col {
@@ -801,16 +803,19 @@ colgroup {
 tbody {
     display: table-row-group;
     vertical-align: middle;
+    border-color: inherit;
 }
 
 thead {
     display: table-header-group;
     vertical-align: middle;
+    border-color: inherit;
 }
 
 tfoot {
     display: table-footer-group;
     vertical-align: middle;
+    border-color: inherit;
 }
 
 /* for XHTML tables without tbody */
