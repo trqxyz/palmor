@@ -981,7 +981,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                 .and_then(|node| node.primary_styles())
                 .is_some_and(|style| {
                     let clip = &style.get_background().background_clip.0;
-                    has_background_image(&style) && !clip.iter().any(|clip| *clip == Clip::Text)
+                    has_background_image(&style) && !clip.contains(&Clip::Text)
                 })
     }
 
