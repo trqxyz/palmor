@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 pub(crate) enum Clock {
     Real(Instant),
     /// Follows the frame times it is given
+    #[cfg_attr(not(feature = "testing"), allow(dead_code))]
     Virtual(Rc<Cell<Duration>>),
 }
 
