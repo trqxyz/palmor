@@ -1,10 +1,11 @@
 use anyrender::{AntiAliasing, GlyphPixelSnap, PaintScene};
 use blitz_dom::node::{TextBrush, TextOverflowCut};
-use blitz_dom::{BaseDocument, NodeId};
+use blitz_dom::{BaseDocument, CopyStyleGetters, NodeId};
 use kurbo::{Affine, Rect};
 use parley::{Affinity, Cursor, GlyphRun, Layout, Line, PositionedLayoutItem, Selection};
 use peniko::Fill;
 use std::sync::Arc;
+use style::values::specified::box_::DisplayOutside;
 
 use crate::color::Color;
 use crate::text_decorations::{
@@ -27,6 +28,8 @@ pub(crate) struct RunRecord {
 pub(crate) struct DrawTextContext {
     stack: Vec<DecorationStackEntry>,
     path_scratch: Vec<NodeId>,
+    /// The boxes around the inline root whose decorations its text gets, outermost first
+    outer_boxes: Vec<NodeId>,
     deco_boxes: Vec<LineDecoration>,
     run_records: Vec<RunRecord>,
     win_ascent_ratios: WinAscentCache,
@@ -39,6 +42,38 @@ pub(crate) struct TextPaintOptions {
     pub hint: bool,
     /// Only paint the text of this inline element
     pub only_inside: Option<NodeId>,
+}
+
+/// Collects the boxes around the inline root `root_id` that decorate its text, innermost first.
+/// Decorations propagate to all in-flow block-level descendants, but not into floats, absolutely
+/// positioned boxes and atomic inlines (<https://drafts.csswg.org/css-text-decor/#line-decoration>).
+fn collect_outer_decorating_boxes(doc: &BaseDocument, root_id: NodeId, out: &mut Vec<NodeId>) {
+    let mut current = doc.get_node(root_id);
+    while let Some(node) = current {
+        let Some(styles) = node.primary_styles() else {
+            break;
+        };
+        let box_styles = styles.get_box();
+        let display = styles.clone_display();
+        let is_atomic_inline =
+            display.outside() == DisplayOutside::Inline && !display.is_inline_flow();
+        if box_styles.position.is_absolutely_positioned()
+            || box_styles.float.is_floating()
+            || (is_atomic_inline && !node.is_anonymous())
+        {
+            break;
+        }
+        let Some(parent) = node.parent.and_then(|id| doc.get_node(id)) else {
+            break;
+        };
+        if parent
+            .primary_styles()
+            .is_some_and(|styles| !styles.get_text().text_decoration_line.is_empty())
+        {
+            out.push(parent.id);
+        }
+        current = Some(parent);
+    }
 }
 
 /// Paints the text of `lines`. `text_overflow_cuts` is where `text-overflow` cuts the lines it
@@ -63,6 +98,7 @@ pub(crate) fn stroke_text<'a>(
     let DrawTextContext {
         stack,
         path_scratch,
+        outer_boxes,
         deco_boxes,
         run_records,
         win_ascent_ratios,
@@ -79,6 +115,12 @@ pub(crate) fn stroke_text<'a>(
     // ancestor chain on every run, we cache each node's resolved values here and,
     // for each run, only resolve styles for the nodes newly descended into (popping
     // as we ascend). `path_scratch` is a reusable buffer for the run's node path.
+    outer_boxes.clear();
+    collect_outer_decorating_boxes(doc, inline_root_id, outer_boxes);
+    let inline_root_parent = doc
+        .get_node(inline_root_id)
+        .filter(|root| root.is_anonymous())
+        .and_then(|root| root.parent);
     let mut remaining_cuts = text_overflow_cuts.iter().peekable();
     for (line_index, line) in lines.enumerate() {
         // Where `text-overflow` cuts this line, if it truncates it.
@@ -121,7 +163,12 @@ pub(crate) fn stroke_text<'a>(
                     break;
                 }
                 walk_id = doc.get_node(node_id).and_then(|node| node.parent);
+                // An anonymous inline root is not a DOM ancestor of its text.
+                if walk_id.is_some() && walk_id == inline_root_parent {
+                    break;
+                }
             }
+            path_scratch.extend(outer_boxes.iter());
             path_scratch.reverse();
 
             let shared = stack

@@ -152,6 +152,7 @@ mod table_column_widths;
 mod table_fixed_overfull_percent;
 mod table_height_minimum;
 mod table_property_invalidation;
+mod text_decoration_propagation;
 mod text_decoration_snapping;
 mod text_geometry;
 mod text_input_caret;
