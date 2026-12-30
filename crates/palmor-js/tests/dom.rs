@@ -731,3 +731,10 @@ fn a_node_cannot_be_put_into_itself() {
         json!(["HierarchyRequestError", "HierarchyRequestError"]),
     );
 }
+
+#[test]
+fn collections_follow_classes() {
+    let mut p = page("<p class=a id=x></p><p id=y></p>");
+    p.run("const found = document.getElementsByClassName('a'), counts = [found.length]; y.classList.add('a'); counts.push(found.length); x.removeAttribute('class'); counts.push(found.length); y.className = ''; counts.push(found.length)");
+    p.eq("counts", json!([1, 2, 1, 0]));
+}

@@ -157,16 +157,16 @@ class HTMLCollection extends NodeList { namedItem(k) { return this.find((e) => e
 const listOf = (Cls, ids) => { const r = new Cls(); for (let i = 0; i < ids.length; i++) r.push(wrap(ids[i])); return r; };
 // `ids()` lists all nodes, `at(i)` finds one without listing the others. The list is kept until
 // the tree changes. A loop that changes the tree and reads one item per turn never needs it.
-const liveList = (Cls, ids, at) => {
+const liveList = (Cls, ids, at, currentVersion = n.treeVersion) => {
     let list = null, version = -1, asked = -1;
     const all = () => {
-        const now = n.treeVersion();
+        const now = currentVersion();
         if (version !== now) { list = ids(); version = now; }
         return list;
     };
     const item = (i) => {
         if (at) {
-            const now = n.treeVersion();
+            const now = currentVersion();
             if (version !== now && asked !== now) { asked = now; return wrap(at(i)); }
         }
         return wrap(all()[i] ?? -1);
@@ -187,7 +187,7 @@ const liveList = (Cls, ids, at) => {
         set() { return false; },
     });
 };
-const liveQuery = (root, selector) => liveList(HTMLCollection, () => n.queryAll(root.$, selector) ?? []);
+const liveQuery = (root, selector) => liveList(HTMLCollection, () => n.queryAll(root.$, selector) ?? [], undefined, n.matchVersion);
 Object.assign(g, { NodeList, HTMLCollection });
 
 class Node extends EventTarget {

@@ -628,6 +628,7 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
             s.doc.borrow_mut().mutate().remove_node(id.0)
         };
         treeVersion = |s| s.tree_version.get();
+        matchVersion = |s| s.match_version.get();
         childAt = |s, id: Id, i: usize| MaybeId(s.doc.borrow().get_node(id.0).and_then(|n| n.children.get(i).copied()));
         elementAt = |s, id: Id, i: usize| {
             let doc = s.doc.borrow();
@@ -674,10 +675,13 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
                 .unwrap_or_default()
         };
         setAttr = |s, id: Id, name: String, value: String| {
-            if name == "class" { s.tree_changed(); }
+            if name == "class" { s.matches_changed(); }
             s.doc.borrow_mut().mutate().set_attribute(id.0, attr_name(&name), &value)
         };
-        removeAttr = |s, id: Id, name: String| s.doc.borrow_mut().mutate().clear_attribute(id.0, attr_name(&name));
+        removeAttr = |s, id: Id, name: String| {
+            if name == "class" { s.matches_changed(); }
+            s.doc.borrow_mut().mutate().clear_attribute(id.0, attr_name(&name))
+        };
 
         byId = |s, id: String| MaybeId(s.doc.borrow().get_element_by_id(&id));
         query = |s, id: Id, selector: String| OrNull(s.doc.borrow().query_selector_in(id.0, &selector).ok().map(MaybeId));

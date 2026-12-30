@@ -190,6 +190,8 @@ pub(crate) struct Shared {
     pub caret_at_end: RefCell<HashSet<NodeId>>,
     /// Changes when nodes are added or removed: live collections compare it
     pub tree_version: Cell<u32>,
+    /// Changes when classes change too, for the collections that match a selector
+    pub match_version: Cell<u32>,
     pub ready_state: Cell<&'static str>,
     pub current_script: Cell<Option<NodeId>>,
     pub visible: Cell<bool>,
@@ -216,6 +218,11 @@ impl Shared {
     pub fn tree_changed(&self) {
         self.tree_version
             .set(self.tree_version.get().wrapping_add(1));
+        self.matches_changed();
+    }
+    pub fn matches_changed(&self) {
+        self.match_version
+            .set(self.match_version.get().wrapping_add(1));
     }
     pub fn set_timer(&self, id: u32, delay_ms: f64) {
         let seq = self.timer_seq.get();
@@ -388,6 +395,7 @@ impl JsRuntime {
             wrapped: RefCell::default(),
             caret_at_end: RefCell::default(),
             tree_version: Cell::new(0),
+            match_version: Cell::new(0),
             ready_state: Cell::new("loading"),
             current_script: Cell::new(None),
             visible: Cell::new(true),
