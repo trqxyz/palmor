@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>table</title>
+<style>
+html{background:#fff}
+body{margin:0;font:14px "Noto Sans",sans-serif;color:#222}
+button{display:block;margin:0;width:100%;height:60px;border:0;background:#00c853;color:#fff;font-size:18px}
+table{border-collapse:collapse;width:100%}
+td{padding:4px 12px;border-bottom:1px solid #ddd}
+.changed{background:#e8f5e9}
+</style></head>
+<body><button id="update">Update every 10th row</button><table><tbody id="rows"></tbody></table>
+<script>
+const rows = document.querySelector("#rows");
+for (let i = 0; i < 10000; i++) {
+  const tr = document.createElement("tr");
+  for (const text of [i, "Item " + i, (i * 37 % 1000) / 10, i % 3 ? "ready" : "waiting"]) {
+    const td = document.createElement("td");
+    td.textContent = text;
+    tr.append(td);
+  }
+  rows.append(tr);
+}
+let n = 0;
+document.querySelector("#update").addEventListener("click", () => {
+  n++;
+  for (let i = n % 10; i < 10000; i += 10) {
+    const tr = rows.children[i];
+    tr.children[2].textContent = (i * 37 + n) % 1000 / 10;
+    tr.classList.toggle("changed");
+  }
+});
+</script></body></html>

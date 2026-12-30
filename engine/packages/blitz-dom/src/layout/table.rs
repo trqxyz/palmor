@@ -1773,8 +1773,12 @@ impl taffy::LayoutPartialTree for TableTreeWrapper<'_, '_> {
     fn compute_child_layout(
         &mut self,
         node_id: taffy::NodeId,
-        inputs: taffy::tree::LayoutInput,
+        mut inputs: taffy::tree::LayoutInput,
     ) -> taffy::LayoutOutput {
+        // The min-content height of a cell is its max-content height: measure it once
+        if inputs.available_space.height == taffy::AvailableSpace::MinContent {
+            inputs.available_space.height = taffy::AvailableSpace::MaxContent;
+        }
         let cell = &self.ctx.cells[usize::from(node_id)];
         let node_id = crate::taffy_node_id(cell.node_id);
         self.doc.compute_child_layout(node_id, inputs)
