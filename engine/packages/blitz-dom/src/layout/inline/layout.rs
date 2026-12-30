@@ -371,12 +371,13 @@ impl LayoutPassState<'_> {
     ) -> LayoutOutput {
         let style = self.child_layout_style(&self.nodes[NodeId::from_u64(box_id)]);
         let width_style = style.size().width;
+        let is_flex_or_grid = matches!(
+            style.effective_display().inside(),
+            DisplayInside::Flex | DisplayInside::Grid
+        );
         let shrink_to_fit = width_style.is_auto()
             && !style.flags.contains(StyleFlags::IS_REPLACED)
-            && matches!(
-                style.effective_display().inside(),
-                DisplayInside::Flex | DisplayInside::Grid
-            );
+            && is_flex_or_grid;
         drop(style);
         let mut inputs = inline_box_inputs(width_style, margin, child_inputs);
         let node_id = taffy::NodeId::from(box_id);
@@ -405,6 +406,12 @@ impl LayoutPassState<'_> {
                 measure_width(AvailableSpace::MinContent).max(available)
             });
             inputs.known_dimensions_are_definite.width = false;
+        }
+
+        // Taffy leaves the baseline out when it only measures these, yet the height of the
+        // line depends on it.
+        if is_flex_or_grid && inputs.axis != RequestedAxis::Horizontal {
+            inputs.run_mode = RunMode::PerformLayout;
         }
 
         self.compute_child_layout(node_id, inputs)
