@@ -751,9 +751,6 @@ impl ElementData {
         }
     }
 
-    /// Set the checked state of a checkbox/radio input, keeping the
-    /// `ElementState::CHECKED` bit (used for `:checked` selector matching and
-    /// invalidation) in sync with the special data.
     /// Whether an input is checked, also before it enters the document
     pub fn is_checked(&self) -> bool {
         self.checkbox_input_checked().unwrap_or_else(|| {
@@ -762,6 +759,9 @@ impl ElementData {
         })
     }
 
+    /// Set the checked state of a checkbox/radio input, keeping the
+    /// `ElementState::CHECKED` bit (used for `:checked` selector matching and
+    /// invalidation) in sync with the special data.
     pub fn set_checkbox_input_checked(&mut self, checked: bool) {
         if let Some(is_checked) = self.checkbox_input_checked_mut() {
             *is_checked = checked;
