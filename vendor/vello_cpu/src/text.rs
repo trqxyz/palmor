@@ -63,7 +63,10 @@ impl GlyphAtlasResources {
     ) -> Self {
         Self {
             glyph_atlas: GlyphAtlas::with_config(eviction_config),
-            image_cache: ImageCache::new_with_config(AtlasConfig::default()),
+            image_cache: ImageCache::new_with_config(AtlasConfig {
+                atlas_size: (page_width, page_height),
+                ..AtlasConfig::default()
+            }),
             glyph_renderer: Box::new(RenderContext::new_with(
                 page_width,
                 page_height,

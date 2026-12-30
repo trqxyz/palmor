@@ -37,7 +37,8 @@ use vello_common::transforms::{RootTransforms, Transforms};
 use vello_common::util::into_fast_path_rect;
 
 #[cfg(feature = "text")]
-pub(crate) const DEFAULT_GLYPH_ATLAS_SIZE: u16 = 4096;
+// palmor: pages of 1 MB instead of 64, up to eight of them
+pub(crate) const DEFAULT_GLYPH_ATLAS_SIZE: u16 = 512;
 
 /// Persistent resources required by Vello CPU for rendering.
 ///
