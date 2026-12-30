@@ -93,7 +93,10 @@ fn scenario(app: App) {
     ui.double_click("li:nth-child(2) label");
     ui.0.type_text("???");
     ui.key(NamedKey::Escape);
-    assert_eq!(ui.texts("li:nth-child(2) label"), [edited.clone()]);
+    assert_eq!(
+        ui.texts("li:nth-child(2) label"),
+        std::slice::from_ref(&edited)
+    );
     ui.double_click("li:nth-child(2) label");
     ui.0.type_text("#");
     ui.click("h1");
