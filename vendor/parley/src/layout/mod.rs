@@ -31,7 +31,7 @@ pub use line::{GlyphRun, Line, LineMetrics, PositionedInlineBox, PositionedLayou
 pub use line_break::{
     BreakLines, BreakerState, FloatedBoxData, LineBreakData, MaxHeightBreakData, YieldData,
 };
-pub use run::Run;
+pub use run::{INVISIBLE_GLYPH, Run};
 
 pub(crate) use data::{LayoutData, LineData, LineItemData};
 pub(crate) use spacing::Spacing;

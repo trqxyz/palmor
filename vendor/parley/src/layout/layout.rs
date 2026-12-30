@@ -129,6 +129,13 @@ impl<B: Brush> Layout<B> {
         self.data.set_edge_gaps(gaps);
     }
 
+    /// Widens the tab characters, so that each ends at a multiple of `interval` from the start of
+    /// its paragraph, and is at least `min_width` wide. Call this after [`Self::set_edge_gaps`]
+    /// and before breaking lines.
+    pub fn set_tab_stops(&mut self, interval: f32, min_width: f32) {
+        self.data.set_tab_stops(interval, min_width);
+    }
+
     /// Calculates the lower and upper bounds on the width of the layout. These
     /// are recalculated every time this method is called.
     ///

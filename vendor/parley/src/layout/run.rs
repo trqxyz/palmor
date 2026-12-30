@@ -15,6 +15,7 @@ use parley_engine::{
     Atom, Atoms, FontMetrics, Glyph, Graphemes, NormalizedCoord, ShapedClusterGlyphs, ShapedRun,
     ShapedSlice,
 };
+use parley_engine::shape::Whitespace;
 
 /// Sequence of clusters with a single font and style.
 pub struct Run<'a, B: Brush> {
@@ -266,6 +267,9 @@ impl<'a, B: Brush> Run<'a, B> {
     }
 }
 
+/// The glyph id of characters that only take up space, such as tabs. Don't paint it.
+pub const INVISIBLE_GLYPH: u32 = u32::MAX;
+
 /// An iterator over the glyphs of a range of shaped clusters, in visual left-to-right order.
 ///
 /// See [`Run::glyphs_in`].
@@ -291,6 +295,8 @@ pub(crate) struct Glyphs<'a> {
     shift: f32,
     /// The current shaped cluster's [`Gaps::after`].
     after: f32,
+    /// Whether the current shaped cluster is a tab. Fonts have no glyph for it.
+    is_tab: bool,
 }
 
 impl<'a> Glyphs<'a> {
@@ -303,6 +309,7 @@ impl<'a> Glyphs<'a> {
             glyphs: ShapedClusterGlyphs::empty(),
             shift: 0.,
             after: 0.,
+            is_tab: false,
         }
     }
 }
@@ -314,6 +321,9 @@ impl Iterator for Glyphs<'_> {
     fn next(&mut self) -> Option<Glyph> {
         loop {
             if let Some(mut glyph) = self.glyphs.next() {
+                if self.is_tab {
+                    glyph.id = INVISIBLE_GLYPH;
+                }
                 if self.gaps.is_some() {
                     glyph.x += self.shift;
                     // Also shift subsequent glyphs.
@@ -332,6 +342,8 @@ impl Iterator for Glyphs<'_> {
                 self.remaining.next()
             }?;
             self.glyphs = self.slice.shaped_cluster_glyphs(cluster);
+            let clusters = self.slice.shaped_clusters_in(cluster..cluster + 1);
+            self.is_tab = clusters[0].whitespace() == Whitespace::Tab;
             if let Some(cluster_gaps) = self.gaps {
                 // TODO: if `self.shift` is non-zero at this point, then there was a shaped cluster without glyphs,
                 // and glyph rendering would fall out of sync with layout.

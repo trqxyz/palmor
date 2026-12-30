@@ -390,6 +390,61 @@ impl<B: Brush> LayoutData<B> {
         }
     }
 
+    /// See [`Layout::set_tab_stops`](crate::Layout::set_tab_stops).
+    // TODO: tabs after a soft wrap should count from the start of their line
+    pub(crate) fn set_tab_stops(&mut self, interval: f32, min_width: f32) {
+        let mut x = 0.;
+        for run_idx in 0..self.runs.len() {
+            let is_rtl = self.shaped_text.runs()[run_idx].bidi_level.is_rtl();
+            let slice = self.shaped_text.run_slice(run_idx as u32);
+            let spacing = self.runs[run_idx].spacing;
+            let mut tabs = Vec::new();
+            for (i, cluster) in slice.shaped_clusters().iter().enumerate() {
+                let whitespace = cluster.whitespace();
+                if whitespace == Whitespace::Newline {
+                    x = 0.;
+                    continue;
+                }
+                let mut advance = cluster.advance;
+                let char_idx = cluster.chars_range().start;
+                if i == 0 || cluster.is_grapheme_start() {
+                    advance += spacing
+                        .gaps(whitespace, cluster.is_default_ignorable())
+                        .total();
+                    advance += self.edge_gap(char_idx).total();
+                }
+                if whitespace == Whitespace::Tab {
+                    let mut stop = ((x / interval).floor() + 1.) * interval;
+                    if stop - x < min_width {
+                        stop += interval;
+                    }
+                    let text_index =
+                        self.shaped_text.characters()[char_idx as usize].text_byte_start;
+                    tabs.push((text_index, stop - x - advance));
+                    x = stop;
+                } else {
+                    x += advance;
+                }
+            }
+            self.runs[run_idx].has_edge_gaps |= !tabs.is_empty();
+            for (text_index, width) in tabs {
+                let search = self
+                    .edge_gaps
+                    .binary_search_by_key(&text_index, |(index, _)| *index);
+                let index = search.unwrap_or_else(|index| {
+                    self.edge_gaps.insert(index, (text_index, Gaps::ZERO));
+                    index
+                });
+                let gaps = &mut self.edge_gaps[index].1;
+                if is_rtl {
+                    gaps.before += width;
+                } else {
+                    gaps.after += width;
+                }
+            }
+        }
+    }
+
     /// Place inline box `index`: its width becomes the advance of its object, and its baseline
     /// offset is resolved.
     pub(crate) fn place_inline_object(&mut self, index: usize) {
