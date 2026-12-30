@@ -516,7 +516,7 @@ impl ElementCx<'_, '_> {
             scene.fill(
                 Fill::NonZero,
                 self.transform,
-                bg_color,
+                bg_color.multiply_alpha(self.fade),
                 None,
                 shape,
                 AntiAliasing::Enabled,

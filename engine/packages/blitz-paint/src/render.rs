@@ -707,7 +707,17 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
 
         let mut cx = self.element_cx(node, *node.final_layout(), transform, custom_widget_scene);
 
-        let border_box = cx.frame.border_box_path().bounding_box();
+        // An element whose own backdrop is painted has none of its effects
+        let is_backdrop_root = self.backdrop_pass.starts_at(node_id);
+        let mut has_opacity = has_opacity && !is_backdrop_root;
+        let mut opacity = if is_backdrop_root { 1.0 } else { opacity };
+        // A layer is only needed where several things are drawn over each other
+        if has_opacity && effects.filter.0.is_empty() && !should_clip && cx.paints_only_a_color() {
+            cx.fade = std::mem::replace(&mut opacity, 1.0);
+            has_opacity = false;
+        }
+
+        let border_box = cx.frame.border_box;
         // A faded or filtered element that doesn't clip its overflow keeps what its descendants draw
         // outside it, as browsers bound such a layer by its ink overflow, not the border box. If
         // that is not known, the layer, and its filter's region, reach the viewport instead (mapped
@@ -729,10 +739,6 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             content_bounds =
                 content_bounds.union(cx.transform.inverse().transform_rect_bbox(viewport));
         }
-        // An element whose own backdrop is painted has none of its effects
-        let is_backdrop_root = self.backdrop_pass.starts_at(node_id);
-        let has_opacity = has_opacity && !is_backdrop_root;
-        let opacity = if is_backdrop_root { 1.0 } else { opacity };
         let filter = convert_filters(&effects.filter.0, content_bounds, self.scale as f32)
             .filter(|_| !is_backdrop_root)
             .map(Arc::new);
@@ -853,7 +859,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                         scene,
                         &cx,
                         &effects.backdrop_filter.0,
-                        opacity,
+                        opacity * cx.fade,
                         screen_transform,
                         clip_rect,
                     );
@@ -1069,6 +1075,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             list_item: element.list_item_data.as_deref(),
             devtools: self.dom.devtools(),
             custom_widget_scene,
+            fade: 1.0,
             text_overflow_cuts: OnceCell::new(),
             inline_text: None,
         }
@@ -1125,6 +1132,8 @@ struct ElementCx<'dom, 'a> {
     devtools: &'dom DevtoolSettings,
     #[cfg_attr(not(feature = "custom-widget"), expect(unused))]
     custom_widget_scene: Option<&'a Scene>,
+    /// What the background color is multiplied by, if that replaces the layer of `opacity`
+    fade: f32,
     /// See [`ElementCx::text_overflow_cuts`].
     text_overflow_cuts: OnceCell<Vec<(usize, TextOverflowCut)>>,
     /// For the box of an inline element: its inline root and the transform of the text in it
@@ -1132,6 +1141,48 @@ struct ElementCx<'dom, 'a> {
 }
 
 impl ElementCx<'_, '_> {
+    /// Whether the background color is all that the element and its descendants paint
+    fn paints_only_a_color(&self) -> bool {
+        use style::properties::generated::longhands::background_clip::single_value::computed_value::T as Clip;
+
+        let (node, style) = (self.node, &self.style);
+        let background = style.get_background();
+        let border = style.get_border();
+        node.paint_children
+            .borrow()
+            .as_ref()
+            .is_none_or(|children| children.is_empty())
+            && node
+                .stacking_context
+                .as_ref()
+                .is_none_or(|context| context.children.is_empty())
+            && !node.flags.is_inline_root()
+            && matches!(
+                self.element.special_data,
+                blitz_dom::node::SpecialElementData::None
+            )
+            && self.element.list_item_data.is_none()
+            && self.element.name.ns == blitz_dom::ns!(html)
+            && !matches!(
+                self.element.name.local,
+                local_name!("input")
+                    | local_name!("button")
+                    | local_name!("select")
+                    | local_name!("progress")
+                    | local_name!("meter")
+            )
+            && border.border_top_style.none_or_hidden()
+            && border.border_right_style.none_or_hidden()
+            && border.border_bottom_style.none_or_hidden()
+            && border.border_left_style.none_or_hidden()
+            && style.get_effects().box_shadow.0.is_empty()
+            && matches!(style.get_outline().outline_style, style::values::computed::OutlineStyle::BorderStyle(s) if s.none_or_hidden())
+            && !has_background_image(style)
+            && !background.background_clip.0.contains(&Clip::Text)
+            && !self.has_css_mask()
+            && !self.devtools.show_layout
+    }
+
     /// Paint overlay scrollbar thumbs for scroll containers: `overflow:
     /// scroll`, or `auto` when the content overflows (never `hidden`/`clip`,
     /// which scroll only programmatically). Thumbs appear on scroll and fade

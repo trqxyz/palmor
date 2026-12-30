@@ -196,6 +196,9 @@ impl ElementCx<'_, '_> {
         frame: &CssBox,
         sides: [BorderSide; 4],
     ) {
+        if sides.iter().all(|side| side.style.none_or_hidden()) {
+            return;
+        }
         // Fast path: a uniform-width, single-color solid border whose corners are
         // all circular arcs (equal x and y radius — sharp rectangles, ordinary
         // rounded rectangles and circles all qualify) can be drawn as a single

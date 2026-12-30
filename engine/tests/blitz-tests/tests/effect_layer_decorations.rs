@@ -218,18 +218,65 @@ fn opacity_layer_keeps_what_descendants_paint_outside() {
 
 #[test]
 fn opacity_layer_is_not_larger_than_needed() {
-    let scene = scene(
-        "<body style='margin:0'><div style='margin:30px;width:20px;height:20px;opacity:.5;background:#00f'></div>",
-    );
-    let clips: Vec<String> = scene
-        .commands
-        .iter()
-        .filter_map(|c| match c {
+    let layers = |style: &str, content: &str| {
+        let scene = scene(&format!(
+            "<body style='margin:0'><div style='margin:30px;width:20px;height:20px;opacity:.5;background:#00f;{style}'>{content}</div>",
+        ));
+        let clips = scene.commands.iter().filter_map(|c| match c {
             RenderCommand::PushLayer(layer) => Some(layer.clip.to_svg()),
             _ => None,
-        })
-        .collect();
-    assert_eq!(clips, ["M-1.5,-1.5 L21.5,-1.5 L21.5,21.5 L-1.5,21.5 Z"]);
+        });
+        clips.collect::<Vec<String>>()
+    };
+    let child = "<p style='margin:0;height:9px;background:red'></p>";
+    assert_eq!(
+        layers("", child),
+        ["M-1.5,-1.5 L21.5,-1.5 L21.5,21.5 L-1.5,21.5 Z"]
+    );
+    // One color needs none, anything drawn over it does
+    assert!(layers("", "").is_empty());
+    for style in [
+        "box-shadow:0 0 0 1px red",
+        "border:1px solid red",
+        "outline:1px solid red",
+        "background-image:linear-gradient(red,lime)",
+        "display:list-item;list-style:inside square",
+    ] {
+        assert_eq!(layers(style, "").len(), 1, "{style}");
+    }
+    assert_eq!(layers("", "text").len(), 1);
+    assert_eq!(layers("", "<input>").len(), 1);
+}
+
+/// A box of one color that fades without a layer looks like one in a layer
+#[test]
+fn a_fading_color_looks_the_same_without_a_layer() {
+    for style in [
+        "",
+        "border-radius:50%",
+        "transform:rotate(20deg) scale(.8)",
+        "background:#00f8",
+    ] {
+        let render = |outside: &str, inside: &str| {
+            let html = format!(
+                "<body style='margin:0;background:#fff'><div style='margin:30px;width:40px;{outside}'>\
+                 <div style='width:40px;height:40px;background:#00f;{style};{inside}'></div></div>"
+            );
+            let mut document = doc(&html, 1.0);
+            render_to_buffer::<VelloCpuImageRenderer, _>(
+                |scene| paint_scene(scene, &mut document, 1.0, CANVAS, CANVAS, 0, 0),
+                CANVAS,
+                CANVAS,
+            )
+        };
+        let (layer, color) = (render("opacity:.4", ""), render("", "opacity:.4"));
+        assert_ne!(color, render("", ""), "{style}: nothing fades");
+        let differs = layer
+            .iter()
+            .zip(&color)
+            .filter(|(a, b)| a.abs_diff(**b) > 1);
+        assert_eq!(differs.count(), 0, "{style}");
+    }
 }
 
 /// A long text finds the borders of its elements with an index, a short one without
