@@ -198,21 +198,17 @@
  {
   "id": "basic/svg",
   "group": "basic",
-  "status": "broken",
-  "pixels": 1.7658571428571428,
+  "status": "correct",
+  "pixels": 0.00028571428571428574,
   "noise": 0.008714285714285714,
-  "tile": 100,
+  "tile": 0.125,
   "tileNoise": 0.5625,
   "moved": 0,
   "movedNoise": 0,
   "elements": 9,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "page: content differs in 3: img,div",
-   "page: 1.8% of pixels differ",
-   "page: spot at 160,240"
-  ]
+  "reasons": []
  },
  {
   "id": "basic/tables",
@@ -251,8 +247,8 @@
  {
   "id": "screens/chat",
   "group": "screens",
-  "status": "minor",
-  "pixels": 0.44042857142857145,
+  "status": "correct",
+  "pixels": 0.37185714285714283,
   "noise": 0.11671428571428571,
   "tile": 20,
   "tileNoise": 5.75,
@@ -261,10 +257,7 @@
   "elements": 44,
   "checks": 2,
   "checksPassed": 2,
-  "reasons": [
-   "start: content differs in 2: img",
-   "long: content differs in 2: img"
-  ]
+  "reasons": []
  },
  {
   "id": "screens/dashboard",
@@ -304,20 +297,17 @@
  {
   "id": "screens/settings",
   "group": "screens",
-  "status": "minor",
-  "pixels": 0.15828571428571428,
+  "status": "correct",
+  "pixels": 0.105,
   "noise": 0.5444285714285715,
-  "tile": 5.9375,
+  "tile": 5.5,
   "tileNoise": 14.25,
   "moved": 0,
   "movedNoise": 0,
   "elements": 28,
   "checks": 1,
   "checksPassed": 1,
-  "reasons": [
-   "start: content differs in 1: img",
-   "changed: content differs in 1: img"
-  ]
+  "reasons": []
  },
  {
   "id": "screens/table10k",
@@ -344,17 +334,20 @@
  {
   "id": "components/border-beam",
   "group": "components",
-  "status": "correct",
-  "pixels": 0.053285714285714283,
-  "noise": 0.10928571428571429,
+  "status": "minor",
+  "pixels": 0.05357142857142857,
+  "noise": 0.10914285714285714,
   "tile": 4.125,
   "tileNoise": 7,
   "moved": 1,
-  "movedNoise": 1,
+  "movedNoise": 0,
   "elements": 19,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": []
+  "reasons": [
+   "page: content differs in 1: div.absolute",
+   "page: 1 moved, first div.absolute x-186.0 y+51.0"
+  ]
  },
  {
   "id": "components/shine-border",
@@ -374,37 +367,33 @@
  {
   "id": "components/marquee",
   "group": "components",
-  "status": "minor",
-  "pixels": 0.14942857142857144,
-  "noise": 0.5081428571428571,
-  "tile": 6.1875,
-  "tileNoise": 11.75,
+  "status": "correct",
+  "pixels": 0.0037142857142857142,
+  "noise": 0.5062857142857143,
+  "tile": 0.25,
+  "tileNoise": 13,
   "moved": 0,
   "movedNoise": 0,
   "elements": 182,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "t500: content differs in 6: img.rounded-full",
-   "t2500: content differs in 7: img.rounded-full"
-  ]
+  "reasons": []
  },
  {
   "id": "components/bento",
   "group": "components",
-  "status": "minor",
-  "pixels": 0.3262857142857143,
-  "noise": 0.041428571428571426,
-  "tile": 37.0625,
+  "status": "broken",
+  "pixels": 0.014142857142857143,
+  "noise": 0.04371428571428571,
+  "tile": 2.75,
   "tileNoise": 4.125,
-  "moved": 11,
+  "moved": 96,
   "movedNoise": 0,
-  "elements": 288,
+  "elements": 266,
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: spot at 360,480",
-   "page: 11 moved, first 277 elements instead of 288"
+   "page: 96 moved, first div.w-fit x+45.6 w-39.1 h-109.2"
   ]
  },
  {
@@ -444,8 +433,8 @@
   "id": "components/animated-gradient-text",
   "group": "components",
   "status": "correct",
-  "pixels": 0.004571428571428572,
-  "noise": 0.022285714285714287,
+  "pixels": 0.0027142857142857142,
+  "noise": 0.022,
   "tile": 1.1875,
   "tileNoise": 4.5625,
   "moved": 0,
@@ -459,17 +448,17 @@
   "id": "components/retro-grid",
   "group": "components",
   "status": "broken",
-  "pixels": 2.6904285714285714,
-  "noise": 0.03742857142857143,
-  "tile": 34.125,
-  "tileNoise": 1.5,
+  "pixels": 2.0845714285714285,
+  "noise": 0.15914285714285714,
+  "tile": 30.875,
+  "tileNoise": 5,
   "moved": 3,
   "movedNoise": 0,
   "elements": 6,
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: 2.7% of pixels differ",
+   "page: 2.1% of pixels differ",
    "page: 3 moved, first 9 elements instead of 6"
   ]
  },
@@ -477,10 +466,10 @@
   "id": "components/animated-beam",
   "group": "components",
   "status": "correct",
-  "pixels": 0.015142857142857144,
-  "noise": 0.009714285714285713,
-  "tile": 5,
-  "tileNoise": 3.25,
+  "pixels": 0.009714285714285713,
+  "noise": 0,
+  "tile": 3.375,
+  "tileNoise": 0,
   "moved": 0,
   "movedNoise": 0,
   "elements": 12,
@@ -502,38 +491,32 @@
   "checks": 0,
   "checksPassed": 0,
   "reasons": [
-   "page: 2 moved, first div.animate-shimmer-slide x-26.0 w+112.2 h+112.2"
+   "page: 2 moved, first div.animate-shimmer-slide x-23.4 w+112.2 h+112.2"
   ]
  },
  {
   "id": "components/animated-circular-progress-bar",
   "group": "components",
-  "status": "broken",
-  "pixels": 0.7774285714285715,
-  "noise": 0.0064285714285714285,
-  "tile": 37.375,
-  "tileNoise": 2.8125,
-  "moved": 1,
+  "status": "correct",
+  "pixels": 0.011,
+  "noise": 0.0034285714285714284,
+  "tile": 3.875,
+  "tileNoise": 1.5,
+  "moved": 0,
   "movedNoise": 0,
   "elements": 4,
   "checks": 0,
   "checksPassed": 0,
-  "reasons": [
-   "t500: content differs in 2: div.relative,svg",
-   "t500: spot at 560,280",
-   "t500: 1 moved, first span.animate-in x+2.4 w-4.8",
-   "t3000: content differs in 2: div.relative,svg",
-   "t3000: spot at 480,360"
-  ]
+  "reasons": []
  },
  {
   "id": "components/orbiting-circles",
   "group": "components",
   "status": "correct",
-  "pixels": 0.02614285714285714,
-  "noise": 0.03514285714285714,
-  "tile": 5.1875,
-  "tileNoise": 6.6875,
+  "pixels": 0.07442857142857143,
+  "noise": 0.05914285714285714,
+  "tile": 4.9375,
+  "tileNoise": 5.6875,
   "moved": 0,
   "movedNoise": 0,
   "elements": 22,
@@ -545,10 +528,10 @@
   "id": "components/neon-gradient-card",
   "group": "components",
   "status": "correct",
-  "pixels": 0.43714285714285717,
-  "noise": 0.05757142857142857,
+  "pixels": 0.43785714285714283,
+  "noise": 0.05657142857142857,
   "tile": 22.125,
-  "tileNoise": 2.4375,
+  "tileNoise": 2.5,
   "moved": 0,
   "movedNoise": 0,
   "elements": 4,

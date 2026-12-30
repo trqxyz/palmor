@@ -142,6 +142,8 @@ fn run(job: &Job) -> Value {
     page.harness.pump();
     page.idle();
     let load_ms = start.elapsed().as_secs_f64() * 1000.0;
+    // As the reference does, so that work the page put off until the first frames is done
+    page.wait(50.0);
 
     let mut checks = Vec::new();
     let mut rects = serde_json::Map::new();

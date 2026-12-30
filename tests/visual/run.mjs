@@ -44,7 +44,8 @@ function pages() {
   const group = heldOut ? "heldout" : "working";
   for (const c of JSON.parse(readFileSync(join(pagesDir, "components/components.json"))).filter((c) => c.group === group)) {
     const dir = join(pagesDir, "components/dist", group, c.id);
-    list.push({ id: `components/${c.id}`, group: "components", library: c.library, dir, page: "index.html", steps: c.steps ?? [{ wait: 1000 }, { shot: "page" }] });
+    // Not a whole second: timers and animations of the page change at such moments
+    list.push({ id: `components/${c.id}`, group: "components", library: c.library, dir, page: "index.html", steps: c.steps ?? [{ wait: 900 }, { shot: "page" }] });
   }
   return list.filter((p) => p.id.includes(only));
 }
@@ -87,11 +88,13 @@ async function runInBrowser(browser, p, origin, out) {
     }
   };
   try {
+    // The clock stands still while the page loads, or a slow start would run timers too early
     await page.clock.install({ time: new Date("2026-01-01T12:00:00") });
+    await page.clock.pauseAt(new Date("2026-01-01T12:00:01"));
     await page.goto(`${origin}/${p.id.replaceAll("/", "_")}/${p.page}`);
-    await page.clock.pauseAt(new Date("2026-01-01T12:00:10")).catch(() => {});
     await page.evaluate(() => document.fonts.ready.then(() => 0));
     await page.evaluate(`document.getAnimations().forEach((a) => { a.pause(); a.currentTime = 0; a.__t = 0; })`);
+    await wait(50);
     for (const step of p.steps) {
       const [name, value] = Object.entries(step)[0];
       if (name === "wait") await wait(value);
@@ -119,7 +122,7 @@ async function runInBrowser(browser, p, origin, out) {
 
 function hash(p) {
   const h = createHash("sha256").update(JSON.stringify([p.steps, measure, advance, WIDTH, HEIGHT]) + readFileSync(join(p.dir, p.page)));
-  const extra = p.group === "components" ? readdirSync(p.dir).map((f) => join(p.dir, f)) : [join(pagesDir, "base.css"), fileURLToPath(import.meta.url)];
+  const extra = p.group === "components" ? [...readdirSync(p.dir).map((f) => join(p.dir, f)), fileURLToPath(import.meta.url)] : [join(pagesDir, "base.css"), fileURLToPath(import.meta.url)];
   for (const f of extra) h.update(readFileSync(f));
   return h.digest("hex").slice(0, 16);
 }
