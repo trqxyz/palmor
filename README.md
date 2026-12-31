@@ -158,6 +158,7 @@ If you do not start with `palmor new`, copy the `[patch.crates-io]` section of a
 | `accessibility` | yes | Screen readers. On Linux it adds about 3 MB to the program |
 | `http` | no | `fetch`, images and styles from the network |
 | `media` | no | `<audio>` and `<video>`: MP3, AAC, FLAC, Vorbis, WAV, H.264 in MP4. Linux needs `libasound2-dev` or `alsa-lib` to build it |
+| `webgl` | yes | WebGL 1 and 2 in `<canvas>`, drawn by the graphics card. Linux only, `getContext` returns `null` elsewhere |
 | `wasm` | no | `WebAssembly`, compiled to machine code. Adds about 14 MB |
 
 ## JavaScript and Rust
@@ -175,7 +176,7 @@ To repeat the measurements: `bench/run.sh`. The raw data is in [`bench/results`]
 
 ## Limits
 
-- No WebGL, Shadow DOM, Web Workers, or 3D transforms. Video has no built-in controls. Full list (in Russian): [docs/COMPAT.md](docs/COMPAT.md).
+- No Shadow DOM, Web Workers, or 3D transforms. WebGL works on Linux only. Video has no built-in controls. Full list (in Russian): [docs/COMPAT.md](docs/COMPAT.md).
 - Some pages look slightly different than in Chromium: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) (in Russian).
 - Bundle npm packages into one file, for example with Vite or esbuild.
 - Large tables with every row in the page are heavy: 10,000 rows take more than 200 MB. Use `list` for them.

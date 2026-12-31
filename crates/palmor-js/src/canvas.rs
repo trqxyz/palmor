@@ -114,6 +114,29 @@ impl Canvases {
         }
     }
 
+    /// Take over the picture of a WebGL canvas, for `drawImage` and the like
+    #[cfg(feature = "webgl")]
+    fn take_picture(
+        &mut self,
+        doc: &BaseDocument,
+        id: NodeId,
+        (w, h, mut rgba): (u32, u32, Vec<u8>),
+    ) {
+        for p in rgba.as_chunks_mut::<4>().0 {
+            let a = p[3] as u32;
+            if a != 0 && a != 255 {
+                for c in &mut p[..3] {
+                    *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8;
+                }
+            }
+        }
+        if let Some(entry) = self.get(doc, id) {
+            entry.canvas.write(&rgba, w, (0, 0), (0, 0, w, h));
+            // The page already shows what WebGL has drawn
+            entry.shown = Some(entry.canvas.version());
+        }
+    }
+
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -235,6 +258,39 @@ pub(crate) fn table<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -
                 palmor_canvas::png(w, h, &e.canvas.read(0, 0, w, h))
             });
             ArrayBuffer::new(ctx, png.unwrap_or_default())
+        };
+        // Width, height and the RGBA pixels of an image, a canvas or a film
+        canvasSource = |s, ctx: Ctx<'js>, id: Id| as Result<OrNull<List<(u32, u32, ArrayBuffer<'js>)>>> => {
+            let picture = s.canvases.borrow_mut().picture(&s.doc.borrow(), id.0);
+            let Some(picture) = picture else {
+                return Ok(OrNull(None));
+            };
+            let (w, h) = (picture.width() as u32, picture.height() as u32);
+            let pixels = palmor_canvas::plain_pixels(&picture);
+            Ok(OrNull(Some(List((w, h, ArrayBuffer::new(ctx, pixels)?)))))
+        };
+        // The frame is finished: the page shows it, and the canvas starts empty again
+        webglPresent = |s, id: Id, canvas: usize| {
+            #[cfg(feature = "webgl")]
+            if let Some(gl) = s.webgl.borrow().as_ref()
+                && let Some((width, height, pixels)) = gl.picture(canvas, true)
+            {
+                let mut image = RasterImageData::new(width, height, Arc::new(pixels));
+                image.premultiplied = true;
+                s.doc.borrow_mut().set_element_pixels(id.0, image);
+            }
+            #[cfg(not(feature = "webgl"))]
+            let _ = (id, canvas);
+        };
+        webglCopy = |s, id: Id, canvas: usize| {
+            #[cfg(feature = "webgl")]
+            if let Some(gl) = s.webgl.borrow().as_ref()
+                && let Some(picture) = gl.picture(canvas, false)
+            {
+                s.canvases.borrow_mut().take_picture(&s.doc.borrow(), id.0, picture);
+            }
+            #[cfg(not(feature = "webgl"))]
+            let _ = (id, canvas);
         };
         svgPath = |s, text: String| numbers_from(&BezPath::from_svg(&text).unwrap_or_default());
         cssColor = |s, text: String| OrNull(blitz_dom::parse_css_color(&text).map(|c| {

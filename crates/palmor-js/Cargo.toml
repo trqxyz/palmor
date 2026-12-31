@@ -11,10 +11,13 @@ publish.workspace = true
 media = ["dep:palmor-media"]
 # `WebAssembly`, compiled to machine code
 wasm = ["dep:palmor-wasm"]
+# `getContext("webgl")`, on the OpenGL ES of the system
+webgl = ["dep:palmor-webgl"]
 
 [dependencies]
 palmor-wasm = { path = "../palmor-wasm", optional = true }
 palmor-media = { path = "../palmor-media", optional = true }
+palmor-webgl = { path = "../palmor-webgl", optional = true }
 palmor-canvas = { path = "../palmor-canvas" }
 blitz-dom = { workspace = true, features = ["file-input", "svg"] }
 blitz-traits = { workspace = true }
@@ -31,7 +34,10 @@ kurbo = "0.13"
 keyboard-types = "0.8"
 
 [dev-dependencies]
+blitz-traits = { workspace = true, features = ["data-uri"] }
 blitz-html = { workspace = true }
 blitz-dom = { workspace = true, features = ["system-fonts"] }
 serde_json = "1"
 wat = "1"
+# The pictures of the tests
+image = { version = "0.25.6", default-features = false, features = ["png"] }

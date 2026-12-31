@@ -1,0 +1,13 @@
+[package]
+name = "palmor-webgl"
+description = "WebGL on the OpenGL ES of the system"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rquickjs = "0.15"
+
+[target.'cfg(all(unix, not(target_vendor = "apple")))'.dependencies]
+libloading = "0.8"

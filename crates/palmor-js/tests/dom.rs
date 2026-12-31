@@ -2,6 +2,7 @@
 
 use blitz_dom::{BaseDocument, DocumentConfig};
 use blitz_html::{HtmlDocument, HtmlProvider};
+use blitz_traits::net::DataUriNetProvider;
 use blitz_traits::shell::{ColorScheme, Viewport};
 use blitz_traits::time::Timestamp;
 use palmor_js::{
@@ -74,6 +75,7 @@ fn page(html: &str) -> Page {
         viewport: Some(Viewport::new(800, 600, 1.0, ColorScheme::Light)),
         base_url: Some("palmor://app/index.html".into()),
         html_parser_provider: Some(Arc::new(HtmlProvider)),
+        net_provider: Some(DataUriNetProvider::shared(None)),
         ..Default::default()
     };
     let html = format!("<!DOCTYPE html><style>body {{ margin: 0 }}</style>{html}");
@@ -104,6 +106,11 @@ impl Page {
             Ok(value) => assert_eq!(value, expected.into(), "{code}"),
             Err(e) => panic!("{code}: {e}"),
         }
+    }
+    /// Take the pictures that have arrived and tell the page
+    fn images(&mut self) {
+        self.doc.borrow_mut().handle_messages();
+        self.js.flush_events();
     }
     fn advance(&mut self, ms: u64) {
         self.now.set(self.now.get() + Duration::from_millis(ms));
@@ -879,6 +886,21 @@ fn many_canvas_operations_stay_in_order() {
     );
 }
 
+#[test]
+fn images_outside_of_the_document_load() {
+    let mut p = page("<div id=d></div>");
+    p.run("const url = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='; const seen = []; const load = (name, src) => { const i = new Image(); i.onload = () => seen.push(name + ' ' + i.width + i.complete); i.onerror = () => seen.push(name + ' failed'); i.src = src; return i; }; const a = load('a', url); load('b', 'data:image/png;base64,AAAA'); const c = load('c', url); document.getElementById('d').append(c)");
+    p.images();
+    p.eq("seen.sort()", json!(["a 1true", "b failed", "c 1true"]));
+    // Inserting it does not load it again, a new address does
+    p.run("seen.length = 0; document.getElementById('d').append(a)");
+    p.images();
+    p.eq("seen", json!([]));
+    p.run("a.remove(); a.src = 'data:image/png;base64,BBBB'");
+    p.images();
+    p.eq("seen", json!(["a failed"]));
+}
+
 #[cfg(feature = "wasm")]
 #[test]
 fn web_assembly_works_both_ways() {
@@ -1033,4 +1055,95 @@ fn svg_shapes_have_boxes() {
     p.eq("box(g.getBBox())", json!([10, 5, 20, 10]));
     p.eq("const m = r.getCTM(); [m.a, m.e, m.f]", json!([2, 20, 0]));
     p.eq("r.getScreenCTM().e", 30);
+}
+
+/// A page with a WebGL context, or nothing on a machine without OpenGL ES
+#[cfg(feature = "webgl")]
+fn webgl_page(kind: &str) -> Option<Page> {
+    let mut p = page("<canvas id=c width=8 height=8></canvas>");
+    p.run(&format!("const canvas = document.getElementById('c'); const gl = canvas.getContext('{kind}', {{ antialias: false }}); const at = (x, y) => {{ const b = new Uint8Array(4); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); return [...b]; }}; const make = (v, f) => {{ const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {{ const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); gl.attachShader(p, h); }} gl.linkProgram(p); return p; }};"));
+    if p.js.eval_json("gl === null").unwrap() == json!(true) {
+        eprintln!("skipped: no OpenGL ES here");
+        return None;
+    }
+    Some(p)
+}
+
+#[cfg(feature = "webgl")]
+#[test]
+fn webgl_draws() {
+    let Some(mut p) = webgl_page("webgl") else {
+        return;
+    };
+    p.eq("[canvas.getContext('webgl') === gl, canvas.getContext('2d'), gl instanceof WebGLRenderingContext, gl.drawingBufferWidth, gl.TRIANGLES, WebGLRenderingContext.RGBA]", json!([true, null, true, 8, 4, 6408]));
+    p.run("gl.clearColor(0, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT)");
+    p.eq("[at(0, 0), gl.getError()]", json!([[0, 0, 255, 255], 0]));
+    p.run("const program = make('attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }', 'precision mediump float; uniform vec4 c[2]; void main() { gl_FragColor = c[1]; }'); gl.useProgram(program); const buffer = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 0, -1, -1, 1, 0, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.uniform4fv(gl.getUniformLocation(program, 'c'), [0, 0, 0, 0, 1, 0, 0, 1]); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)");
+    p.eq("[at(1, 1), at(6, 1), gl.getError(), [...gl.getUniform(program, gl.getUniformLocation(program, 'c[1]'))], gl.getUniformLocation(program, 'no')]", json!([[255, 0, 0, 255], [0, 0, 255, 255], 0, [1, 0, 0, 1], null]));
+    // The state that a page can ask for
+    p.eq("[gl.getParameter(gl.ARRAY_BUFFER_BINDING) === buffer, gl.getParameter(gl.CURRENT_PROGRAM) === program, [...gl.getParameter(gl.VIEWPORT)], gl.getParameter(gl.BLEND), gl.getParameter(gl.FRAMEBUFFER_BINDING), gl.isBuffer(buffer)]", json!([true, true, [0, 0, 8, 8], false, null, true]));
+    // The picture for others
+    p.run("const flat = document.createElement('canvas').getContext('2d'); flat.drawImage(canvas, 0, 0)");
+    p.eq("[[...flat.getImageData(1, 4, 1, 1).data], [...flat.getImageData(6, 4, 1, 1).data], canvas.toDataURL().length > 50]", json!([[255, 0, 0, 255], [0, 0, 255, 255], true]));
+    // A new size empties the canvas
+    p.run("canvas.width = 4");
+    p.eq(
+        "[at(1, 1), gl.drawingBufferWidth, gl.getError()]",
+        json!([[0, 0, 0, 0], 4, 0]),
+    );
+}
+
+#[cfg(feature = "webgl")]
+#[test]
+fn webgl_does_not_read_missing_memory() {
+    let Some(mut p) = webgl_page("webgl2") else {
+        return;
+    };
+    p.run("gl.useProgram(make('attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }', 'void main() { gl_FragColor = vec4(1.); }')); gl.enableVertexAttribArray(0)");
+    // An attribute without a buffer, offsets that would be addresses, no indices
+    p.eq("[(gl.drawArrays(gl.TRIANGLES, 0, 3), gl.getError()), (gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 4096), gl.getError()), (gl.drawElements(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0), gl.getError())]", json!([1282, 1282, 1282]));
+    // Too little data for a texture, for the pixels and for a buffer
+    p.run("gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, 8, gl.STATIC_DRAW)");
+    p.eq("[(gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 64, 64, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(16)), gl.getError()), (gl.readPixels(0, 0, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(8)), gl.getError()), (gl.bufferSubData(gl.ARRAY_BUFFER, 4, new Uint8Array(8)), gl.getError())]", json!([1282, 1282, 1281]));
+    // Objects of another context, and deleted ones
+    p.run("const other = document.createElement('canvas').getContext('webgl2'); const gone = gl.createBuffer(); gl.deleteBuffer(gone)");
+    p.eq("[(gl.bindBuffer(gl.ARRAY_BUFFER, other.createBuffer()), gl.getError()), (gl.bindBuffer(gl.ARRAY_BUFFER, gone), gl.getError()), gl.getError()]", json!([1282, 1282, 0]));
+    // Two contexts keep to themselves, and many of them do not pile up
+    p.run("other.clearColor(0, 1, 0, 1); gl.clearColor(1, 0, 0, 1); other.clear(16384); gl.clear(16384); for (let i = 0; i < 200; i++) document.createElement('canvas').getContext('webgl').clear(16384)");
+    p.eq("[at(0, 0), (() => { const b = new Uint8Array(4); other.readPixels(0, 0, 1, 1, 6408, 5121, b); return [...b]; })()]", json!([[255, 0, 0, 255], [0, 255, 0, 255]]));
+}
+
+#[cfg(feature = "webgl")]
+#[test]
+fn webgl_textures_and_buffers() {
+    let Some(mut p) = webgl_page("webgl2") else {
+        return;
+    };
+    p.run("const show = make(`#version 300 es\nin vec2 p; out vec2 uv; void main() { uv = p; gl_Position = vec4(p * 2. - 1., 0., 1.); }`, `#version 300 es\nprecision highp float; in vec2 uv; uniform sampler2D t; layout(std140) uniform Tint { vec4 tint; }; out vec4 c; void main() { c = texture(t, uv) * tint; }`); gl.useProgram(show); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)");
+    p.run("const block = gl.createBuffer(); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, block); gl.bufferData(gl.UNIFORM_BUFFER, new Float32Array([1, 1, 1, 1]), gl.DYNAMIC_DRAW); gl.uniformBlockBinding(show, gl.getUniformBlockIndex(show, 'Tint'), 0)");
+    p.run("gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST); const image = new ImageData(new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255]), 1, 2); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)");
+    p.eq(
+        "(gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), [at(4, 1), at(4, 6), gl.getError()])",
+        json!([[255, 0, 0, 255], [0, 0, 255, 255], 0]),
+    );
+    p.run("gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.bufferSubData(gl.UNIFORM_BUFFER, 0, new Float32Array([0, 1, 1, 1]))");
+    p.eq(
+        "(gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), [at(4, 1), at(4, 6)])",
+        json!([[0, 0, 255, 255], [0, 0, 0, 255]]),
+    );
+    // Draw to a texture, then back
+    p.run("const target = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, target); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 2, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0); gl.clearBufferfv(gl.COLOR, 0, [0, 1, 0, 1])");
+    p.eq("[gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE, at(1, 1), (gl.bindFramebuffer(gl.FRAMEBUFFER, null), at(4, 1)), gl.getError()]", json!([true, [0, 255, 0, 255], [0, 0, 255, 255], 0]));
+    p.run("const back = new Float32Array(2); gl.getBufferSubData(gl.UNIFORM_BUFFER, 4, back); const extension = gl.getExtension('WEBGL_lose_context'); const events = []; for (const k of ['webglcontextlost', 'webglcontextrestored']) canvas.addEventListener(k, () => events.push(k))");
+    p.eq("[[...back], gl.isContextLost(), (extension.loseContext(), gl.isContextLost()), gl.getParameter(gl.VERSION), gl.createBuffer(), gl.getError(), gl.getError()]", json!([[1, 1], false, true, null, null, 0x9242, 0]));
+    p.run("extension.restoreContext()");
+    p.advance(10);
+    p.eq(
+        "[events, gl.isContextLost(), (gl.clearColor(1, 1, 1, 1), gl.clear(16384), at(0, 0))]",
+        json!([
+            ["webglcontextlost", "webglcontextrestored"],
+            false,
+            [255, 255, 255, 255]
+        ]),
+    );
 }

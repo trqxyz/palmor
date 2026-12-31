@@ -11,6 +11,7 @@ default = ["js", "cpu"]
 js = ["palmor/js"]
 cpu = ["palmor/cpu"]
 gpu = ["palmor/gpu"]
+webgl = ["palmor/webgl"]
 
 [dependencies]
 palmor = { path = "../../crates/palmor", default-features = false, features = ["accessibility", "frame-times"] }

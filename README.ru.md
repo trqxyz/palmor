@@ -156,6 +156,7 @@ rows.refresh(); // после изменения данных
 | `accessibility` | да | Программы чтения с экрана. На Linux прибавляет к программе около 3 МБ |
 | `http` | нет | `fetch`, картинки и стили из сети |
 | `media` | нет | `<audio>` и `<video>`: MP3, AAC, FLAC, Vorbis, WAV, H.264 в MP4. Для сборки на Linux нужен `libasound2-dev` или `alsa-lib` |
+| `webgl` | да | WebGL 1 и 2 в `<canvas>`, рисует видеокарта. Только Linux, на других системах `getContext` возвращает `null` |
 | `wasm` | нет | `WebAssembly`, переводится в машинный код. Добавляет около 14 МБ |
 
 ## JavaScript и Rust
@@ -173,7 +174,7 @@ JavaScript работает в QuickJS, это интерпретатор без
 
 ## Ограничения
 
-- Нет WebGL, Shadow DOM, Web Workers и 3D-преобразований. У видео нет встроенных кнопок. Полный список: [docs/COMPAT.md](docs/COMPAT.md).
+- Нет Shadow DOM, Web Workers и 3D-преобразований. WebGL работает только на Linux. У видео нет встроенных кнопок. Полный список: [docs/COMPAT.md](docs/COMPAT.md).
 - Некоторые страницы немного отличаются от Chromium: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 - Пакеты npm нужно собрать в один файл, например с Vite или esbuild.
 - Большие таблицы, где на странице все строки, тяжёлые: 10 000 строк занимают больше 200 МБ. Для них есть `list`.

@@ -34,6 +34,8 @@ pub(crate) const STYLESHEETS_JS: &str = concat!(
 );
 #[cfg(feature = "wasm")]
 pub(crate) const WASM_JS: &str = include_str!("js/wasm.js");
+#[cfg(feature = "webgl")]
+pub(crate) const WEBGL_JS: &str = include_str!("js/webgl.js");
 pub(crate) const CANVAS_JS: &str = include_str!("js/canvas.js");
 pub(crate) const GEOMETRY_JS: &str = include_str!("js/geometry.js");
 const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow, fs, dialog, notify, run, list } = p;\nexport default p;\n";
@@ -219,6 +221,9 @@ pub(crate) struct Shared {
     /// Set when the page uses `WebAssembly`
     #[cfg(feature = "wasm")]
     pub wasm: RefCell<Option<Rc<palmor_wasm::State>>>,
+    /// Set when the page uses WebGL
+    #[cfg(feature = "webgl")]
+    pub webgl: RefCell<Option<Rc<palmor_webgl::State>>>,
     #[cfg(feature = "media")]
     pub media: RefCell<crate::media::Players>,
 }
@@ -433,6 +438,8 @@ impl JsRuntime {
             canvases: RefCell::default(),
             #[cfg(feature = "wasm")]
             wasm: RefCell::default(),
+            #[cfg(feature = "webgl")]
+            webgl: RefCell::default(),
             #[cfg(feature = "media")]
             media: RefCell::default(),
         });
@@ -612,6 +619,10 @@ impl JsRuntime {
     /// Show what the page has drawn. Call after layout, before painting.
     pub fn show_canvases(&mut self) {
         self.show_films();
+        #[cfg(feature = "webgl")]
+        if self.shared.webgl.borrow().is_some() {
+            self.call_entry("webglShow", ());
+        }
         if !self.shared.canvases.borrow().is_empty() {
             self.call_entry("canvasFlush", ());
             let mut doc = self.shared.doc.borrow_mut();

@@ -347,19 +347,41 @@ tag("HTMLImageElement", "img", {
     get complete() { return !this.hasAttribute("src") || n.imageSize(this.$)[0] > 0; }, get currentSrc() { return this.src; },
     decode() { return this.complete ? Promise.resolve() : new Promise((ok, no) => { this.addEventListener("load", () => ok(), { once: true }); this.addEventListener("error", () => no(new DOMException("The image could not be decoded", "EncodingError")), { once: true }); }); },
 }, { str: ["alt", "srcset", "sizes", "loading", "decoding", "crossOrigin", "referrerPolicy", "fetchPriority"] });
-mixin(g.HTMLImageElement, mediaSize); mixin(g.HTMLImageElement, srcAttr);
+// The size on the page, or that of the picture when it is not there
+mixin(g.HTMLImageElement, { get width() { return this.isConnected ? Math.round(n.rect(this.$)[2]) : parseInt(this.getAttribute("width"), 10) || this.naturalWidth; }, set width(v) { this.setAttribute("width", v); }, get height() { return this.isConnected ? Math.round(n.rect(this.$)[3]) : parseInt(this.getAttribute("height"), 10) || this.naturalHeight; }, set height(v) { this.setAttribute("height", v); } }); mixin(g.HTMLImageElement, srcAttr);
+// The engine loads the images of the document. One outside of it loads when the script that set
+// its attributes is done, and stays alive until then.
+const loading = new Set();
+const loadOutside = (img) => {
+    if (loading.has(img) || img.isConnected) return;
+    loading.add(img);
+    queueMicrotask(() => {
+        if (img.isConnected) return void loading.delete(img);
+        const end = () => { loading.delete(img); img.removeEventListener("load", end); img.removeEventListener("error", end); };
+        img.addEventListener("load", end); img.addEventListener("error", end);
+        n.loadImage(img.$);
+    });
+};
+g.HTMLImageElement.prototype.setAttribute = function (k, v) { HTMLElement.prototype.setAttribute.call(this, k, v); if (/^(src|srcset|sizes)$/i.test(k)) loadOutside(this); };
 g.Image = function (w, h) { const i = document.createElement("img"); if (w !== undefined) i.width = w; if (h !== undefined) i.height = h; return i; };
 g.Image.prototype = g.HTMLImageElement.prototype;
 const canvasSize = (name, start) => ({ get() { const v = this.getAttribute(name), i = /^\s*\+?\d+/.test(v ?? "") ? parseInt(v, 10) : start; return i; }, set(v) { this.setAttribute(name, Math.max(0, Math.trunc(v) || 0)); }, enumerable: true, configurable: true });
+// The pixels of a canvas are about to be read, whatever draws to it
+const canvasReady = (el) => { if (!el.$context) el.getContext("2d"); n.canvasFlush(); if (el.$kind) n.webglCopied(el); };
 tag("HTMLCanvasElement", "canvas", {
     getContext(kind, options) {
-        if (kind !== "2d") { n.warnOnce(`canvas.getContext("${kind}") is not supported: it returns null`); return null; }
-        return (this.$context ??= new g.CanvasRenderingContext2D(this, options));
+        const version = { "2d": 0, webgl: 1, "experimental-webgl": 1, webgl2: 2 }[kind];
+        if (this.$context) return this.$kind === version ? this.$context : null;
+        if (version === undefined || (version && !n.hasWebgl())) { n.warnOnce(`canvas.getContext("${kind}") returns null: ${version ? "this app is built without the `webgl` feature of palmor" : "it is not supported"}`); return null; }
+        if (!version) { this.$kind = 0; return (this.$context = new g.CanvasRenderingContext2D(this, options)); }
+        g.WebGLRenderingContext; const context = n.webglOpen(this, version, options);
+        if (typeof context === "string") { n.warnOnce(`canvas.getContext("${kind}") returns null: ${context}`); return null; }
+        this.$kind = version; return (this.$context = context);
     },
     // A new size clears the canvas, also if it is the same as before
     setAttribute(name, value) { g.HTMLElement.prototype.setAttribute.call(this, name, value); if (/^(width|height)$/i.test(name)) this.$context?.reset(); },
-    toDataURL() { return this.width && this.height ? (this.getContext("2d"), n.blobUrl("image/png", (n.canvasFlush(), n.canvasPng(this.$)))) : "data:,"; },
-    toBlob(f) { const b = this.width && this.height ? (this.getContext("2d"), n.canvasFlush(), new g.Blob([n.canvasPng(this.$)], { type: "image/png" })) : null; setTimeout(() => f(b), 0); },
+    toDataURL() { return this.width && this.height ? (canvasReady(this), n.blobUrl("image/png", n.canvasPng(this.$))) : "data:,"; },
+    toBlob(f) { const b = this.width && this.height ? (canvasReady(this), new g.Blob([n.canvasPng(this.$)], { type: "image/png" })) : null; setTimeout(() => f(b), 0); },
 });
 Object.defineProperties(g.HTMLCanvasElement.prototype, { width: canvasSize("width", 300), height: canvasSize("height", 150) });
 tag("HTMLIFrameElement", "iframe", { get contentWindow() { return null; }, get contentDocument() { return null; } }, { str: ["name", "srcdoc", "allow"] }); mixin(g.HTMLIFrameElement, srcAttr);

@@ -36,7 +36,7 @@
     const NEVER = "The image argument is a canvas element with a width or height of 0.";
     const sourceOf = (image) => {
         if (image instanceof ImageBitmap) { if (!image.$canvas) throw new DOMException("The image source is detached", "InvalidStateError"); return image.$canvas; }
-        if (image instanceof HTMLCanvasElement) { if (!image.width || !image.height) throw new DOMException(NEVER, "InvalidStateError"); return image; }
+        if (image instanceof HTMLCanvasElement) { if (!image.width || !image.height) throw new DOMException(NEVER, "InvalidStateError"); if (image.$kind) n.webglCopied(image); return image; }
         if (image instanceof HTMLImageElement) return image;
         if (image instanceof HTMLVideoElement) return image;
         throw new TypeError("The provided value is not of type '(CSSImageValue or HTMLCanvasElement or HTMLImageElement or HTMLVideoElement or ImageBitmap or OffscreenCanvas or SVGImageElement or VideoFrame)'.");
@@ -277,7 +277,7 @@
     const newCanvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
     class OffscreenCanvas { constructor(w, h) { return newCanvas(w, h); } static [Symbol.hasInstance](v) { return v instanceof HTMLCanvasElement; } }
     HTMLCanvasElement.prototype.convertToBlob = function (o) { return new Promise((ok) => this.toBlob(ok, o?.type)); };
-    HTMLCanvasElement.prototype.transferToImageBitmap = function () { const c = newCanvas(this.width, this.height); c.getContext("2d").drawImage(this, 0, 0); this.getContext("2d").reset(); return new ImageBitmap(c); };
+    HTMLCanvasElement.prototype.transferToImageBitmap = function () { const c = newCanvas(this.width, this.height); c.getContext("2d").drawImage(this, 0, 0); if (!this.$kind) this.getContext("2d").reset(); return new ImageBitmap(c); };
     const createImageBitmap = async (source, ...a) => {
         const options = typeof a.at(-1) === "object" ? a.pop() : {};
         if (source instanceof Blob) { const i = new Image(); i.src = URL.createObjectURL(source); await i.decode().catch(() => { throw new DOMException("The source image could not be decoded.", "InvalidStateError"); }); source = i; }

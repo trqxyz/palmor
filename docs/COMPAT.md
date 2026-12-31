@@ -18,16 +18,18 @@ DOM и события (захват, всплытие, делегировани�
 
 **Звук и видео** (возможность `media`). MP3, AAC, FLAC, Vorbis, WAV, H.264 в MP4; `play`, `pause`, `currentTime`, `volume`, `playbackRate`, `loop`, `autoplay` и события.
 
+**WebGL 1 и 2** (возможность `webgl`, включена). Только Linux: используется OpenGL ES 3 системы (`libEGL`), на других системах и без видеодрайвера `getContext` возвращает `null`. Методы все, кроме `texElementSubImage2D` и `drawingBufferStorage`. Проверено на three.js 0.188 и cobe. Цвет только sRGB, `powerPreference` и `desynchronized` ничего не меняют.
+
 **WebAssembly** (возможность `wasm`). `Module`, `Instance`, `Memory`, `Table`, `Global`, `instantiateStreaming`. Общая для потоков память не поддерживается.
 
-**Картинки.** PNG, JPEG, GIF, WebP, SVG; `srcset`, `sizes`, `<picture>`; текст `alt`, если картинка не загрузилась.
+**Картинки.** PNG, JPEG, GIF, WebP, SVG; `srcset`, `sizes`, `<picture>`; `new Image()` вне документа; текст `alt`, если картинка не загрузилась.
 
 ## Нет
 
 | Чего нет | Что происходит | Чем заменить |
 |---|---|---|
 | Shadow DOM | `attachShadow` отсутствует | обычные элементы |
-| WebGL, WebGPU | `getContext` возвращает `null` | Canvas 2D, SVG, CSS |
+| WebGPU, WebGL на macOS и Windows | `getContext` возвращает `null` | на Linux WebGL, иначе Canvas 2D, SVG, CSS |
 | Кнопки видео (`controls`), WebM, HEVC | видео без кнопок; файл не проигрывается, приходит `error` | свои кнопки, H.264 в MP4 |
 | `ctx.filter`, SVG в `drawImage` | ничего не делают | CSS-фильтр на `<canvas>`, PNG |
 | Web Workers, Service Workers | не определены | команды на Rust: они и так выполняются в отдельных потоках |

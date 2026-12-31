@@ -161,7 +161,7 @@ async function main() {
   server.close();
 
   // palmor
-  if (!flag("--no-build")) execFileSync("cargo", ["build", "-q", "--profile", "quick", "-p", "shot"], { cwd: root, stdio: "inherit" });
+  if (!flag("--no-build")) execFileSync("cargo", ["build", "-q", "--profile", "quick", "-p", "shot", "--features", "palmor/webgl"], { cwd: root, stdio: "inherit" });
   const jobs = list.map((p) => ({ page: p.page, dir: p.dir, out: dirFor("palmor", p), width: WIDTH, height: HEIGHT, steps: p.steps, measure }));
   for (const job of jobs) rmSync(job.out, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });

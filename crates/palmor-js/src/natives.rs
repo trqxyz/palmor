@@ -640,6 +640,7 @@ fn tree<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<()>
             if name == "class" { s.matches_changed(); }
             s.doc.borrow_mut().mutate().set_attribute(id.0, attr_name(&name), &value)
         };
+        loadImage = |s, id: Id| s.doc.borrow_mut().mutate().load_offscreen_image(id.0);
         removeAttr = |s, id: Id, name: String| {
             if name == "class" { s.matches_changed(); }
             s.doc.borrow_mut().mutate().clear_attribute(id.0, attr_name(&name))
@@ -1075,6 +1076,8 @@ fn platform<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result
                 "web" => include_str!("js/web.js"),
                 #[cfg(feature = "wasm")]
                 "wasm" => crate::runtime::WASM_JS,
+                #[cfg(feature = "webgl")]
+                "webgl" => crate::runtime::WEBGL_JS,
                 _ => STYLESHEETS_JS,
             };
             eval_script(&ctx, &s, code, &format!("palmor:{name}"));
@@ -1092,6 +1095,19 @@ fn platform<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result
             Ok(Value::new_null(ctx))
         };
         hasWasm = |s| cfg!(feature = "wasm");
+        // The functions for `webgl.js`, or null without the feature
+        webgl = |s, ctx: Ctx<'js>| as Result<Value<'js>> => {
+            #[cfg(feature = "webgl")]
+            {
+                let state = palmor_webgl::State::new();
+                *s.webgl.borrow_mut() = Some(state.clone());
+                palmor_webgl::table(&ctx, &state).map(Object::into_value)
+            }
+            #[cfg(not(feature = "webgl"))]
+            Ok(Value::new_null(ctx))
+        };
+        hasWebgl = |s| cfg!(feature = "webgl");
+        webglConstants = |_s| include_str!("js/webgl-constants.json");
         listen = |s, kind: String| { s.listened.borrow_mut().insert(kind); };
         now = |s| s.clock.now().as_secs_f64() * 1000.0;
         setTimer = |s, id: u32, ms: f64| s.set_timer(id, ms);

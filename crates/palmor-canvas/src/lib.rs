@@ -671,6 +671,11 @@ pub fn image(width: u32, height: u32, rgba: &[u8]) -> Option<Arc<Pixmap>> {
     Some(Arc::new(out))
 }
 
+/// RGBA pixels without premultiplied alpha
+pub fn plain_pixels(image: &Pixmap) -> Vec<u8> {
+    image.data().iter().flat_map(|p| plain(*p)).collect()
+}
+
 /// The picture as a PNG file. `rgba` has no premultiplied alpha.
 pub fn png(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::new();

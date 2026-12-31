@@ -716,6 +716,7 @@ dependencies = [
  "bitflags",
  "bytes",
  "cursor-icon",
+ "data-url",
  "http",
  "keyboard-types",
  "serde",
@@ -3819,6 +3820,7 @@ dependencies = [
  "blitz-html",
  "blitz-traits",
  "getrandom 0.3.4",
+ "image",
  "keyboard-types",
  "kurbo",
  "linebender_resource_handle",
@@ -3826,6 +3828,7 @@ dependencies = [
  "palmor-canvas",
  "palmor-media",
  "palmor-wasm",
+ "palmor-webgl",
  "rquickjs",
  "serde_json",
  "stylo",
@@ -3858,6 +3861,14 @@ version = "0.1.1"
 dependencies = [
  "rquickjs",
  "wasmtime",
+]
+
+[[package]]
+name = "palmor-webgl"
+version = "0.1.1"
+dependencies = [
+ "libloading 0.8.9",
+ "rquickjs",
 ]
 
 [[package]]

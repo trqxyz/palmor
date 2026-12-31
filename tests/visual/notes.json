@@ -1,4 +1,1 @@
-{
-  "components/globe": { "status": "out-of-scope", "reason": "WebGL (cobe)" },
-  "components/retro-grid": { "status": "out-of-scope", "reason": "WebGL shader; without it the component falls back to a plain CSS grid" }
-}
+{}

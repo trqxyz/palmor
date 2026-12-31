@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-default = ["js", "cpu", "accessibility"]
+default = ["js", "cpu", "accessibility", "webgl"]
 # JavaScript (QuickJS). Without it the engine is not in the binary at all.
 js = ["dep:palmor-js"]
 # Draw on the CPU
@@ -21,6 +21,8 @@ accessibility = ["blitz-shell/accessibility"]
 media = ["js", "palmor-js/media"]
 # `WebAssembly` in JavaScript, compiled to machine code. Adds several MB to the program.
 wasm = ["js", "palmor-js/wasm"]
+# WebGL in `<canvas>`, drawn by the graphics card. Only on Linux so far.
+webgl = ["js", "palmor-js/webgl"]
 # HTTP(S) for `fetch`, images and styles from allowed origins
 http = ["dep:ureq"]
 # Run an app without a window

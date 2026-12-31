@@ -1,5 +1,7 @@
 <h2>Canvas</h2>
-<p><code>canvas.getContext("2d")</code> has paths, text, pictures, gradients, patterns, shadows, blending and access to the pixels. <code>Path2D</code>, <code>ImageData</code> and <code>OffscreenCanvas</code> are there too. <code>ctx.filter</code> and SVG pictures in <code>drawImage</code> do nothing. There is no WebGL.</p>
+<p><code>canvas.getContext("2d")</code> has paths, text, pictures, gradients, patterns, shadows, blending and access to the pixels. <code>Path2D</code>, <code>ImageData</code> and <code>OffscreenCanvas</code> are there too. <code>ctx.filter</code> and SVG pictures in <code>drawImage</code> do nothing.</p>
+<h2>WebGL</h2>
+<p>On Linux <code>canvas.getContext("webgl")</code> and <code>"webgl2"</code> draw with the graphics card through OpenGL ES 3, so libraries such as three.js work. A three.js scene with shadows at 60 frames per second takes 11 % of one CPU core on the computer of our benchmarks. On macOS and Windows, and without a graphics driver, <code>getContext</code> returns <code>null</code>: check for it and show something else.</p>
 <h2>Sound and video</h2>
 <p>Turn on the feature <code>media</code>. On Linux the build needs the ALSA library: <code>libasound2-dev</code> or <code>alsa-lib</code>.</p>
 <pre>

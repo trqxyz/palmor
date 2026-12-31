@@ -6,7 +6,7 @@
 
 | Что | Что видно |
 |---|---|
-| WebGL | `getContext` возвращает `null`. Из-за этого вне рамок компоненты `globe` и `retro-grid` |
+| WebGL на macOS и Windows | `getContext` возвращает `null` |
 | 3D-преобразования (`perspective`, `rotateX`, `rotateY`) | элемент рисуется плоским |
 | `filter` на строчных элементах (`<span>`) | фильтр не действует. `opacity` действует. Обход: `display: inline-block` |
 | `visibility: collapse` у строк таблицы | строка остаётся на месте |

@@ -178,6 +178,7 @@ method(String, "localeCompare", (s, other, l, o) => intl()("C", l, o).compare(s,
 const web = () => { if (!n.web) { n.webParts = { EventTarget, ProgressEvent, Event, defineHandlers }; g.__blitz_web = n; n.evalInternal("web"); delete g.__blitz_web; } return n.web; };
 lazy(["Animation", "KeyframeEffect", "XMLHttpRequest"], web);
 Object.assign(Element.prototype, { animate(frames, o) { return web().animate(this, frames, o); }, getAnimations(o) { return n.web?.animations(this, o?.subtree) ?? []; } });
+if (n.hasWebgl()) lazy(["WebGLRenderingContext", "WebGL2RenderingContext", "WebGLBuffer", "WebGLFramebuffer", "WebGLRenderbuffer", "WebGLTexture", "WebGLVertexArrayObject", "WebGLSampler", "WebGLQuery", "WebGLTransformFeedback", "WebGLProgram", "WebGLShader", "WebGLSync", "WebGLUniformLocation", "WebGLActiveInfo", "WebGLShaderPrecisionFormat"], () => { g.__blitz_webgl = { w: n.webgl(), n, constants: JSON.parse(n.webglConstants()) }; n.evalInternal("webgl"); delete g.__blitz_webgl; });
 if (n.hasWasm()) lazy(["WebAssembly"], () => { g.__blitz_wasm = n.wasm(); n.evalInternal("wasm"); delete g.__blitz_wasm; });
 g.CSS = {
     supports: (a, b) => n.cssSupports(String(a), b === undefined ? null : String(b)),
@@ -568,7 +569,7 @@ n.install({
         for (const id of inserted) if (n.connected(id)) parsed(wrap(n.parent(id)), [id]);
     },
     navigate,
-    timer: fireTimer, frame: runFrame, canvasFlush: () => n.canvasFlush(), mediaChanged, mediaFound, afterLayout, resized, settle, receive, checkMedia,
+    timer: fireTimer, frame: runFrame, canvasFlush: () => n.canvasFlush(), webglShow: () => n.webglShow?.(), mediaChanged, mediaFound, afterLayout, resized, settle, receive, checkMedia,
     fail(what, error) { reportError(error); },
     namedGlobals() { for (const id of n.queryAll(document.$, "[id]")) { const k = n.attr(id, "id"); if (k && !(k in g)) Object.defineProperty(g, k, { get: () => document.getElementById(k), set(v) { Object.defineProperty(g, k, { value: v, writable: true, configurable: true, enumerable: true }); }, configurable: true }); } },
 });
