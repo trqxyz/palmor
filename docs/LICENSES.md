@@ -18,6 +18,10 @@
 | `re_mp4` | MIT | только с `media` |
 | `libloading` | ISC | возможность `webgl` на Linux: загрузка системной `libEGL` |
 | `wasmtime` | Apache-2.0 WITH LLVM-exception | только с возможностью `wasm` |
+| `ureq`, `rustls`, `base64`, `getrandom` | MIT | только с возможностью `http` |
+| `ring`, `rustls-webpki`, `untrusted` | ISC (`ring` ещё и Apache-2.0) | только с возможностью `http` |
+| `sha1_smol`, `subtle` | BSD-3-Clause | только с возможностью `http` |
+| `webpki-roots` | CDLA-Permissive-2.0 | только с возможностью `http`: список корневых сертификатов |
 | Данные о языках для `Intl` (`crates/palmor-js/src/js/intl-data.json`) | Unicode License v3 | из Unicode CLDR, создаёт `tools/intl-data.mjs` |
 | Компоненты для тестов (`tests/pages/components/src`) | MIT | в программы не попадают, список в [SOURCES.md](../tests/pages/SOURCES.md) |
 | Шрифты для тестов (`tests/pages/fonts`) | OFL-1.1 | в программы не попадают |

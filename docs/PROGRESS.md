@@ -15,7 +15,7 @@ Blitz зафиксирован на `b439e7440eabbc74e69a6ec311c3311ba12943ee` (
 ## Проверка исходных фактов (29.12.2026, `b439e74`)
 
 - `blitz-vibey-script` на Boa есть; `MutationObserver`, `ResizeObserver`, `IntersectionObserver`, `matchMedia`, `localStorage`, `customElements`, Web Animations в нём действительно отсутствуют.
-- `perspective` в отрисовке не поддержан: 3D-матрица приводится к 2D (`engine/packages/blitz-dom/src/stylo_to_kurbo.rs`).
+- 3D-преобразования считаются полными матрицами, рисование получает аффинное приближение плоскости (`engine/packages/blitz-dom/src/transform_3d.rs`).
 - Маски, `clip-path`, режимы смешивания в `blitz-paint` есть. `backdrop-filter` есть в коде, но на процессоре не действовал.
 
 ## Решения
