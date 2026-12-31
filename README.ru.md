@@ -11,14 +11,14 @@
 <!-- stats -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-dark.png">
-  <img alt="Simple app (memory, MB, start, ms, size with libraries, MB): palmor 25, 33, 27; Blitz 30, 37, 29; egui 34, 29, 9; GTK 4 37, 107, 60; Slint 39, 54, 20; Qt Quick 42, 69, 217; Flutter 68, 88, 80; Tauri 207, 170, 206; Electron 226, 175, 286. Table of 10,000 rows (memory, MB, start, ms, update, ms): palmor, list 28, 41, 4; egui 35, 31, 4; Slint 43, 60, 4; GTK 4 49, 139, 4; Qt Quick 53, 78, 4; Flutter 73, 94, 11; palmor, all rows 248, 699, 76; Blitz 248, 663, 375; Tauri 363, 511, 48; Electron 394, 428, 54." src="docs/images/stats-light.png">
+  <img alt="Simple app (memory, MB, start, ms, size with libraries, MB): palmor 25, 33, 27; Blitz 30, 37, 29; egui 34, 29, 9; GTK 4 37, 107, 60; Slint 39, 54, 20; Qt Quick 42, 69, 217; Flutter 68, 88, 80; Tauri 207, 170, 206; Electron 226, 175, 286. Table of 10,000 rows (memory, MB, start, ms, update, ms): palmor, list 28, 41, 4; egui 35, 31, 4; Slint 43, 60, 4; GTK 4 49, 139, 4; Qt Quick 53, 78, 4; Flutter 73, 94, 11; palmor, all rows 247, 688, 75; Blitz 248, 663, 375; Tauri 363, 511, 48; Electron 394, 428, 54." src="docs/images/stats-light.png">
 </picture>
 <!-- /stats -->
 
 <!-- note -->
 Меньше — лучше. Blitz, Tauri, Electron и «palmor, all rows» держат на странице все 10 000 строк, остальные создают только видимые. В Tauri и Electron это тоже возможно с библиотекой на JavaScript.
 
-Где palmor проигрывает: рисует процессор, поэтому 500 анимированных элементов занимают 46 % одного ядра (Tauri 10 %, Electron 26 %).
+Где palmor проигрывает: рисует процессор, поэтому 500 анимированных элементов занимают 47 % одного ядра (Tauri 10 %, Electron 26 %).
 <!-- /note -->
 
 [Сайт и документация](https://trqxyz.github.io/palmor/ru.html) · [Все замеры и как они сделаны](https://trqxyz.github.io/palmor/report/ru.html)
