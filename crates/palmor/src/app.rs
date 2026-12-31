@@ -145,6 +145,8 @@ impl App {
             page: Cell::new(0),
             reload: Cell::new(false),
             activate: Cell::new(false),
+            #[cfg(feature = "accessibility")]
+            screen_reader: Cell::new(false),
             storage: RefCell::default(),
             storage_changed: Cell::new(false),
         };
@@ -269,7 +271,14 @@ impl App {
             return Ok(());
         }
         let handle = core.handle.clone();
-        let theme = Theme::watch(move |scheme| handle.send(Message::Theme(scheme)));
+        let theme = Theme::watch(
+            move |scheme| handle.send(Message::Theme(scheme)),
+            #[cfg(feature = "accessibility")]
+            {
+                let handle = core.handle.clone();
+                move || handle.send(Message::ScreenReader)
+            },
+        );
         core.load_storage();
         let mut window = self.window;
         let mut maximized = false;
@@ -428,6 +437,10 @@ impl Runner {
                 // The frame that the system draws follows, too
                 view.window.set_theme(Some(theme_of(theme)));
                 view.set_theme_override(Some(theme_of(theme)));
+            }
+            #[cfg(feature = "accessibility")]
+            if self.core.screen_reader.replace(false) {
+                view.start_accessibility();
             }
             if self.core.activate.replace(false) {
                 view.window.set_minimized(false);

@@ -22,6 +22,9 @@ pub(crate) enum Message {
     Navigate(url::Url),
     Reload,
     Theme(blitz_traits::shell::ColorScheme),
+    /// A screen reader is running
+    #[cfg(feature = "accessibility")]
+    ScreenReader,
     /// Chosen for the file input of this page. Empty when the user cancelled.
     Files(u32, blitz_dom::NodeId, Vec<std::path::PathBuf>),
     /// Another copy was started, with these arguments
@@ -154,6 +157,8 @@ pub(crate) struct Core {
     pub reload: Cell<bool>,
     /// Bring the window to the front
     pub activate: Cell<bool>,
+    #[cfg(feature = "accessibility")]
+    pub screen_reader: Cell<bool>,
     /// The localStorage content, written to disk when the app is idle
     pub storage: RefCell<Vec<(String, String)>>,
     pub storage_changed: Cell<bool>,

@@ -151,6 +151,8 @@ impl PalmorDocument {
                 Message::Reload => self.core.reload.set(true),
                 // The window handles it
                 Message::Theme(scheme) => self.core.theme.set(scheme),
+                #[cfg(feature = "accessibility")]
+                Message::ScreenReader => self.core.screen_reader.set(true),
                 Message::Files(page, node, files) => {
                     let mut doc = self.dom.doc.borrow_mut();
                     if page == self.core.page.get() && !files.is_empty() {
