@@ -11,8 +11,9 @@ use anyrender::WindowRenderer;
 use blitz_dom::Document;
 use blitz_paint::paint_scene;
 use blitz_traits::events::{
-    BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase, BlitzWheelSource, KeyState,
-    MouseEventButton, PointerCoords, UiEvent, UiEventData,
+    BlitzPointerEvent, BlitzPointerId, BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase,
+    BlitzWheelSource, KeyState, MouseEventButton, MouseEventButtons, PointerCoords, UiEvent,
+    UiEventData,
 };
 use blitz_traits::shell::Viewport;
 use blitz_traits::time::Timestamp;
@@ -536,6 +537,71 @@ impl<Rend: WindowRenderer> View<Rend> {
     pub fn build_accessibility_tree(&mut self) {
         let inner = self.doc.inner();
         self.accessibility.update_tree(&inner);
+    }
+
+    /// Connect to the screen readers of the system. Only Linux needs this, once one is running.
+    #[cfg(feature = "accessibility")]
+    pub fn start_accessibility(&mut self) {
+        self.accessibility.start(&*self.window, self.proxy.clone());
+    }
+
+    /// Do what a screen reader asks for
+    #[cfg(feature = "accessibility")]
+    pub fn handle_accessibility_action(&mut self, request: &accesskit::ActionRequest) {
+        use accesskit::Action;
+
+        let node_id = blitz_dom::NodeId::from_u64(request.target_node.0);
+        let mut inner = self.doc.inner_mut();
+        if inner.get_node(node_id).is_none() {
+            return;
+        }
+        let mut click = None;
+        match request.action {
+            Action::Focus => {
+                inner.set_focus_to(node_id);
+            }
+            Action::Blur => inner.clear_focus(),
+            Action::ScrollIntoView => {
+                inner.scroll_node_into_view(node_id);
+            }
+            Action::Click => {
+                inner.scroll_node_into_view(node_id);
+                click = inner.clickable_point(node_id);
+            }
+            _ => return,
+        }
+        let scale = inner.viewport().scale_f64();
+        drop(inner);
+        if let Some((x, y)) = click {
+            let insets = self.safe_area_insets;
+            self.click(PhysicalPosition::new(
+                x as f64 * scale + insets.left as f64,
+                y as f64 * scale + insets.top as f64,
+            ));
+        }
+        self.request_redraw();
+    }
+
+    /// Press and release the main button of the mouse
+    #[cfg(feature = "accessibility")]
+    fn click(&mut self, position: PhysicalPosition<f64>) {
+        let coords = self.pointer_coords(position);
+        let now = self.now();
+        let event = |buttons| BlitzPointerEvent {
+            id: BlitzPointerId::MOUSE,
+            is_primary: true,
+            coords,
+            button: MouseEventButton::Main,
+            buttons,
+            mods: Modifiers::empty(),
+            details: Default::default(),
+            element: Default::default(),
+            active_pointers: Default::default(),
+        };
+        let down = UiEventData::PointerDown(event(MouseEventButtons::Primary));
+        let up = UiEventData::PointerUp(event(MouseEventButtons::None));
+        self.doc.handle_ui_event(UiEvent::new(down, now));
+        self.doc.handle_ui_event(UiEvent::new(up, now));
     }
 
     #[cfg(target_arch = "wasm32")]

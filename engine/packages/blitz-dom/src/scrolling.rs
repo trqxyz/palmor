@@ -1033,6 +1033,11 @@ impl BaseDocument {
         self.scroll_to(root_id, x, y, behavior);
     }
 
+    /// Scroll everything around `node_id` just enough to make it visible
+    pub fn scroll_node_into_view(&mut self, node_id: NodeId) -> bool {
+        self.scroll_into_view_for_focus(node_id)
+    }
+
     /// Scroll ancestor scroll containers and the viewport just enough (`Nearest`) to make
     /// `node_id` visible on focus, without requesting an extra redraw.
     pub(crate) fn scroll_into_view_for_focus(&mut self, node_id: NodeId) -> bool {

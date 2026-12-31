@@ -13,7 +13,7 @@ use blitz_traits::shell::{ColorScheme, Viewport};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// The `html_tag` of every element that still maps to [`Role::Unknown`].
+/// The `html_tag` of every element that maps to [`Role::Unknown`].
 fn unknown_tags(html: &str) -> Vec<String> {
     let mut doc = HtmlDocument::from_html(
         html,
@@ -194,9 +194,8 @@ fn a_semantic_page_has_no_unknown_elements() {
         <footer>End</footer>
     </body></html>"##;
 
-    // <html> and <body> have no roles of their own. Everything else in
-    // this document should map to something an assistive technology can use.
-    assert_eq!(unknown_tags(html), vec!["body", "html"]);
+    // <html> and <body> have no roles of their own, and are containers that readers skip
+    assert_eq!(unknown_tags(html), Vec::<String>::new());
 }
 
 #[test]

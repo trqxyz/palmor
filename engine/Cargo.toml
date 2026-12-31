@@ -143,7 +143,7 @@ winit-core = { version = "=0.31.0-beta.5" }
 dpi = "0.1.2"
 raw-window-handle = { version = "0.6.2", features = ["std"] }
 accesskit = "0.25"
-accesskit_xplat = { version = "0.2.2", default-features = false }
+accesskit_xplat = "0.2.2"
 rfd = { version = "0.17.1", default-features = false }
 keyboard-types = "0.8"
 cursor-icon = "1"

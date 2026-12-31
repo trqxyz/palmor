@@ -1,17 +1,28 @@
+use crate::controls::RangeState;
 use crate::{
-    BaseDocument, ElementData, Node as BlitzDomNode, NodeData, NodeId as BlitzDomNodeId, local_name,
+    BaseDocument, ElementData, Node as BlitzDomNode, NodeData, NodeId as BlitzDomNodeId,
+    local_name, traversal::TreeTraverser,
 };
-use accesskit::{Node as AccessKitNode, NodeId, Role, TreeId, TreeInfo, TreeUpdate};
+use accesskit::{
+    Action, Node as AccessKitNode, NodeId, Rect, Role, Toggled, TreeId, TreeInfo, TreeUpdate,
+};
 use style::properties::longhands::visibility;
+use style_dom::ElementState;
 use stylo_taffy::CopyStyleGetters;
 
 impl BaseDocument {
     pub fn build_accessibility_tree(&self) -> TreeUpdate {
         let mut nodes = std::collections::HashMap::new();
         let mut window = AccessKitNode::new(Role::Window);
+        if let Some(title) = self.find_title_node() {
+            let mut text = FlatText::default();
+            title.write_flat_text_content(&mut text);
+            window.set_label(text.text);
+        }
         let mut hidden_nodes = std::collections::HashSet::new();
         let mut labelled_by_nodes = Vec::new();
         let mut described_by_nodes = Vec::new();
+        let mut labels = Vec::new();
 
         self.visit(|node_id, node| {
             if node.is_hidden_from_accessibility_tree()
@@ -21,6 +32,12 @@ impl BaseDocument {
                     .unwrap_or(false)
             {
                 hidden_nodes.insert(node_id);
+                return;
+            }
+            // The spaces between elements have nothing to say
+            if let NodeData::Text(text) = &node.data
+                && text.content.trim_ascii().is_empty()
+            {
                 return;
             }
             let parent = node
@@ -36,10 +53,51 @@ impl BaseDocument {
             if node.attr(local_name!("aria-describedby")).is_some() {
                 described_by_nodes.push(node_id);
             }
+            if node.data.is_element_with_tag_name(&local_name!("label")) {
+                labels.push(node_id);
+            }
             nodes.insert(node_id, (id, builder));
         });
 
         let mut label = FlatText::default();
+        for label_id in labels {
+            let Some(control) = self.labelled_control(label_id) else {
+                continue;
+            };
+            let Some((_, builder)) = nodes.get_mut(&control) else {
+                continue;
+            };
+            // `aria-label` wins over a `<label>`
+            if self.nodes[control]
+                .attr(local_name!("aria-label"))
+                .is_some()
+            {
+                continue;
+            }
+            label.clear();
+            label.push(builder.label().unwrap_or_default());
+            label.break_word();
+            self.nodes[label_id].write_text_alternative(&mut label);
+            if !label.text.is_empty() {
+                builder.set_label(label.text.as_str());
+                builder.push_labelled_by(NodeId(label_id.as_u64()));
+            }
+        }
+        // A tooltip or a placeholder is better than no name
+        for (node_id, (_, builder)) in nodes.iter_mut() {
+            let fallback = || {
+                let node = &self.nodes[*node_id];
+                let mut names = [local_name!("title"), local_name!("placeholder")].into_iter();
+                names.find_map(|name| node.attr(name))
+            };
+            if builder.label().is_none()
+                && builder.labelled_by().is_empty()
+                && let Some(name) = fallback()
+            {
+                builder.set_label(name);
+            }
+        }
+
         for node_id in labelled_by_nodes {
             let Some(id_refs) = self.nodes[node_id].attr(local_name!("aria-labelledby")) else {
                 continue;
@@ -87,13 +145,53 @@ impl BaseDocument {
             .collect();
         nodes.push((NodeId(u64::MAX), window));
 
+        // The focus has to be a node of the tree
+        let focus = self
+            .focus_node_id
+            .filter(|id| !hidden_nodes.contains(id) && self.nodes.get(*id).is_some())
+            .map_or(u64::MAX, |id| id.as_u64());
         let tree = TreeInfo::new(NodeId(u64::MAX));
         TreeUpdate {
             tree_id: TreeId::ROOT,
             nodes,
             tree: Some(tree),
-            focus: NodeId(self.focus_node_id.map(|id| id.as_u64()).unwrap_or(u64::MAX)),
+            focus: NodeId(focus),
         }
+    }
+
+    /// The control that a `<label>` names
+    fn labelled_control(&self, label_id: BlitzDomNodeId) -> Option<BlitzDomNodeId> {
+        let is_labelable = |id: &BlitzDomNodeId| {
+            self.nodes[*id].element_data().is_some_and(|el| {
+                matches!(
+                    &*el.name.local,
+                    "input" | "select" | "textarea" | "button" | "meter" | "output" | "progress"
+                )
+            })
+        };
+        match self.nodes[label_id].attr(local_name!("for")) {
+            Some(dom_id) => self
+                .nodes_to_id
+                .get(dom_id)?
+                .first()
+                .copied()
+                .filter(is_labelable),
+            None => TreeTraverser::new_with_root(self, label_id).find(is_labelable),
+        }
+    }
+
+    /// Where a click on this element would land on it, in CSS pixels of the window
+    pub fn clickable_point(&self, node_id: BlitzDomNodeId) -> Option<(f32, f32)> {
+        let rect = match self.inline_fragment_rects(node_id) {
+            Some(mut rects) => rects.next()?,
+            None => self.get_client_bounding_rect(node_id)?,
+        };
+        let x = (rect.x + rect.width / 2.0) as f32;
+        let y = (rect.y + rect.height / 2.0) as f32;
+        let hit = self.hit(x, y)?;
+        self.node_chain(hit.node_id)
+            .contains(&node_id)
+            .then_some((x, y))
     }
 
     fn referenced_dom_ids_to_node_ids<'a>(
@@ -114,7 +212,7 @@ impl BaseDocument {
 
         let mut builder = AccessKitNode::default();
         if node.parent.is_none() {
-            builder.set_role(Role::Window)
+            builder.set_role(Role::GenericContainer)
         } else if let Some(element_data) = node.element_data() {
             let name = element_data.name.local.to_string();
             let role_attr = element_data.attr(local_name!("role"));
@@ -124,13 +222,27 @@ impl BaseDocument {
             let role = role_attr
                 .and_then(role_from_name)
                 .or_else(|| role_from_element_data(element_data))
-                .unwrap_or(Role::Unknown);
+                .unwrap_or(Role::GenericContainer);
 
             builder.set_role(role);
-            if role == Role::CheckBox
+            // These are named by what is in them. AccessKit does it itself for buttons and links.
+            if matches!(
+                role,
+                Role::Heading
+                    | Role::Tab
+                    | Role::TreeItem
+                    | Role::ListBoxOption
+                    | Role::DisclosureTriangle
+                    | Role::Tooltip
+            ) {
+                let mut text = FlatText::default();
+                node.write_flat_text_content(&mut text);
+                builder.set_label(text.text);
+            }
+            self.describe_control(node, element_data, &mut builder);
+            if matches!(role, Role::CheckBox | Role::RadioButton | Role::Switch)
                 && let Some(checked) = element_data.checkbox_input_checked()
             {
-                use accesskit::Toggled;
                 builder.set_toggled(if element_data.checkbox_indeterminate() {
                     Toggled::Mixed
                 } else if checked {
@@ -151,7 +263,9 @@ impl BaseDocument {
                 builder.set_expanded(aria_expanded);
             }
 
-            if element_data.attr(local_name!("aria-disabled")) == Some("true") {
+            if element_data.attr(local_name!("aria-disabled")) == Some("true")
+                || element_data.is_disabled()
+            {
                 builder.set_disabled();
             }
 
@@ -182,14 +296,137 @@ impl BaseDocument {
 
             builder.set_html_tag(name);
         } else if node.is_text_node() {
-            builder.set_role(Role::TextRun);
-            builder.set_value(node.text_content());
-            parent.push_labelled_by(id)
+            let mut text = FlatText::default();
+            node.write_flat_text_content(&mut text);
+            builder.set_role(Role::Label);
+            builder.set_value(text.text);
         }
 
         parent.push_child(id);
 
         (id, builder)
+    }
+
+    /// What can be done with an element, where it is, its value and its name
+    fn describe_control(
+        &self,
+        node: &BlitzDomNode,
+        element: &ElementData,
+        builder: &mut AccessKitNode,
+    ) {
+        let attr = |name| element.attr(name);
+        let tag = &*element.name.local;
+        let role = builder.role();
+
+        if node.is_focussable() {
+            builder.add_action(Action::Focus);
+        }
+        builder.add_action(Action::ScrollIntoView);
+        if matches!(
+            role,
+            Role::Button
+                | Role::Link
+                | Role::CheckBox
+                | Role::RadioButton
+                | Role::Switch
+                | Role::ComboBox
+                | Role::ListBoxOption
+                | Role::DisclosureTriangle
+                | Role::MenuItem
+                | Role::MenuItemCheckBox
+                | Role::MenuItemRadio
+                | Role::Tab
+                | Role::TreeItem
+                | Role::Label
+                | Role::ColorWell
+        ) {
+            builder.add_action(Action::Click);
+        }
+
+        if let Some(rect) = self.get_client_bounding_rect(node.id) {
+            let scale = self.viewport.scale_f64();
+            builder.set_bounds(Rect {
+                x0: rect.x * scale,
+                y0: rect.y * scale,
+                x1: (rect.x + rect.width) * scale,
+                y1: (rect.y + rect.height) * scale,
+            });
+        }
+
+        let kind = attr(local_name!("type")).unwrap_or_default();
+        if tag == "input" && matches!(kind, "submit" | "reset" | "button") {
+            let name = match (attr(local_name!("value")), kind) {
+                (Some(name), _) => name,
+                (None, "submit") => "Submit",
+                (None, "reset") => "Reset",
+                _ => "",
+            };
+            builder.set_label(name);
+        } else if let Some(input) = element.text_input_data() {
+            // Nobody should hear a password
+            if role != Role::PasswordInput {
+                builder.set_value(input.editor.raw_text().to_string());
+            }
+        } else if tag == "select" {
+            let chosen = TreeTraverser::new_with_root(self, node.id).find(|id| {
+                let option = self.nodes[*id].element_data();
+                option.is_some_and(|el| {
+                    el.name.local == local_name!("option")
+                        && el.element_state.contains(ElementState::CHECKED)
+                })
+            });
+            if let Some(option) = chosen {
+                let mut text = FlatText::default();
+                self.nodes[option].write_flat_text_content(&mut text);
+                builder.set_value(text.text);
+            }
+        } else if tag == "option" {
+            builder.set_selected(element.element_state.contains(ElementState::CHECKED));
+        }
+
+        let number = |name| attr(name).and_then(|n| n.trim().parse::<f64>().ok());
+        if let Some(range) = RangeState::of(element) {
+            builder.set_numeric_value(range.value);
+            builder.set_min_numeric_value(range.min);
+            builder.set_max_numeric_value(range.max);
+        } else if tag == "progress" || tag == "meter" {
+            if let Some(value) = number(local_name!("value")) {
+                builder.set_numeric_value(value);
+                builder.set_min_numeric_value(number(local_name!("min")).unwrap_or(0.0));
+                builder.set_max_numeric_value(number(local_name!("max")).unwrap_or(1.0));
+            }
+        } else if let Some(value) = number(local_name!("aria-valuenow")) {
+            builder.set_numeric_value(value);
+            if let Some(min) = number(local_name!("aria-valuemin")) {
+                builder.set_min_numeric_value(min);
+            }
+            if let Some(max) = number(local_name!("aria-valuemax")) {
+                builder.set_max_numeric_value(max);
+            }
+        }
+
+        if let Some(alt) = attr(local_name!("alt")).filter(|alt| !alt.is_empty())
+            && matches!(tag, "img" | "input" | "area")
+        {
+            builder.set_label(alt);
+        }
+        if let Some(placeholder) = attr(local_name!("placeholder")) {
+            builder.set_placeholder(placeholder);
+        }
+        if attr(local_name!("readonly")).is_some() {
+            builder.set_read_only();
+        }
+        if attr(local_name!("required")).is_some() {
+            builder.set_required();
+        }
+        if role == Role::Link
+            && let Some(href) = attr(local_name!("href"))
+        {
+            builder.set_url(href);
+        }
+        if tag == "details" {
+            builder.set_expanded(attr(local_name!("open")).is_some());
+        }
     }
 }
 
