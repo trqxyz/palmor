@@ -960,7 +960,7 @@ checksum = "3d7b894f5411737b7867f4827955924d7c254fc9f4d91a6aad6b097804b1018b"
 
 [[package]]
 name = "compare"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "palmor",
  "tasks",
@@ -1051,7 +1051,7 @@ dependencies = [
 
 [[package]]
 name = "counter"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "palmor",
 ]
@@ -2058,7 +2058,7 @@ dependencies = [
 
 [[package]]
 name = "frameworks"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "blitz-test-harness",
  "palmor",
@@ -2655,7 +2655,7 @@ dependencies = [
 
 [[package]]
 name = "issues"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "palmor",
 ]
@@ -3849,14 +3849,14 @@ dependencies = [
 
 [[package]]
 name = "page"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "palmor",
 ]
 
 [[package]]
 name = "palmor"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyrender",
  "anyrender_vello_cpu",
@@ -3894,7 +3894,7 @@ dependencies = [
 
 [[package]]
 name = "palmor-canvas"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "bytemuck",
  "glifo",
@@ -3906,7 +3906,7 @@ dependencies = [
 
 [[package]]
 name = "palmor-cli"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "flate2",
  "resvg",
@@ -3918,7 +3918,7 @@ dependencies = [
 
 [[package]]
 name = "palmor-js"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "blitz-dom",
@@ -3943,7 +3943,7 @@ dependencies = [
 
 [[package]]
 name = "palmor-macros"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -3952,7 +3952,7 @@ dependencies = [
 
 [[package]]
 name = "palmor-media"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "cpal",
  "openh264",
@@ -3962,7 +3962,7 @@ dependencies = [
 
 [[package]]
 name = "palmor-wasm"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rquickjs",
  "wasmtime",
@@ -3970,7 +3970,7 @@ dependencies = [
 
 [[package]]
 name = "palmor-webgl"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "libloading 0.8.9",
  "rquickjs",
@@ -5014,7 +5014,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "shot"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyrender",
  "anyrender_vello_cpu",
@@ -5944,7 +5944,7 @@ dependencies = [
 
 [[package]]
 name = "todomvc"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "blitz-dom",
  "blitz-test-harness",
@@ -7628,7 +7628,7 @@ checksum = "1ebf944e87a7c253233ad6766e082e3cd714b5d03812acc24c318f549614536e"
 
 [[package]]
 name = "wlprobe"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "png",
  "rustix 1.1.7",
