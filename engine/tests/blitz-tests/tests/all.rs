@@ -23,6 +23,7 @@ mod button_cursor;
 mod checked_attribute;
 mod click_activation;
 mod clipboard;
+mod clipped_z_index;
 mod comment_layout;
 mod composition_events;
 mod container_queries;

@@ -37,6 +37,7 @@ impl Node {
     /// Where a child can paint or be hit, or `None` if that depends on more than its layout.
     fn bounds_in_parent(&self, parent: NodeId, scale: f64) -> Option<Rect> {
         if matches!(self.position(), Position::Fixed | Position::Sticky)
+            || self.sticky_table_part().is_some()
             || self.flags.paints_escaped_boxes()
             || self.lifted_paint_offset(parent).is_some()
         {

@@ -1,6 +1,8 @@
 use super::SpecialElementData;
 use crate::layout::damage::ALL_DAMAGE;
-use crate::layout::paint_tree::{HoistedPaintChild, StackingContext};
+use crate::layout::paint_tree::{
+    HoistedPaintChild, StackingContext, hoisted_child_position, overflow_clip_between,
+};
 use crate::{Document, Projection};
 use bitflags::bitflags;
 use blitz_traits::events::{
@@ -1735,6 +1737,35 @@ impl Node {
             .unwrap_or(0)
     }
 
+    /// Whether this is a `<tbody>`, `<thead>` or `<tfoot>` box
+    pub fn is_table_row_group(&self) -> bool {
+        self.display_style().is_some_and(|display| {
+            matches!(
+                display.inside(),
+                DisplayInside::TableRowGroup
+                    | DisplayInside::TableHeaderGroup
+                    | DisplayInside::TableFooterGroup
+            )
+        })
+    }
+
+    /// For a table cell, its row or row group if that is `position: sticky`. Rows have no boxes of
+    /// their own: their cells move and are painted in their place.
+    pub fn sticky_table_part(&self) -> Option<&Node> {
+        let inside = |node: &Node| node.display_style().map(|display| display.inside());
+        if inside(self) != Some(DisplayInside::TableCell) {
+            return None;
+        }
+        let row = self.with(self.parent?);
+        let group = row.parent.map(|id| self.with(id));
+        let group = group.filter(|group| group.is_table_row_group());
+        // The outer one contains the stacking context of the other
+        group
+            .into_iter()
+            .chain([row])
+            .find(|part| part.position() == Position::Sticky)
+    }
+
     // https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_positioned_layout/Stacking_context#features_creating_stacking_contexts
     pub fn is_stacking_context_root(&self, is_flex_or_grid_item: bool) -> bool {
         let Some(style) = self.primary_styles() else {
@@ -1916,6 +1947,26 @@ impl Node {
     /// thumb under the point into `scrollbar` during the same descent (so
     /// thumb hit-testing shares the exact coordinate handling — transforms
     /// included — of every other hit test).
+    /// Whether a box between this stacking context and a child that it paints clips the child at
+    /// this point, which is relative to the content of this node.
+    fn clips_hoisted_child(&self, child: &HoistedPaintChild, x: f32, y: f32) -> bool {
+        let tree = self.tree();
+        let mut clip = child.overflow_clip(tree, self.id);
+        while let Some(node) = clip.and_then(|id| tree.get(id)) {
+            let position = hoisted_child_position(tree, self.id, node.id);
+            let location = node.final_layout().location;
+            let (x, y) = (x - position.x - location.x, y - position.y - location.y);
+            let clips = node
+                .primary_styles()
+                .is_some_and(|style| node.clips_hit_point(&style, x, y));
+            if clips {
+                return true;
+            }
+            clip = overflow_clip_between(tree, self.id, node.id);
+        }
+        false
+    }
+
     pub(crate) fn hit_inner(
         &self,
         x: f32,
@@ -2077,6 +2128,9 @@ impl Node {
                     let Some(child) = self.tree().get(hoisted_child.node_id) else {
                         continue;
                     };
+                    if self.clips_hoisted_child(hoisted_child, x, y) {
+                        continue;
+                    }
                     let pos = hoisted_child.position(self.tree(), self.id);
                     let x = x - pos.x;
                     let y = y - pos.y;
@@ -2131,6 +2185,9 @@ impl Node {
                     let Some(child) = self.tree().get(hoisted_child.node_id) else {
                         continue;
                     };
+                    if self.clips_hoisted_child(hoisted_child, x, y) {
+                        continue;
+                    }
                     let pos = hoisted_child.position(self.tree(), self.id);
                     let x = x - pos.x;
                     let y = y - pos.y;

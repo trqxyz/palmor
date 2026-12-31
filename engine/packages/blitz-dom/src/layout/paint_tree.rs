@@ -80,6 +80,31 @@ pub fn hoisted_child_position(tree: &NodeTree, sc_root_id: NodeId, child_id: Nod
     position
 }
 
+/// The innermost box between `child_id` and the stacking context `sc_root_id` that paints it, on
+/// the positioning chain of the child, that clips its overflow.
+pub fn overflow_clip_between(
+    tree: &NodeTree,
+    sc_root_id: NodeId,
+    child_id: NodeId,
+) -> Option<NodeId> {
+    let mut clip = None;
+    let mut current = tree.get(child_id)?.containing_block();
+    while let Some(node) = current.and_then(|id| tree.get(id)) {
+        if node.id == sc_root_id {
+            return clip;
+        }
+        if clip.is_none()
+            && let Some(style) = node.primary_styles()
+        {
+            let axes = node.overflow_clip_axes(&style);
+            clip = (axes.x || axes.y).then_some(node.id);
+        }
+        current = node.containing_block();
+    }
+    // The stacking context is not on the chain, so the clips of these boxes are around it
+    None
+}
+
 /// A child with a z_index that is hoisted up to it's containing Stacking Context for paint purposes
 #[derive(Debug, Clone)]
 pub struct HoistedPaintChild {
@@ -88,6 +113,8 @@ pub struct HoistedPaintChild {
     /// `(geometry generation, offset from the stacking-context root)`, see
     /// [`Self::position`]. Generation `0` is never current.
     position: Cell<(u64, Point<f32>)>,
+    /// `(geometry generation, innermost clip)`, see [`Self::overflow_clip`].
+    overflow_clip: Cell<(u64, Option<NodeId>)>,
 }
 
 impl HoistedPaintChild {
@@ -96,7 +123,21 @@ impl HoistedPaintChild {
             node_id,
             z_index,
             position: Cell::new((0, Point::ZERO)),
+            overflow_clip: Cell::new((0, None)),
         }
+    }
+
+    /// The box that clips this child, see [`overflow_clip_between`]. Computed at most once per
+    /// geometry generation.
+    pub fn overflow_clip(&self, tree: &NodeTree, sc_root_id: NodeId) -> Option<NodeId> {
+        let generation = tree.geometry_generation();
+        let (stamp, cached) = self.overflow_clip.get();
+        if stamp == generation {
+            return cached;
+        }
+        let clip = overflow_clip_between(tree, sc_root_id, self.node_id);
+        self.overflow_clip.set((generation, clip));
+        clip
     }
 
     /// The child's offset from the border box of its stacking-context root
@@ -366,12 +407,19 @@ impl BaseDocument {
             let is_layer_root =
                 stacking_context.is_none() || self.nodes[node_id].is_paint_layer_root();
             let keyed_base = self.scratch.keyed_children.len();
+            let is_table = display.inside() == DisplayInside::Table;
+            let mut has_sticky_part = false;
 
             for (index, &child_id) in children.iter().enumerate() {
                 let first_entry = entries.len();
                 let mut child_order = 0;
                 if owned_here(self, child_id) {
-                    let is_sc_root = self.nodes[child_id].is_stacking_context_root(is_flex_or_grid);
+                    let child = &self.nodes[child_id];
+                    let sticky_part = is_table.then(|| child.sticky_table_part()).flatten();
+                    let sticky_part_z = sticky_part.map(Node::z_index);
+                    has_sticky_part |= sticky_part_z.is_some();
+                    let is_sc_root =
+                        sticky_part_z.is_some() || child.is_stacking_context_root(is_flex_or_grid);
                     has_blending_descendant |= self.build_paint_tree_impl(
                         child_id,
                         match is_sc_root {
@@ -384,7 +432,7 @@ impl BaseDocument {
                     // out of tree order into the enclosing stacking context's
                     // z-sorted list (CSS 2.1 Appendix E).
                     let child = &self.nodes[child_id];
-                    let z_index = child.z_index();
+                    let z_index = sticky_part_z.unwrap_or_else(|| child.z_index());
                     let mut paint_order = node_to_paint_order(child, is_flex_or_grid);
                     if is_sc_root {
                         // Also those of `opacity` and the like, on boxes that are not positioned
@@ -456,7 +504,13 @@ impl BaseDocument {
                     self.attach_hoisted_past_parent(hoisted_id, is_flex_or_grid, &mut entries);
             }
 
-            self.scratch.keyed_children[keyed_base..].sort_by_key(|&(paint_order, _)| paint_order);
+            let keyed_children = &mut self.scratch.keyed_children[keyed_base..];
+            if has_sticky_part {
+                let nodes = &self.nodes;
+                raise_positioned_cells(keyed_children, |&(_, id)| &nodes[id]);
+                raise_positioned_cells(&mut entries, |entry| &nodes[entry.node_id]);
+            }
+            keyed_children.sort_by_key(|&(paint_order, _)| paint_order);
 
             let mut paint_children = self.nodes[node_id]
                 .paint_children
@@ -668,6 +722,17 @@ impl Node {
             Some(id) if id == painter_id => None,
             None => None,
             Some(_) => Some(hoisted_child_position(self.tree(), painter_id, self.id)),
+        }
+    }
+}
+
+/// Moves the positioned cells of each sticky row or row group above its other cells. All of them
+/// are in the stacking context of the row, although each cell is painted on its own.
+fn raise_positioned_cells<'a, T>(children: &mut [T], node: impl Fn(&T) -> &'a Node) {
+    let part = |child: &T| node(child).sticky_table_part().map(|part| part.id);
+    for cells in children.chunk_by_mut(|a, b| part(a) == part(b)) {
+        if part(&cells[0]).is_some() {
+            cells.sort_by_key(|cell| node(cell).position() != Position::Static);
         }
     }
 }

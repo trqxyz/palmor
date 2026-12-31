@@ -35,7 +35,10 @@ use blitz_dom::node::{
     ListItemLayout, ListItemLayoutPosition, Marker, NodeData, RasterImageData, TextInputData,
     TextLayout, TextNodeData, TextOverflowCut,
 };
-use blitz_dom::{BaseDocument, ElementData, Node, NodeId, Projection, local_name};
+use blitz_dom::{
+    BaseDocument, ElementData, HoistedPaintChild, Node, NodeId, Projection, hoisted_child_position,
+    local_name, overflow_clip_between,
+};
 use blitz_traits::devtools::DevtoolSettings;
 use blitz_traits::events::Point as BlitzPoint;
 use parley::PositionedLayoutItem;
@@ -974,6 +977,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                     |scene| {
                         if paints_own_box {
                             cx.draw_outset_box_shadow(scene);
+                            cx.draw_sticky_row_background(scene);
                             cx.draw_background(scene);
                             cx.draw_inset_box_shadow(scene);
                         }
@@ -1708,6 +1712,68 @@ impl ElementCx<'_, '_> {
         }
     }
 
+    /// Paint children with a z-index, inside of the clips between them and this stacking context.
+    fn draw_hoisted_children(
+        &self,
+        scene: &mut impl PaintScene,
+        children: &[HoistedPaintChild],
+        parent_style_transform: Affine,
+        clip_rect: Rect,
+    ) {
+        let tree = self.node.tree();
+        let id = self.node.id;
+        let at = |position: taffy::Point<f32>| {
+            parent_style_transform.pre_translate(kurbo::Vec2 {
+                x: position.x as f64 * self.scale,
+                y: position.y as f64 * self.scale,
+            })
+        };
+        // Neighbours are often in the same box
+        let runs = children.chunk_by(|a, b| a.overflow_clip(tree, id) == b.overflow_clip(tree, id));
+        for run in runs {
+            let mut clip_rect = clip_rect;
+            let mut clips = Vec::new();
+            let mut clip = run[0].overflow_clip(tree, id);
+            while let Some(node) = clip.and_then(|id| tree.get(id)) {
+                clip = overflow_clip_between(tree, id, node.id);
+                let position = hoisted_child_position(tree, id, node.id);
+                let transform = self.context.node_transform(node, at(position));
+                let layout = *node.final_layout();
+                let cx = self.context.element_cx(node, layout, transform, None);
+                let shape = overflow_clip_shape(&cx.frame, node.overflow_clip_axes(&cx.style));
+                let screen = Affine::translate(Vec2 {
+                    x: -self.context.initial_x,
+                    y: -self.context.initial_y,
+                }) * transform;
+                clip_rect = clip_rect.intersect(screen.transform_rect_bbox(shape.bounding_box()));
+                clips.push((transform, shape));
+            }
+            if !clips.is_empty() && clip_rect.is_zero_area() {
+                continue;
+            }
+            let mut pushed = 0;
+            for (transform, shape) in clips.iter().rev() {
+                pushed += usize::from(self.context.layer_manager.maybe_push_layer(
+                    scene,
+                    true,
+                    BlendMode::default(),
+                    1.0,
+                    *transform,
+                    shape,
+                    None,
+                    None,
+                ));
+            }
+            for child in run {
+                let transform = at(child.position(tree, id));
+                self.render_node(scene, child.node_id, transform, clip_rect);
+            }
+            for _ in 0..pushed {
+                self.context.layer_manager.maybe_pop_layer(scene, true);
+            }
+        }
+    }
+
     fn draw_children(
         &self,
         scene: &mut impl PaintScene,
@@ -1717,19 +1783,8 @@ impl ElementCx<'_, '_> {
         // Negative z_index hoisted nodes
 
         if let Some(hoisted) = &self.node.stacking_context {
-            for hoisted_child in hoisted.neg_z_hoisted_children() {
-                let position = hoisted_child.position(self.node.tree(), self.node.id);
-                let pos = kurbo::Vec2 {
-                    x: position.x as f64 * self.scale,
-                    y: position.y as f64 * self.scale,
-                };
-                self.render_node(
-                    scene,
-                    hoisted_child.node_id,
-                    parent_style_transform.pre_translate(pos),
-                    clip_rect,
-                );
-            }
+            let children = &hoisted.children[hoisted.neg_z_range()];
+            self.draw_hoisted_children(scene, children, parent_style_transform, clip_rect);
         }
 
         // Regular children
@@ -1779,19 +1834,8 @@ impl ElementCx<'_, '_> {
 
         // Positive z_index hoisted nodes
         if let Some(hoisted) = &self.node.stacking_context {
-            for hoisted_child in hoisted.pos_z_hoisted_children() {
-                let position = hoisted_child.position(self.node.tree(), self.node.id);
-                let pos = kurbo::Vec2 {
-                    x: position.x as f64 * self.scale,
-                    y: position.y as f64 * self.scale,
-                };
-                self.render_node(
-                    scene,
-                    hoisted_child.node_id,
-                    parent_style_transform.pre_translate(pos),
-                    clip_rect,
-                );
-            }
+            let children = &hoisted.children[hoisted.pos_z_range()];
+            self.draw_hoisted_children(scene, children, parent_style_transform, clip_rect);
         }
     }
 

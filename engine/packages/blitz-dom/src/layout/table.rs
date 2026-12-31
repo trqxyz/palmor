@@ -1577,6 +1577,15 @@ impl BaseDocument {
         if let Some((id, start, end)) = group {
             set_layout(id, start, end);
         }
+
+        let mut last_group = None;
+        for row in &table.rows {
+            self.track_sticky_box(row.node_id);
+            if let Some(group) = row.group.filter(|_| row.group != last_group) {
+                self.track_sticky_box(group);
+            }
+            last_group = row.group;
+        }
     }
 
     /// See [`TableContext::cell_outset`]. Zero for everything but table cells.

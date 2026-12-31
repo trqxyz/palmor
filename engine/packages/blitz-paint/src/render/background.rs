@@ -3,9 +3,8 @@ use crate::blend::{StyloBlendMode, convert_blend_mode};
 use crate::color::{Color, ToColorColor};
 use crate::gradient::to_peniko_gradient;
 use anyrender::{AntiAliasing, NonUniformRoundedRect, PaintScene};
-use blitz_dom::CopyStyleGetters;
-use blitz_dom::NodeId;
 use blitz_dom::node::{ImageData, ImageResourceData, SpecialElementData};
+use blitz_dom::{CopyStyleGetters, Node, NodeId};
 use std::cell::LazyCell;
 
 use kurbo::{self, Affine, Point, Rect, Shape, Size, Vec2};
@@ -139,6 +138,18 @@ impl<'a> ImageLayerStyles<'a> {
             attachment: StyloBackgroundAttachment::Scroll,
         }
     }
+}
+
+/// The background color of a row, a column or a group of them
+fn table_part_color(node: &Node) -> Option<Color> {
+    let style = node.primary_styles()?;
+    let current_color = style.clone_color();
+    let color = style
+        .get_background()
+        .background_color
+        .resolve_to_absolute(&current_color)
+        .as_srgb_color();
+    (color != Color::TRANSPARENT).then_some(color)
 }
 
 impl ElementCx<'_, '_> {
@@ -398,17 +409,7 @@ impl ElementCx<'_, '_> {
             return;
         };
 
-        let background_color = |node_id: NodeId| -> Option<Color> {
-            let node = self.context.dom.get_node(node_id)?;
-            let style = node.primary_styles()?;
-            let current_color = style.clone_color();
-            let color = style
-                .get_background()
-                .background_color
-                .resolve_to_absolute(&current_color)
-                .as_srgb_color();
-            (color != Color::TRANSPARENT).then_some(color)
-        };
+        let background_color = |id| table_part_color(self.context.dom.get_node(id)?);
 
         // Resolve the (group, track) background colors once per track rather than once per cell
         let column_colors: Vec<[Option<Color>; 2]> = table
@@ -466,28 +467,34 @@ impl ElementCx<'_, '_> {
         let before = Size::new((gutter.width / 2.0).ceil(), (gutter.height / 2.0).ceil());
         let after = gutter - before;
 
-        // The cells in view, if the table paints its cells in their order
+        // The cells in view. Those that are painted in another order, as they are positioned, are
+        // taken as such.
         let paint_children = self.node.paint_children.borrow();
-        let paint_children = paint_children.as_deref().unwrap_or_default();
-        let in_order =
-            (table.cells.iter().map(|cell| cell.node_id)).eq(paint_children.iter().copied());
-        let mut start = 0;
-        let mut near_cells = Vec::new();
-        for (bounds, chunk) in self
+        let mut chunks = self
             .node
-            .paint_chunks(if in_order { paint_children } else { &[] })
-        {
-            let is_far = bounds.is_some_and(|bounds| {
-                let bounds = bounds.inflate(gutter.width * self.scale, gutter.height * self.scale);
-                self.context.is_far(bounds, self.transform, clip_rect)
-            });
-            if !is_far {
-                near_cells.extend(&table.cells[start..start + chunk.len()]);
+            .paint_chunks(paint_children.as_deref().unwrap_or_default());
+        let mut chunk = (false, &[] as &[NodeId]);
+        let mut near_cells = Vec::new();
+        for cell in &table.cells {
+            if chunk.1.is_empty()
+                && let Some((bounds, children)) = chunks.next()
+            {
+                let is_far = bounds.is_some_and(|bounds| {
+                    let bounds =
+                        bounds.inflate(gutter.width * self.scale, gutter.height * self.scale);
+                    self.context.is_far(bounds, self.transform, clip_rect)
+                });
+                chunk = (is_far, children);
             }
-            start += chunk.len();
-        }
-        if !in_order {
-            near_cells.extend(&table.cells);
+            let mut is_far = false;
+            if let Some((first, rest)) = chunk.1.split_first()
+                && *first == cell.node_id
+            {
+                (is_far, chunk.1) = (chunk.0, rest);
+            }
+            if !is_far {
+                near_cells.push(cell);
+            }
         }
 
         let no_colors = [None, None];
@@ -498,6 +505,13 @@ impl ElementCx<'_, '_> {
                 .unwrap_or(&no_colors);
             let row = match last_row {
                 Some((row, colors)) if row == cell.row => colors,
+                // These cells paint the colors of their row, as they move with it
+                _ if self.context.dom.tree()[cell.node_id]
+                    .sticky_table_part()
+                    .is_some() =>
+                {
+                    no_colors
+                }
                 _ => row_color(cell.row),
             };
             last_row = Some((cell.row, row));
@@ -529,6 +543,30 @@ impl ElementCx<'_, '_> {
                     AntiAliasing::Enabled,
                 );
             }
+        }
+    }
+
+    /// The colors of the row group and the row of a cell that is painted with them
+    pub(super) fn draw_sticky_row_background(&self, scene: &mut impl PaintScene) {
+        if self.node.sticky_table_part().is_none() {
+            return;
+        }
+        let row = self.node.parent.map(|id| self.node.with(id));
+        let group = row.and_then(|row| Some(self.node.with(row.parent?)));
+        let group = group.filter(|group| group.is_table_row_group());
+        for color in [group, row]
+            .into_iter()
+            .flatten()
+            .filter_map(table_part_color)
+        {
+            scene.fill(
+                Fill::NonZero,
+                self.transform,
+                color,
+                None,
+                &self.frame.border_box,
+                AntiAliasing::Enabled,
+            );
         }
     }
 

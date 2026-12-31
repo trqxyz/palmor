@@ -3,14 +3,19 @@
 //! Sticky boxes are laid out like relative ones without insets. The shift that keeps them in view
 //! depends on scrolling, so it isn't a part of the layout: it is added to the transform of the
 //! box, and only that is updated when something scrolls.
+//!
+//! The rows and row groups of a table have no boxes of their own, so their cells are moved.
 
 use kurbo::{Affine, Point, Rect, Vec2};
+use std::sync::Arc;
 use style::computed_values::position::T as Position;
 use style::values::computed::{CSSPixelLength, Inset};
+use style::values::specified::box_::DisplayInside;
 
 use crate::NodeId;
 use crate::document::BaseDocument;
-use crate::node::Node;
+use crate::layout::table::TableContext;
+use crate::node::{Node, SpecialElementData};
 
 /// A sticky box and its current shift, in CSS pixels
 pub(crate) struct StickyBox {
@@ -106,9 +111,18 @@ impl BaseDocument {
             return;
         }
         let mut boxes = std::mem::take(&mut self.sticky_boxes);
+        // The cells and inner rows to move, with those of parts that are no longer sticky
+        let mut cells: Vec<(NodeId, Vec2)> = Vec::new();
         boxes.retain(|sticky| {
-            let node = self.nodes.get(sticky.node);
-            node.is_some_and(|node| node.flags.is_in_document() && is_sticky(node))
+            let Some(node) = self.nodes.get(sticky.node) else {
+                return false;
+            };
+            let keep = node.flags.is_in_document() && is_sticky(node);
+            if !keep && sticky.shift != Vec2::ZERO {
+                let (rows, of_part) = self.cells_of_table_part(node);
+                cells.extend(rows.into_iter().chain(of_part).map(|id| (id, Vec2::ZERO)));
+            }
+            keep
         });
         let scale = self.viewport.scale_f64();
         for index in 0..boxes.len() {
@@ -121,9 +135,79 @@ impl BaseDocument {
                 let transform = Affine::translate(shift * scale) * transform.unwrap_or_default();
                 *self.nodes[node_id].transform_mut() = Some(Box::new(transform));
             }
+            let (rows, of_part) = self.cells_of_table_part(&self.nodes[node_id]);
+            cells.extend(rows.into_iter().chain(of_part).map(|id| (id, shift)));
+        }
+        // A cell can be sticky in its row, which can be sticky in its group
+        cells.sort_by_key(|&(id, _)| id);
+        for part in cells.chunk_by(|a, b| a.0 == b.0) {
+            let cell = part[0].0;
+            let own = boxes.iter().find(|sticky| sticky.node == cell);
+            let shift = part.iter().fold(
+                own.map_or(Vec2::ZERO, |sticky| sticky.shift),
+                |sum, (_, shift)| sum + *shift,
+            );
+            let transform = self.resolve_node_transform(cell).unwrap_or_default();
+            if shift != Vec2::ZERO {
+                let transform = Affine::translate(shift * scale) * transform;
+                *self.nodes[cell].transform_mut() = Some(Box::new(transform));
+            }
         }
         self.sticky_boxes = boxes;
         self.nodes.bump_geometry_generation();
+    }
+
+    /// The rows in a row group and the cells of it or of a row. Other boxes have none.
+    fn cells_of_table_part(&self, node: &Node) -> (Vec<NodeId>, Vec<NodeId>) {
+        let (mut inner_rows, mut cells) = (Vec::new(), Vec::new());
+        let is_row = node
+            .display_style()
+            .is_some_and(|display| display.inside() == DisplayInside::TableRow);
+        if !is_row && !node.is_table_row_group() {
+            return (inner_rows, cells);
+        }
+        let table = node.layout_parent.get().and_then(|id| self.nodes.get(id));
+        let table = table.and_then(|table| match &table.element_data()?.special_data {
+            SpecialElementData::TableRoot(table) => Some(Arc::clone(table)),
+            _ => None,
+        });
+        let Some(table) = table else {
+            return (inner_rows, cells);
+        };
+        let TableContext {
+            rows, cells: all, ..
+        } = &*table;
+        for (index, row) in rows.iter().enumerate() {
+            if row.node_id == node.id || row.group == Some(node.id) {
+                if !is_row {
+                    inner_rows.push(row.node_id);
+                }
+                let start = all.partition_point(|cell| usize::from(cell.row) < index);
+                let of_row = all[start..].iter();
+                let of_row = of_row.take_while(|cell| usize::from(cell.row) == index);
+                cells.extend(of_row.map(|cell| cell.node_id));
+            }
+        }
+        (inner_rows, cells)
+    }
+
+    /// How far a cell is moved with its row and row group, and a row with its group.
+    fn shift_of_outer_table_parts(&self, node: &Node, outer: &[StickyBox]) -> Vec2 {
+        let mut shift = Vec2::ZERO;
+        let is_in_part = node.display_style().is_some_and(|display| {
+            matches!(
+                display.inside(),
+                DisplayInside::TableCell | DisplayInside::TableRow
+            )
+        });
+        let table = node.layout_parent.get().filter(|_| is_in_part);
+        let mut part = node.parent;
+        while let Some(id) = part.filter(|_| table.is_some() && part != table) {
+            let sticky = outer.iter().find(|sticky| sticky.node == id);
+            shift += sticky.map_or(Vec2::ZERO, |sticky| sticky.shift);
+            part = self.nodes[id].parent;
+        }
+        shift
     }
 
     /// `outer` are the boxes that have been updated already.
@@ -162,9 +246,16 @@ impl BaseDocument {
             if let Some(sticky) = outer.iter().find(|sticky| sticky.node == id) {
                 offset += sticky.shift;
             }
+            offset += self.shift_of_outer_table_parts(ancestor, outer);
             current = ancestor.containing_block();
         }
-        let own = border_box(node) + location(node) + offset;
+        let own_box = |node: &Node| border_box(node) + location(node);
+        let (_, cells) = self.cells_of_table_part(node);
+        let own = cells.iter().map(|&id| own_box(&self.nodes[id]));
+        // Only cells are placed on whole pixels, their rows are not
+        let own = own.reduce(|a, b| a.union(b)).unwrap_or(own_box(node))
+            + offset
+            + self.shift_of_outer_table_parts(node, outer);
         let container = container + offset;
 
         let view = match scroller {
