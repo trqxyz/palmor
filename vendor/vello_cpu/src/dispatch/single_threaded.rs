@@ -370,10 +370,6 @@ impl Dispatcher for SingleThreadedDispatcher {
         mask: Option<Mask>,
         filter_data: Option<FilterData>,
     ) {
-        if let Some(filter_data) = &filter_data {
-            self.viewport.push_root_viewport(filter_data);
-        }
-
         let clip_path = clip_path.map(|clip_path| {
             let strip_start = self.strip_storage.strips.len();
             let strip_storage = &mut self.strip_storage;
@@ -397,6 +393,12 @@ impl Dispatcher for SingleThreadedDispatcher {
                     }
                 })
         });
+
+        // palmor: only after the clip path, which applies to the filtered layer in its parent, not
+        // to what goes into the filter
+        if let Some(filter_data) = &filter_data {
+            self.viewport.push_root_viewport(filter_data);
+        }
 
         self.recorder.push_layer(
             LayerProps {
