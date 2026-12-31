@@ -86,18 +86,27 @@ impl ImageCache {
     /// use).
     pub(crate) fn maintain(&mut self) {
         self.serial += 1;
+        // Pictures that are gone never come back. A film leaves one behind with every frame.
+        let total_bytes = &mut self.total_bytes;
+        self.entries.retain(|_, entry| {
+            let keep = entry.source.upgrade().is_some();
+            if !keep {
+                *total_bytes -= entry.bytes;
+            }
+            keep
+        });
+
         let over_budget = self.total_bytes > self.config.max_bytes;
         if !over_budget && !self.serial.is_multiple_of(self.config.prune_interval) {
             return;
         }
 
-        // Evict entries whose source data has been dropped or that have not
-        // been used recently.
+        // Evict entries that have not been used recently.
         let serial = self.serial;
         let max_age = self.config.max_age;
         let total_bytes = &mut self.total_bytes;
         self.entries.retain(|_, entry| {
-            let keep = entry.source.upgrade().is_some() && serial - entry.last_used <= max_age;
+            let keep = serial - entry.last_used <= max_age;
             if !keep {
                 *total_bytes -= entry.bytes;
             }
