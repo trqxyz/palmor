@@ -91,3 +91,27 @@ fn changing_vertical_align_updates_an_existing_inline_box() {
     doc.resolve_at_time_origin();
     assert_eq!(rect(&doc, "#box").0, before - 10.0);
 }
+
+/// A flex container measures its items, and the boxes in them keep the results of earlier
+/// measurements. The height of the lines must not depend on where the result comes from.
+#[test]
+fn lines_keep_their_height_when_they_are_measured_again() {
+    let mut doc = layout_doc(&format!(
+        r#"{STYLE}<div style="display: flex"><p style="margin: 0"><span><span>X</span></span></p></div>
+        <div style="display: flex"><p style="margin: 0"><span style="height: 60px">X</span></p></div>"#
+    ));
+    let paragraphs = doc.query_selector_all("p").unwrap();
+    let heights = |doc: &HtmlDocument| {
+        [0, 1].map(|i| {
+            let node = doc.get_node(paragraphs[i]).unwrap();
+            node.final_layout().size.height
+        })
+    };
+    assert_eq!(heights(&doc), [20.0, 60.0]);
+
+    for id in paragraphs.iter() {
+        doc.mutate().set_style_property(*id, "padding-left", "1px");
+    }
+    doc.resolve_at_time_origin();
+    assert_eq!(heights(&doc), [20.0, 60.0]);
+}

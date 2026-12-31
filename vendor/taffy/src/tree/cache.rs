@@ -3,7 +3,7 @@
 use crate::RequestedAxis;
 use crate::geometry::Size;
 use crate::style::AvailableSpace;
-use crate::tree::{CollapsibleMarginSet, LayoutInput, LayoutOutput, RunMode, SizingMode};
+use crate::tree::{Baselines, CollapsibleMarginSet, LayoutInput, LayoutOutput, RunMode, SizingMode};
 use core::sync::atomic::{AtomicU16, Ordering};
 
 /// The number of cache entries for each node in the tree
@@ -192,6 +192,51 @@ pub fn cache_mode_change_evictions() -> usize {
     MODE_CHANGE_EVICTIONS.with(|count| count.get())
 }
 
+/// The result of a preliminary size measurement
+///
+/// The baselines are part of it: the height of a line, and so of the box around it, depends on
+/// where the inline-level boxes in it have their baselines.
+#[derive(Debug, Clone, Copy)]
+struct Measurement {
+    /// The size of the node
+    size: Size<f32>,
+    /// The first baseline of the node, NaN if it has none
+    first_baseline: f32,
+    /// The last baseline of the node, NaN if it has none
+    last_baseline: f32,
+}
+
+impl PartialEq for Measurement {
+    fn eq(&self, other: &Self) -> bool {
+        // A missing baseline is equal to another one, although NaN is not
+        self.size == other.size
+            && self.first_baseline.to_bits() == other.first_baseline.to_bits()
+            && self.last_baseline.to_bits() == other.last_baseline.to_bits()
+    }
+}
+
+impl From<&LayoutOutput> for Measurement {
+    #[inline(always)]
+    fn from(output: &LayoutOutput) -> Self {
+        Self {
+            size: output.size,
+            first_baseline: output.baselines.first.unwrap_or(f32::NAN),
+            last_baseline: output.baselines.last.unwrap_or(f32::NAN),
+        }
+    }
+}
+
+impl From<Measurement> for LayoutOutput {
+    #[inline(always)]
+    fn from(measurement: Measurement) -> Self {
+        let baseline = |value: f32| (!value.is_nan()).then_some(value);
+        let mut output = LayoutOutput::from_outer_size(measurement.size);
+        output.baselines =
+            Baselines { first: baseline(measurement.first_baseline), last: baseline(measurement.last_baseline) };
+        output
+    }
+}
+
 /// Cached intermediate layout results
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct CacheEntry<T> {
@@ -207,7 +252,7 @@ pub struct Cache {
     /// The cache entry for the node's final layout
     final_layout_entry: Option<CacheEntry<LayoutOutput>>,
     /// The cache entries for the node's preliminary size measurements
-    measure_entries: [Option<CacheEntry<Size<f32>>>; CACHE_SIZE],
+    measure_entries: [Option<CacheEntry<Measurement>>; CACHE_SIZE],
     /// Tracks which measure entries have been used since the eviction cursor last passed them.
     /// Atomic so that [`Cache::get`] can take `&self`. Each flag is only ever written with a
     /// plain (non read-modify-write) `Relaxed` store, so a racing write can at worst lose a hint.
@@ -256,7 +301,7 @@ impl Cache {
     /// Create a new empty cache
     pub const fn new() -> Self {
         /// Workaround for `Option<CacheEntry<_>>` not being `Copy` (required for array repeat expressions)
-        const NONE_MEASURE_ENTRY: Option<CacheEntry<Size<f32>>> = None;
+        const NONE_MEASURE_ENTRY: Option<CacheEntry<Measurement>> = None;
         Self {
             final_layout_entry: None,
             measure_entries: [NONE_MEASURE_ENTRY; CACHE_SIZE],
@@ -289,7 +334,7 @@ impl Cache {
                     {
                         let used = self.recently_used_entries.load(Ordering::Relaxed);
                         self.recently_used_entries.store(used | 1 << index, Ordering::Relaxed);
-                        return Some(LayoutOutput::from_outer_size(entry.content));
+                        return Some(entry.content.into());
                     }
                 }
 
@@ -320,10 +365,10 @@ impl Cache {
                 self.final_layout_entry = Some(CacheEntry { key, content: layout_output })
             }
             RunMode::ComputeSize => {
-                // Measure entries only store the size, and cache hits are reconstructed with
-                // `LayoutOutput::from_outer_size`, which resets the margin-collapse metadata
+                // Measure entries only store the size and the baselines, and cache hits are
+                // reconstructed from these, which resets the margin-collapse metadata
                 // (`top_margin`, `bottom_margin`, `margins_can_collapse_through`). Results that
-                // carry such metadata cannot be reconstructed from their size, so don't cache them.
+                // carry such metadata cannot be reconstructed, so don't cache them.
                 if layout_output.margins_can_collapse_through
                     || layout_output.top_margin != CollapsibleMarginSet::ZERO
                     || layout_output.bottom_margin != CollapsibleMarginSet::ZERO
@@ -334,7 +379,7 @@ impl Cache {
                 if let Some(index) =
                     self.measure_entries.iter().position(|entry| entry.as_ref().is_some_and(|entry| entry.key == key))
                 {
-                    self.measure_entries[index].as_mut().unwrap().content = layout_output.size;
+                    self.measure_entries[index].as_mut().unwrap().content = Measurement::from(&layout_output);
                     *self.recently_used_entries.get_mut() |= 1 << index;
                     return;
                 }
@@ -346,7 +391,7 @@ impl Cache {
                     }
                 }
                 let entry_index = self.next_measure_entry as usize;
-                self.measure_entries[entry_index] = Some(CacheEntry { key, content: layout_output.size });
+                self.measure_entries[entry_index] = Some(CacheEntry { key, content: Measurement::from(&layout_output) });
                 *self.recently_used_entries.get_mut() |= 1 << entry_index;
                 self.next_measure_entry += 1;
                 if self.next_measure_entry == CACHE_SIZE as u8 {
@@ -365,7 +410,7 @@ impl Cache {
         self.is_empty = true;
         self.final_layout_entry = None;
         /// Workaround for `Option<CacheEntry<_>>` not being `Copy` (required for array repeat expressions)
-        const NONE_MEASURE_ENTRY: Option<CacheEntry<Size<f32>>> = None;
+        const NONE_MEASURE_ENTRY: Option<CacheEntry<Measurement>> = None;
         self.measure_entries = [NONE_MEASURE_ENTRY; CACHE_SIZE];
         *self.recently_used_entries.get_mut() = 0;
         self.next_measure_entry = 0;
@@ -444,6 +489,16 @@ mod tests {
 
         assert_eq!(cache.measure_entries.iter().flatten().count(), 2);
         assert_eq!(cache.get(&input(1.0)), Some(output(3.0)));
+    }
+
+    #[test]
+    fn measurements_keep_their_baselines() {
+        let mut cache = Cache::new();
+        let mut measured = output(1.0);
+        measured.baselines = Baselines { first: Some(-2.0), last: None };
+        cache.store(&input(1.0), measured.clone());
+
+        assert_eq!(cache.get(&input(1.0)), Some(measured));
     }
 
     #[test]
