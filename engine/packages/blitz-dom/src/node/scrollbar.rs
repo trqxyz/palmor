@@ -119,7 +119,7 @@ impl Node {
         let Some(style) = self.primary_styles() else {
             return false;
         };
-        if self.scrollbar_width() == ScrollbarWidth::None {
+        if self.scrollbar_width() == ScrollbarWidth::None || self.gives_overflow_to_viewport() {
             return false;
         }
         let (overflow, scroll_extent) = match axis {

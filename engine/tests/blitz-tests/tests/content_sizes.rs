@@ -76,3 +76,38 @@ fn limits_of_a_picture_with_both_sizes_keep_the_other_size() {
     assert_eq!(size(&doc, "#a"), (200.0, 30.0));
     assert_eq!(size(&doc, "#b"), (100.0, 30.0));
 }
+
+#[test]
+fn a_part_of_an_unknown_width_counts_as_the_default_one() {
+    let svg = |size: &str| format!("<svg viewBox='0 0 24 24' {size}></svg>");
+    for outer in ["inline-block", "inline-flex", "inline-grid"] {
+        let doc = load(&format!(
+            "<!DOCTYPE html><span id=a style='display: {outer}'>{}</span>
+            <span id=b style='display: {outer}'>{}</span>",
+            svg("width=100% height=100%"),
+            svg(""),
+        ));
+        assert_eq!(size(&doc, "#a svg"), (300.0, 300.0), "{outer}");
+        assert_eq!(size(&doc, "#b svg"), (0.0, 0.0), "{outer}");
+    }
+}
+
+#[test]
+fn the_window_scrolls_instead_of_the_body() {
+    let page = |root: &str| {
+        load(&format!(
+            "<!DOCTYPE html><style>html, body {{ height: 100%; margin: 0 }}
+            html {{ {root} }} body {{ overflow-x: hidden }}</style>
+            <body><div style='height: 1000px'></div>"
+        ))
+    };
+    let doc = page("");
+    let body = doc.find_body_node().unwrap();
+    assert!(body.gives_overflow_to_viewport() && !body.is_scroll_container());
+    let axes = body.overflow_clip_axes(&body.primary_styles().unwrap());
+    assert!(!axes.x && !axes.y);
+    // Both are set, so each has its own
+    let doc = page("overflow: hidden");
+    let body = doc.find_body_node().unwrap();
+    assert!(!body.gives_overflow_to_viewport() && body.is_scroll_container());
+}

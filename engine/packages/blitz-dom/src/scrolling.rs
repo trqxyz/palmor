@@ -23,6 +23,7 @@ fn node_scroll_range(node: &Node, include_hidden: bool) -> (Point<f64>, Point<f6
     };
     let (overflow_x, overflow_y) = node
         .primary_styles()
+        .filter(|_| !node.gives_overflow_to_viewport())
         .map(|styles| (styles.clone_overflow_x(), styles.clone_overflow_y()))
         .unwrap_or((Overflow::Visible, Overflow::Visible));
     let can_x_scroll = scrollable(overflow_x);
@@ -844,7 +845,11 @@ impl BaseDocument {
                     }
                     None => (0.0, 0.0),
                 };
-                if propagated_from_body && let Some(body) = self.find_body_node() {
+                if propagated_from_body
+                    && let Some(body) = self.find_body_node()
+                    // What is fixed adds nothing to the page
+                    && body.position() != Position::Fixed
+                {
                     let body_layout = body.final_layout();
                     content_width = content_width.max(
                         (body_layout.location.x + body_layout.size.width.max(body.scroll_width()))

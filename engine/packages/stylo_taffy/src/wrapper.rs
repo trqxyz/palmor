@@ -52,6 +52,8 @@ bitflags! {
         /// Whether the `<ratio>` in `aspect-ratio: auto <ratio>` doesn't count, e.g. because a
         /// picture has a ratio of its own
         const PREFERS_NATURAL_RATIO = 1 << 10;
+        /// Whether the viewport has the `overflow` of the node, which itself is `visible` then
+        const GIVES_OVERFLOW_TO_VIEWPORT = 1 << 11;
     }
 }
 
@@ -252,7 +254,10 @@ impl<T: Deref<Target = ComputedValues>> taffy::CoreStyle for TaffyStyloStyle<T> 
 
     #[inline]
     fn overflow(&self) -> taffy::Point<taffy::Overflow> {
-        if self.flags.contains(StyleFlags::IS_FIELDSET) {
+        if self
+            .flags
+            .intersects(StyleFlags::IS_FIELDSET | StyleFlags::GIVES_OVERFLOW_TO_VIEWPORT)
+        {
             return taffy::Point {
                 x: taffy::Overflow::Visible,
                 y: taffy::Overflow::Visible,

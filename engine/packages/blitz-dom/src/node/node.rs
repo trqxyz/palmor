@@ -1317,6 +1317,28 @@ impl Node {
                 .is_some_and(|parent| matches!(self.with(parent).data, NodeData::Document(_)))
     }
 
+    /// Whether this is a `<body>` whose `overflow` applies to the viewport, because that of the
+    /// root element is `visible`. The `<body>` itself neither scrolls nor clips then.
+    /// <https://drafts.csswg.org/css-overflow-3/#overflow-propagation>
+    pub fn gives_overflow_to_viewport(&self) -> bool {
+        let is_body = |node: &Node| node.data.is_element_with_tag_name(&local_name!("body"));
+        let is_first_body = |root: &&Node| {
+            let mut children = root.children.iter().map(|child| self.with(*child));
+            children.find(|child| is_body(child)).map(|body| body.id) == Some(self.id)
+        };
+        is_body(self)
+            && self
+                .parent
+                .map(|parent| self.with(parent))
+                .filter(|root| root.is_root_element())
+                .filter(is_first_body)
+                .and_then(|root| root.primary_styles())
+                .is_some_and(|style| {
+                    style.clone_overflow_x() == Overflow::Visible
+                        && style.clone_overflow_y() == Overflow::Visible
+                })
+    }
+
     /// Whether the viewport positions this box rather than the page: a fixed box whose
     /// containing block is the root element, or a box inside one. Such a box does not move
     /// when the page scrolls.
@@ -1454,6 +1476,9 @@ impl Node {
             fieldset_style = fieldset
                 .try_stylo_element_data()
                 .and_then(|data| data.computed_styles());
+        }
+        if self.gives_overflow_to_viewport() {
+            flags |= stylo_taffy::StyleFlags::GIVES_OVERFLOW_TO_VIEWPORT;
         }
         if let Some(el) = self.data.downcast_element() {
             if el.is_replaced() {
@@ -1893,10 +1918,10 @@ impl Node {
         let fieldset_styles = self.fieldset_parent_styles();
         let overflow = fieldset_styles.as_deref().map_or(styles, |s| s).get_box();
         let box_style = styles.get_box();
-        let is_fieldset = self.flags.has_fieldset_content();
+        let is_elsewhere = self.flags.has_fieldset_content() || self.gives_overflow_to_viewport();
         let axes = BlitzPoint {
-            x: overflow.overflow_x != Overflow::Visible && !is_fieldset,
-            y: overflow.overflow_y != Overflow::Visible && !is_fieldset,
+            x: overflow.overflow_x != Overflow::Visible && !is_elsewhere,
+            y: overflow.overflow_y != Overflow::Visible && !is_elsewhere,
         };
         if self.is_root_element() {
             return BlitzPoint { x: false, y: false };
@@ -2695,7 +2720,8 @@ impl Node {
     pub fn is_scroll_container(&self) -> bool {
         self.primary_styles().is_some_and(|styles| {
             let box_style = styles.get_box();
-            box_style.overflow_x.is_scrollable() || box_style.overflow_y.is_scrollable()
+            (box_style.overflow_x.is_scrollable() || box_style.overflow_y.is_scrollable())
+                && !self.gives_overflow_to_viewport()
         })
     }
 
