@@ -299,3 +299,32 @@ fn inline_borders_look_the_same_in_long_texts() {
     assert!(short.chunks(4).any(|p| p[0] > 250 && p[1] < 5));
     assert!(short == render(40));
 }
+
+#[test]
+fn a_clip_does_not_cut_what_a_filter_adds() {
+    let page = |outer: &str, inner: &str| {
+        format!(
+            "<html><body style='margin:0;background:#fff'>\
+             <div style='margin:30px;width:60px;height:60px;{outer}'>\
+             <div style='width:60px;height:60px;background:#06c;{inner}'></div></div></body></html>"
+        )
+    };
+    for s in [1.0, 2.0] {
+        // The blur of a box that clips its own overflow reaches out of it on all sides
+        let open = page("", "filter:blur(6px)");
+        let own_clip = page("", "filter:blur(6px);overflow:hidden");
+        // That of a box around it cuts the blur at its edges, and nothing before them
+        let outer_clip = page("overflow:hidden", "filter:blur(6px)");
+        for (x, y) in [(27.0, 60.0), (92.0, 60.0), (60.0, 27.0), (60.0, 92.0)] {
+            let blurred = sample(&open, s, x, y);
+            assert!(blurred[0] < 250, "no blur at {x} {y}: {blurred:?}");
+            assert_eq!(sample(&own_clip, s, x, y), blurred, "at {x} {y}");
+            assert_eq!(sample(&outer_clip, s, x, y), [255; 3], "at {x} {y}");
+        }
+        for (x, y) in [(32.0, 60.0), (87.0, 60.0), (60.0, 32.0), (60.0, 87.0)] {
+            let blurred = sample(&open, s, x, y);
+            assert_eq!(sample(&own_clip, s, x, y), blurred, "at {x} {y}");
+            assert_eq!(sample(&outer_clip, s, x, y), blurred, "at {x} {y}");
+        }
+    }
+}

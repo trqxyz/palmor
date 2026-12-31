@@ -799,7 +799,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         // that is not known, the layer, and its filter's region, reach the viewport instead (mapped
         // into this element's space): nothing outside it is seen. A filter region left at the border
         // box cuts the overflow off as soon as a blur runs.
-        let unclipped = !should_clip && (has_opacity || !effects.filter.0.is_empty());
+        let unclipped = !effects.filter.0.is_empty() || (has_opacity && !should_clip);
         let mut content_bounds = border_box;
         let ink_bounds = (unclipped && effects.filter.0.is_empty())
             .then(|| self.ink_bounds(node))
