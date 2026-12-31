@@ -111,3 +111,20 @@ fn the_window_scrolls_instead_of_the_body() {
     let body = doc.find_body_node().unwrap();
     assert!(!body.gives_overflow_to_viewport() && body.is_scroll_container());
 }
+
+#[test]
+fn limits_of_blocks_can_depend_on_their_content() {
+    let width = |style: &str| {
+        let doc = load(&format!(
+            "<!DOCTYPE html><style>i {{ display: inline-block; width: 60px }}</style>
+            <div style='width: 100px'><div id=a style='{style}'><i></i><i></i></div></div>"
+        ));
+        size(&doc, "#a").0
+    };
+    assert_eq!(width(""), 100.0);
+    assert_eq!(width("min-width: max-content"), 120.0);
+    assert_eq!(width("min-width: max-content; width: 10px"), 120.0);
+    assert_eq!(width("min-width: min-content; width: 10px"), 60.0);
+    assert_eq!(width("max-width: min-content"), 60.0);
+    assert_eq!(width("max-width: max-content"), 100.0);
+}

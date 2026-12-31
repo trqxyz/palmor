@@ -333,6 +333,27 @@ impl<T: Deref<Target = ComputedValues>> taffy::CoreStyle for TaffyStyloStyle<T> 
     }
 
     #[inline]
+    fn width_limit_keywords(&self) -> taffy::Line<taffy::Dimension> {
+        let position_styles = self.style.get_position();
+        let horizontal = !self.layout_wm().swaps_axes();
+        let auto = taffy::Dimension::auto();
+        taffy::Line {
+            start: match &position_styles.min_width {
+                stylo::Size::MinContent if horizontal => taffy::Dimension::min_content(),
+                stylo::Size::MaxContent if horizontal => taffy::Dimension::max_content(),
+                stylo::Size::FitContent if horizontal => taffy::Dimension::fit_content(),
+                _ => auto,
+            },
+            end: match &position_styles.max_width {
+                stylo::MaxSize::MinContent if horizontal => taffy::Dimension::min_content(),
+                stylo::MaxSize::MaxContent if horizontal => taffy::Dimension::max_content(),
+                stylo::MaxSize::FitContent if horizontal => taffy::Dimension::fit_content(),
+                _ => auto,
+            },
+        }
+    }
+
+    #[inline]
     fn aspect_ratio(&self) -> Option<f32> {
         let ratio = self.style.get_position().aspect_ratio;
         if ratio.auto && self.flags.contains(StyleFlags::PREFERS_NATURAL_RATIO) {
