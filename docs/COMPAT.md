@@ -10,7 +10,7 @@ DOM и события (захват, всплытие, делегировани�
 
 **Формы и поля.** `<input type="file">` с системным окном выбора. Родной вид кнопок, флажков, переключателей, списков, ползунков, `progress` и `meter`; `accent-color`; отправка по Enter; `checkValidity`; управление с клавиатуры; `label`.
 
-**Окна поверх страницы.** `<dialog>` с `showModal()`, `::backdrop` и недоступностью остальной страницы; `popover`.
+**Окна поверх страницы.** `<dialog>` с `showModal()`, `::backdrop` и недоступностью остальной страницы; `popover` с `popovertarget`, закрытием щелчком мимо и по Escape, событиями `beforetoggle` и `toggle`; `<details>` с общим `name`.
 
 **CSS.** Flexbox, Grid с `subgrid`, таблицы (`caption`, `rowspan`, схлопнутые рамки), `position: sticky`, container queries, `:has()`, `:focus-visible`, счётчики, `-webkit-line-clamp`, `text-overflow`, `text-wrap: balance`, `tab-size`, все встроенные стили списков, `filter` и `backdrop-filter`, маски, `clip-path`, режимы смешивания, motion path (`offset-*`), 2D-преобразования, переходы и анимации, SVG внутри страницы со стилями документа.
 

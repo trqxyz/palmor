@@ -130,6 +130,7 @@ fn payload(event: &DomEvent, related: Option<NodeId>) -> (u8, Vec<f64>, Vec<Stri
             vec![t.elapsed_time as f64],
             vec![t.property_name.clone(), t.pseudo_element.clone()],
         ),
+        E::BeforeToggle(t) | E::Toggle(t) => (12, vec![t.is_open as u8 as f64], vec![]),
         E::Copy(c) | E::Cut(c) | E::Paste(c) => (
             6,
             vec![],

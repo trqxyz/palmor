@@ -89,6 +89,7 @@ const TouchEvent = eventClass("TouchEvent", UIEvent, { touches: [], targetTouche
 const DragEvent = eventClass("DragEvent", MouseEvent, { dataTransfer: null });
 const ClipboardEvent = eventClass("ClipboardEvent", Event, { clipboardData: null });
 const AnimationEvent = eventClass("AnimationEvent", Event, { animationName: "", elapsedTime: 0, pseudoElement: "" });
+const ToggleEvent = eventClass("ToggleEvent", Event, { oldState: "", newState: "" });
 const TransitionEvent = eventClass("TransitionEvent", Event, { propertyName: "", elapsedTime: 0, pseudoElement: "" });
 const SubmitEvent = eventClass("SubmitEvent", Event, { submitter: null });
 const ErrorEvent = eventClass("ErrorEvent", Event, { message: "", filename: "", lineno: 0, colno: 0, error: null });

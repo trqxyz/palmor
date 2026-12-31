@@ -588,6 +588,7 @@ const KINDS = [
     (t, a) => new SubmitEvent(t, { submitter: wrap(a[0]) }),
     (t) => new FocusEvent(t),
     (t, a, s) => { const e = new DragEvent(t, { dataTransfer: new DataTransfer(s[0]) }); [e.clientX, e.clientY, e.$px, e.$py] = a; return e; },
+    (t, a) => toggleEvent(t, !!a[0]),
 ];
 n.install({
     // Returns bit flags: 1 default prevented, 2 propagation stopped, 4 a listener ran

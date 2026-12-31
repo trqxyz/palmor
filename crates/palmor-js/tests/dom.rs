@@ -116,6 +116,36 @@ impl Page {
         self.now.set(self.now.get() + Duration::from_millis(ms));
         self.js.run_timers();
     }
+    /// Click with the mouse
+    fn click(&mut self, x: f32, y: f32) {
+        use blitz_traits::events::*;
+        let event = BlitzPointerEvent {
+            id: BlitzPointerId::MOUSE,
+            is_primary: true,
+            coords: PointerCoords {
+                page_x: x,
+                page_y: y,
+                screen_x: x,
+                screen_y: y,
+                client_x: x,
+                client_y: y,
+            },
+            button: MouseEventButton::Main,
+            buttons: MouseEventButtons::from(MouseEventButton::Main),
+            mods: Default::default(),
+            details: PointerDetails::default(),
+            element: Point::default(),
+            active_pointers: Default::default(),
+        };
+        for data in [
+            UiEventData::PointerMove(event.clone()),
+            UiEventData::PointerDown(event.clone()),
+            UiEventData::PointerUp(event),
+        ] {
+            self.js.handle_ui_event(UiEvent::untimed(data));
+        }
+        self.frame();
+    }
     fn frame(&mut self) {
         self.js.run_frame();
         self.doc
@@ -689,6 +719,72 @@ fn modal_dialogs_and_popovers() {
         "[document.elementFromPoint(5, 5).id, log]",
         json!(["out", ["open", "closed"]]),
     );
+}
+
+#[test]
+fn popovers_close_by_themselves() {
+    use blitz_traits::events::*;
+    use keyboard_types::{Code, Key, NamedKey};
+    let mut p = page(
+        "<style>body{margin:0} button{position:absolute;top:0;width:50px;height:20px;padding:0} [popover]{margin:0;padding:0;border:0;width:100px;height:100px}</style>
+        <button id=b popovertarget=menu style='left:0'></button>
+        <button id=c popovertarget=other style='left:60px'></button>
+        <div id=menu popover style='left:0;top:100px'><button id=s popovertarget=sub></button></div>
+        <div id=sub popover style='left:200px;top:100px'></div>
+        <div id=other popover style='left:400px;top:100px'></div>
+        <div id=hand popover=manual style='left:600px;top:100px'></div>
+        <details id=x name=g><summary>x</summary></details><details id=y name=g open><summary>y</summary></details>",
+    );
+    p.frame();
+    p.run("const log = [], open = () => ['menu', 'sub', 'other', 'hand'].filter((id) => window[id].matches(':popover-open')).join(); for (const t of ['beforetoggle', 'toggle']) for (const e of [menu, sub, other, hand, x, y]) e.addEventListener(t, (e) => log.push(`${e.target.id} ${t} ${e.newState}`)); const take = () => log.splice(0).join(', ')");
+    p.click(10.0, 10.0);
+    p.eq("open()", "menu");
+    p.eq("take()", "menu beforetoggle open, menu toggle open");
+    // One opened from inside of it is above it, a click next to that one closes only that one
+    p.click(10.0, 110.0);
+    p.eq("open()", "menu,sub");
+    p.click(50.0, 150.0);
+    p.eq("open()", "menu");
+    // The own button closes it, the button of another one replaces it
+    p.click(10.0, 10.0);
+    p.eq("open()", "");
+    p.click(10.0, 10.0);
+    p.run("take()");
+    p.click(70.0, 10.0);
+    p.eq("open()", "other");
+    p.eq(
+        "take()",
+        "menu beforetoggle closed, menu toggle closed, other beforetoggle open, other toggle open",
+    );
+    // A manual one stays until a script closes it
+    p.run("hand.showPopover()");
+    p.eq("open()", "other,hand");
+    p.click(300.0, 400.0);
+    p.eq("open()", "hand");
+    p.run("hand.hidePopover(); menu.showPopover(); s.click()");
+    p.eq("open()", "menu,sub");
+    for left in ["menu", ""] {
+        let event = BlitzKeyEvent {
+            key: Key::Named(NamedKey::Escape),
+            code: Code::Escape,
+            modifiers: Default::default(),
+            location: keyboard_types::Location::Standard,
+            is_auto_repeating: false,
+            is_composing: false,
+            state: KeyState::Pressed,
+            text: None,
+        };
+        p.js.handle_ui_event(UiEvent::untimed(UiEventData::KeyDown(event)));
+        p.eq("open()", left);
+    }
+    // A listener can keep one from opening
+    p.run("menu.addEventListener('beforetoggle', (e) => e.preventDefault(), { once: true }); menu.showPopover()");
+    p.eq("open()", "");
+    // Of the details with one name only one is open
+    p.run("take(); x.open = true");
+    p.frame();
+    p.eq("[x.open, y.open]", json!([true, false]));
+    p.eq("take()", "x toggle open, y toggle closed");
 }
 
 #[test]

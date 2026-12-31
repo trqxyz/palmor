@@ -485,18 +485,20 @@ tag("HTMLDialogElement", "dialog", {
 
 // What the browser does itself after an event that nobody prevented
 const defaultAction = (e, target) => {
-    if (e.type === "keydown" && e.key === "Escape") modals.findLast((d) => d.isConnected && d.hasAttribute("open"))?.requestClose();
+    // A popover above the dialog is closed first, by the engine
+    if (e.type === "keydown" && e.key === "Escape") document.querySelector('[popover]:popover-open:not([popover="manual" i])') || modals.findLast((d) => d.isConnected && d.hasAttribute("open"))?.requestClose();
     else if (e.type === "submit") {
         const form = wrap(target), method = e.submitter?.getAttribute("formmethod") ?? form?.getAttribute("method");
         if (method?.toLowerCase() === "dialog") form.closest("dialog")?.close(e.submitter?.getAttribute("value") ?? undefined);
     }
 };
+const toggleEvent = (type, on, cancelable = false) => new ToggleEvent(type, { oldState: on ? "closed" : "open", newState: on ? "open" : "closed", cancelable });
 const popover = (el, on) => {
     if (!el.hasAttribute("popover")) throw new DOMException("The element is not a popover", "NotSupportedError");
     if (el.matches(":popover-open") === on) return;
+    if (!el.dispatchEvent(toggleEvent("beforetoggle", on, on)) && on) return;
+    // The engine sends `toggle`
     n.setPopover(el.$, on);
-    const e = new Event("toggle"); [e.oldState, e.newState] = on ? ["closed", "open"] : ["open", "closed"];
-    queueMicrotask(() => el.dispatchEvent(e));
 };
 mixin(HTMLElement, { showPopover() { popover(this, true); }, hidePopover() { popover(this, false); }, togglePopover(force) { const on = force ?? !this.matches(":popover-open"); popover(this, on); return on; } });
 
