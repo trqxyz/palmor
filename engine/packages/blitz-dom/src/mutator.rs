@@ -481,6 +481,10 @@ impl DocumentMutator<'_> {
         // If node if not in the document, then don't apply any special behaviours
         // and simply set the attribute value
         if !node.flags.is_in_document() {
+            // An image that was loaded for the old value has to be loaded again
+            if element.is_html_img() && matches!(attr.as_ref(), "src" | "srcset" | "sizes") {
+                self.doc.offscreen_images.remove(&node_id);
+            }
             // Except checkedness, which is read back from the checkbox state once it exists
             if (tag, attr) == tag_and_attr!("input", "checked")
                 && element.checkbox_input_checked().is_some()
@@ -1472,6 +1476,8 @@ impl<'doc> DocumentMutator<'doc> {
                 }
                 _ if has_custom_widget => {}
                 "link" => self.eager_op_queue.push(SpecialOp::LoadStylesheet(node_id)),
+                // Already loaded, or on its way
+                "img" if doc.offscreen_images.remove(&node_id) => {}
                 "img" => self.eager_op_queue.push(SpecialOp::LoadImage(node_id)),
                 "video" if element.has_attr(local_name!("poster")) => {
                     self.eager_op_queue.push(SpecialOp::LoadPoster(node_id))
@@ -1719,6 +1725,19 @@ impl<'doc> DocumentMutator<'doc> {
     fn load_image(&mut self, target_id: NodeId) {
         let source = self.doc.update_image_source(target_id);
         self.load_image_source(target_id, source.as_ref().map(|source| source.url.as_str()));
+    }
+
+    /// Load the image of an `<img>` that is not in the document, as `new Image()` in a script
+    /// does. The engine does not do it on its own: a script sets several attributes, and
+    /// often inserts the element right after.
+    pub fn load_offscreen_image(&mut self, node_id: NodeId) {
+        let is_offscreen_img = self.doc.get_node(node_id).is_some_and(|node| {
+            !node.flags.is_in_document() && node.element_data().is_some_and(|e| e.is_html_img())
+        });
+        if is_offscreen_img {
+            self.doc.offscreen_images.insert(node_id);
+            self.load_image(node_id);
+        }
     }
 
     /// The picture that a `<video>` shows until it has a frame of its own

@@ -319,3 +319,57 @@ fn dioxus_img_onload_and_onerror() {
     let text = inner.get_node(log_id).unwrap().text_content();
     assert_eq!(text, "empty:error:true,ok:load:false,fail:error:true");
 }
+
+#[test]
+fn an_image_outside_of_the_document_loads_once() {
+    let net = Arc::new(ManualNetProvider::default());
+    let mut doc = HtmlDocument::from_html(
+        "<body></body>",
+        DocumentConfig {
+            net_provider: Some(net.clone()),
+            base_url: Some("https://example.com/".into()),
+            ..Default::default()
+        },
+    );
+    let body = doc
+        .find_element_by_tag_name(&local_name!("body"))
+        .unwrap()
+        .id;
+    let name = |local| QualName::new(None, ns!(), local);
+    let mut events = ImageEventRecorder::default();
+
+    // Nothing happens before it is asked for
+    let img = doc
+        .mutate()
+        .create_element(QualName::new(None, ns!(html), local_name!("img")), vec![]);
+    doc.mutate()
+        .set_attribute(img, name(local_name!("src")), "a.png");
+    assert!(net.take_all().is_empty());
+    doc.mutate().load_offscreen_image(img);
+    for (url, handler) in net.take_all() {
+        handler.bytes(url, Bytes::from_static(PNG_1X1));
+    }
+    doc.handle_messages();
+    assert_eq!(events.flush(&mut doc), [(img, "load")]);
+
+    // It is not loaded again when it is inserted
+    doc.mutate().append_children(body, &[img]);
+    assert!(net.take_all().is_empty());
+    assert_eq!(events.flush(&mut doc), []);
+
+    // Another address outside of the document is loaded on insertion
+    let other = doc
+        .mutate()
+        .create_element(QualName::new(None, ns!(html), local_name!("img")), vec![]);
+    doc.mutate()
+        .set_attribute(other, name(local_name!("src")), "b.png");
+    doc.mutate().load_offscreen_image(other);
+    doc.mutate()
+        .set_attribute(other, name(local_name!("src")), "c.png");
+    doc.mutate().append_children(body, &[other]);
+    let urls: Vec<_> = net.take_all().into_iter().map(|(url, _)| url).collect();
+    assert_eq!(
+        urls,
+        ["https://example.com/b.png", "https://example.com/c.png"]
+    );
+}

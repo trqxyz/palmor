@@ -494,6 +494,8 @@ pub struct BaseDocument {
 
     /// The state of every `<img>` with a `srcset`
     pub(crate) responsive_images: HashMap<NodeId, ResponsiveImage>,
+    /// `<img>` elements outside of the document that were asked to load their image
+    pub(crate) offscreen_images: HashSet<NodeId>,
 
     /// Nodes whose `background-image`/`mask-image` layers need flushing to
     /// dedicated storage on the node because their style changed (populated by
@@ -710,6 +712,7 @@ impl BaseDocument {
             image_cache: ImageCache::default(),
             pending_images: HashMap::new(),
             responsive_images: HashMap::new(),
+            offscreen_images: HashSet::new(),
             pending_style_image_nodes: Vec::new(),
             pending_critical_resources: HashSet::new(),
             controls_to_form: HashMap::new(),
@@ -957,11 +960,11 @@ impl BaseDocument {
         }
     }
 
-    /// Whether `node_id` is an in-document element whose current image source
-    /// resolves to `request_url`.
+    /// Whether `node_id` is an element whose current image source resolves to `request_url`,
+    /// and which is in the document or loads its image outside of it.
     fn node_matches_image_url(&self, node_id: NodeId, request_url: &str) -> bool {
         self.get_node(node_id)
-            .filter(|node| node.flags.is_in_document())
+            .filter(|node| node.flags.is_in_document() || self.offscreen_images.contains(&node_id))
             .and_then(|_| self.current_image_source(node_id))
             .filter(|src| !src.is_empty())
             .and_then(|src| self.resolve_url(src))
@@ -1541,6 +1544,7 @@ impl BaseDocument {
     pub(crate) fn remove_node_from_tree(&mut self, node_id: NodeId) -> Option<Node> {
         self.clear_interaction_state_for_removed_node(node_id);
         self.responsive_images.remove(&node_id);
+        self.offscreen_images.remove(&node_id);
         // A node can be laid out by a node that does not own it, for example an
         // anonymous block, and can outlive it. Clear each `layout_parent` that
         // points here, so no surviving node walks into a freed slot.
