@@ -242,6 +242,20 @@ impl BaseDocument {
         if !self.is_inner_svg_element(id) {
             return None;
         }
+        // Shapes that are only there for others to refer to have no box
+        let is_shown = |id: &NodeId| {
+            !self.nodes[*id].element_data().is_some_and(|element| {
+                matches!(
+                    &*element.name.local,
+                    "defs" | "clipPath" | "mask" | "symbol" | "marker" | "pattern"
+                )
+            })
+        };
+        let chain = self.node_chain(id);
+        let (root, _) = self.svg_viewport(id)?;
+        if !chain.iter().take_while(|id| **id != root).all(is_shown) {
+            return Some(BoundingRect::from_rect(Rect::ZERO));
+        }
         let bounds = self.svg_bounding_box(id)?;
         let rect = self.svg_to_client(id)?.transform_rect_bbox(bounds);
         Some(BoundingRect::from_rect(rect))

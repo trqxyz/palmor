@@ -50,6 +50,20 @@ fn shapes_are_where_they_are_drawn() {
 }
 
 #[test]
+fn definitions_have_no_box() {
+    let doc = document(
+        r##"<svg width=100 height=100><defs><rect id=a width=20 height=10 /></defs>
+        <clipPath><rect id=b width=20 height=10 /></clipPath>
+        <symbol><circle id=c r=5 /></symbol><use id=use href="#a" x=8 /></svg>"##,
+    );
+    for id in ["a", "b", "c"] {
+        check(&doc, id, [0.0; 4]);
+    }
+    let shown = doc.get_element_by_id("use").unwrap();
+    assert_eq!(doc.get_client_bounding_rect(shown).unwrap().width, 20.0);
+}
+
+#[test]
 fn a_text_has_a_size() {
     let doc = document(
         r#"<body style="margin:0"><svg width=300 height=100><text id=empty></text><text id=a x=10 y=50>i</text><text id=b x=10 y=80>wide text</text></svg>"#,
