@@ -189,6 +189,17 @@ impl SvgImageData {
         }
     }
 
+    /// The transform from user units to a viewport of the given size
+    pub fn view_transform(&self, width: f32, height: f32) -> usvg::Transform {
+        let dimensions = &self.intrinsic_dimensions;
+        match dimensions.view_box {
+            Some(view_box) => {
+                view_box_transform(view_box, dimensions.preserve_aspect_ratio, width, height)
+            }
+            None => usvg::Transform::identity(),
+        }
+    }
+
     /// The root `width` attribute resolved against a containing block width:
     /// percentages resolve against the containing block (`None` if it is
     /// indefinite) and an absent attribute is `None`.

@@ -85,6 +85,8 @@ mod sticky;
 mod stylo;
 mod stylo_to_cursor_icon;
 mod stylo_to_kurbo;
+#[cfg(feature = "svg")]
+mod svg_geometry;
 pub mod text;
 /// White space collapsing and offset mapping for inline layout text.
 pub mod traversal;

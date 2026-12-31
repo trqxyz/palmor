@@ -154,6 +154,7 @@ mod style_property_invalidation;
 mod submit_event;
 mod svg_attr_sizing;
 mod svg_background_size;
+mod svg_geometry;
 mod svg_text_fonts;
 mod tab_size;
 mod table_caption;

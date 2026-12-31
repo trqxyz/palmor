@@ -3853,6 +3853,10 @@ impl BaseDocument {
         if let Some(rects) = self.inline_fragment_rects(node_id) {
             return rects.reduce(BoundingRect::union);
         }
+        #[cfg(feature = "svg")]
+        if let Some(rect) = self.inner_svg_client_rect(node_id) {
+            return Some(rect);
+        }
 
         let node = self.get_node(node_id)?;
         let (pos, layout) = self.physical_unrounded_geometry(node_id);
@@ -3867,7 +3871,7 @@ impl BaseDocument {
     }
 
     /// Map untransformed document coordinates to viewport CSS pixels.
-    fn client_transform(&self, node: &Node) -> kurbo::Affine {
+    pub(crate) fn client_transform(&self, node: &Node) -> kurbo::Affine {
         let mut transform = kurbo::Affine::IDENTITY;
         let scale = self.viewport.scale() as f64;
         let mut current = Some(node.id);
@@ -4476,7 +4480,7 @@ pub struct BoundingRect {
 }
 
 impl BoundingRect {
-    fn from_rect(rect: kurbo::Rect) -> Self {
+    pub(crate) fn from_rect(rect: kurbo::Rect) -> Self {
         Self {
             x: snap_to_layout_unit(rect.x0),
             y: snap_to_layout_unit(rect.y0),
