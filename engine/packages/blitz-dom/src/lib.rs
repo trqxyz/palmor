@@ -88,6 +88,7 @@ mod stylo_to_kurbo;
 #[cfg(feature = "svg")]
 mod svg_geometry;
 pub mod text;
+mod transform_3d;
 /// White space collapsing and offset mapping for inline layout text.
 pub mod traversal;
 /// Versioned storage for the nodes of the DOM tree.

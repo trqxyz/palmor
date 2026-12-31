@@ -74,6 +74,9 @@ bitflags! {
         /// The node or a descendant paints out-of-flow boxes whose containing block is further
         /// up, and which its scrollable overflow does not include.
         const PAINTS_ESCAPED_BOXES = 0b1_00000000;
+        /// Shows only its back, which `backface-visibility` hides, or is behind the viewer. Not
+        /// painted and not hit.
+        const IS_TURNED_AWAY = 0b10_00000000;
     }
 }
 
@@ -548,7 +551,13 @@ impl Node {
 
     /// Compute the transform of the node. `offset` is the part of the `offset` properties, from
     /// [`Self::offset_transform`].
-    pub(crate) fn set_transform(&mut self, scale: f32, offset: Option<Affine>) -> Option<Affine> {
+    /// `in_3d` is the transform when it needs the third dimension.
+    pub(crate) fn set_transform(
+        &mut self,
+        scale: f32,
+        offset: Option<Affine>,
+        in_3d: Option<Option<Affine>>,
+    ) -> Option<Affine> {
         let transform = self.primary_styles().and_then(|s| {
             let box_styles = s.get_box();
             let reference_box = crate::stylo_to_kurbo::css_transform_reference_box(
@@ -557,16 +566,19 @@ impl Node {
             );
             // Resolve the transform in CSS pixels, then convert it to device-pixel space
             // (S * T * S^-1): translation components are scaled, linear components are not.
-            crate::stylo_to_kurbo::resolve_2d_transform_with_offset(
-                box_styles,
-                reference_box,
-                offset,
-            )
-            .map(|t| {
-                let scale = scale as f64;
-                let [m11, m12, m21, m22, m41, m42] = t.as_coeffs();
-                Affine::new([m11, m12, m21, m22, m41 * scale, m42 * scale])
-            })
+            in_3d
+                .unwrap_or_else(|| {
+                    crate::stylo_to_kurbo::resolve_2d_transform_with_offset(
+                        box_styles,
+                        reference_box,
+                        offset,
+                    )
+                })
+                .map(|t| {
+                    let scale = scale as f64;
+                    let [m11, m12, m21, m22, m41, m42] = t.as_coeffs();
+                    Affine::new([m11, m12, m21, m22, m41 * scale, m42 * scale])
+                })
         });
 
         let slot = self.transform_mut();
@@ -1897,6 +1909,10 @@ impl Node {
     ) -> Option<HitResult> {
         use style::computed_values::pointer_events::T as PointerEvents;
         use style::computed_values::visibility::T as Visibility;
+
+        if self.flags.contains(NodeFlags::IS_TURNED_AWAY) {
+            return None;
+        }
 
         // Don't hit on visbility:hidden elements
         if let Some(style) = self.primary_styles() {

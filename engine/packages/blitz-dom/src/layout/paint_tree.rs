@@ -198,6 +198,14 @@ impl StackingContext {
         self.negative_z_count = self.children.iter().take_while(|c| c.z_index < 0).count() as u32;
     }
 
+    /// The order in a shared 3D space, where `z-index` only decides between equal depths
+    pub(crate) fn sort_by_depth(&mut self, depth: impl Fn(NodeId) -> f64) {
+        let (behind, front) = self.children.split_at_mut(self.negative_z_count as usize);
+        for part in [behind, front] {
+            part.sort_by(|a, b| depth(a.node_id).total_cmp(&depth(b.node_id)));
+        }
+    }
+
     pub fn neg_z_range(&self) -> Range<usize> {
         Range::from(0..self.negative_z_count as usize)
     }

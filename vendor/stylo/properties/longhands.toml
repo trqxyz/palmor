@@ -3753,7 +3753,7 @@ spec = "https://drafts.csswg.org/css-transforms/#backface-visibility-property"
 animation_type = "discrete"
 affects = "paint"
 extra_prefixes = ["moz:layout.css.prefixes.transforms", "webkit"]
-servo_restyle_damage = "repaint"
+servo_restyle_damage = "recalculate_overflow"
 type = "BackfaceVisibility"
 initial = "computed::BackfaceVisibility::Visible"
 

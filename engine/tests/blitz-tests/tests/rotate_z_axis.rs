@@ -57,7 +57,10 @@ fn the_sign_of_the_axis_turns_the_rotation_around() {
 }
 
 #[test]
-fn a_rotation_leaving_the_plane_is_still_dropped() {
+fn a_rotation_leaving_the_plane_is_projected() {
     let harness = page();
-    assert_eq!(transform_coeffs(&harness, "#x"), None);
+    let [a, b, c, d, ..] = transform_coeffs(&harness, "#x").expect("rotate: x <angle> must apply");
+    // By 90 degrees, so that only a line is left
+    assert_eq!([a, b, c], [1.0, 0.0, 0.0]);
+    assert!(d.abs() < 1e-9, "{d}");
 }

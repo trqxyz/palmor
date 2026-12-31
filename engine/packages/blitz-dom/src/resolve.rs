@@ -242,6 +242,7 @@ impl BaseDocument {
                 self.build_paint_tree(id);
             }
         }
+        self.sort_by_depth();
         self.update_sticky_boxes();
         timer.record_time("paint_tree");
 
@@ -329,7 +330,8 @@ impl BaseDocument {
         let (width, height) = self.viewport.window_size;
         let viewport = kurbo::Size::new(f64::from(width) / scale, f64::from(height) / scale);
         let offset = self.nodes[node_id].offset_transform(viewport);
-        self.nodes[node_id].set_transform(scale as f32, offset)
+        let in_3d = self.resolve_transform_3d(node_id, offset);
+        self.nodes[node_id].set_transform(scale as f32, offset, in_3d)
     }
 
     fn resolve_transforms(&mut self, node_id: NodeId, resolve_all: bool) -> Rect {
@@ -363,6 +365,8 @@ impl BaseDocument {
 
         self.track_sticky_box(node_id);
         let transform = self.resolve_node_transform(node_id);
+
+        let resolve_all = resolve_all || self.places_children_in_3d(node_id);
 
         let w = self.nodes[node_id].final_layout().size.width as f64 * scale;
         let h = self.nodes[node_id].final_layout().size.height as f64 * scale;

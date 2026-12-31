@@ -612,6 +612,12 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         if styles.get_inherited_box().visibility != StyloVisibility::Visible {
             return;
         }
+        if node
+            .flags
+            .contains(blitz_dom::node::NodeFlags::IS_TURNED_AWAY)
+        {
+            return;
+        }
 
         let effects = styles.get_effects();
         let mut opacity = effects.opacity;
