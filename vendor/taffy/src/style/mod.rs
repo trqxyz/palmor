@@ -48,12 +48,10 @@ pub use self::grid::{GridTemplateArea, GridTemplateAreas, NamedGridLine, Templat
 #[cfg(feature = "grid")]
 pub(crate) use self::grid::{NonNamedGridPlacement, OriginZeroGridPlacement};
 
-use crate::geometry::{Point, Rect, Size};
+use crate::geometry::{Line, Point, Rect, Size};
 use crate::style_helpers::TaffyAuto as _;
 use core::fmt::Debug;
 
-#[cfg(feature = "grid")]
-use crate::geometry::Line;
 #[cfg(feature = "serde")]
 use crate::style_helpers;
 #[cfg(feature = "grid")]
@@ -177,6 +175,12 @@ pub trait CoreStyle {
     #[inline(always)]
     fn max_size(&self) -> Size<LengthPercentageAuto> {
         Style::<Self::CustomIdent>::DEFAULT.max_size
+    }
+    /// The minimum and the maximum width of a block-level item if they are sizing keywords (`min-content`,
+    /// `max-content` or `fit-content`), else `auto`. [`Self::min_size`] and [`Self::max_size`] are `auto` then.
+    #[inline(always)]
+    fn width_limit_keywords(&self) -> Line<Dimension> {
+        Line { start: Dimension::auto(), end: Dimension::auto() }
     }
     /// Sets the preferred aspect ratio for the item
     /// The ratio is calculated as width divided by height.
@@ -1146,6 +1150,10 @@ impl<T: CoreStyle> CoreStyle for &'_ T {
     #[inline(always)]
     fn max_size(&self) -> Size<LengthPercentageAuto> {
         (*self).max_size()
+    }
+    #[inline(always)]
+    fn width_limit_keywords(&self) -> Line<Dimension> {
+        (*self).width_limit_keywords()
     }
     #[inline(always)]
     fn aspect_ratio(&self) -> Option<f32> {

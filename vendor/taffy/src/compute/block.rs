@@ -366,6 +366,9 @@ struct BlockItem {
     /// resolves to.
     size_style: Size<Dimension>,
 
+    /// The minimum and maximum width if they are sizing keywords, else `auto`
+    width_limit_keywords: Line<Dimension>,
+
     /// The base size of this item
     size: Size<Option<f32>>,
     /// The minimum allowable size of this item
@@ -1000,6 +1003,7 @@ fn generate_item_list(
                 #[cfg(feature = "float_layout")]
                 clear: child_style.clear(),
                 size_style: child_style.size(),
+                width_limit_keywords: child_style.width_limit_keywords(),
                 size: child_style
                     .size()
                     .maybe_resolve(node_inner_size, |val, basis| tree.calc(val, basis))
@@ -1217,17 +1221,36 @@ fn block_item_known_dimensions(
             children_margins_adjoin_own_edges,
         );
 
-        item.size
-            .map_width(|width| {
-                Some(
-                    width
-                        .or(keyword_width)
-                        .unwrap_or(stretch_width)
-                        .maybe_clamp(item.min_size.width, item.max_size.width),
-                )
+        // The limits can depend on the content too. They don't depend on its width
+        let mut limit = |style: Dimension| {
+            let resolution =
+                resolve_sizing_keyword(style, Some(stretch_width), Some(container_inner_width), |val, basis| {
+                    tree.calc(val, basis)
+                })?;
+            // An automatic width that follows from the height and the aspect ratio is the width of the content
+            let transferred_width = item.size.width.filter(|_| item.size_style.width.is_auto());
+            Some(match (resolution, transferred_width) {
+                (SizingKeywordResolution::Exact(width), _) | (_, Some(width)) => width,
+                (SizingKeywordResolution::Measure(item_available_width), None) => tree.measure_child_size(
+                    item.node_id,
+                    Size { width: None, height: item.size.height },
+                    parent_size,
+                    Size { width: item_available_width, height: AvailableSpace::MaxContent },
+                    SizingMode::ContentSize,
+                    crate::AbsoluteAxis::Horizontal,
+                    // Must match the value passed when laying the item out (see `Cache`)
+                    if item.is_in_same_bfc { Line::TRUE } else { Line::FALSE },
+                ),
             })
-            .map_height(|height| height.or(keyword_height))
-            .maybe_clamp(item.min_size, item.max_size)
+        };
+        let min_width = limit(item.width_limit_keywords.start).or(item.min_size.width);
+        let max_width = limit(item.width_limit_keywords.end).or(item.max_size.width);
+
+        item.size
+            .map_width(|width| Some(width.or(keyword_width).unwrap_or(stretch_width).maybe_clamp(min_width, max_width)))
+            .map_height(|height| {
+                height.or(keyword_height).maybe_clamp(item.min_size.height, item.max_size.height)
+            })
     }
 }
 
