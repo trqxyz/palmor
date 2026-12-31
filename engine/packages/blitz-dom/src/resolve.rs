@@ -354,17 +354,12 @@ impl BaseDocument {
             let node = &self.nodes[node_id];
             let location = node.final_layout().location.map(|v| v as f64 * scale);
 
-            let mut transform = Affine::translate((location.x, location.y));
-            if let Some(t) = node.transform().as_deref() {
-                transform *= *t
-            }
-
-            let overflow = *node.scrollable_overflow();
-            return transform.transform_rect_bbox(overflow);
+            let overflow = node.transformed_bbox(*node.scrollable_overflow());
+            return overflow + kurbo::Vec2::new(location.x, location.y);
         }
 
         self.track_sticky_box(node_id);
-        let transform = self.resolve_node_transform(node_id);
+        self.resolve_node_transform(node_id);
 
         let resolve_all = resolve_all || self.places_children_in_3d(node_id);
 
@@ -411,13 +406,7 @@ impl BaseDocument {
         let scaled_x = self.nodes[node_id].final_layout().location.x as f64 * scale;
         let scaled_y = self.nodes[node_id].final_layout().location.y as f64 * scale;
 
-        let full = if let Some(t) = transform {
-            Affine::translate((scaled_x, scaled_y)) * t
-        } else {
-            Affine::translate((scaled_x, scaled_y))
-        };
-
-        full.transform_rect_bbox(overflow)
+        self.nodes[node_id].transformed_bbox(overflow) + kurbo::Vec2::new(scaled_x, scaled_y)
     }
 
     /// Ensure that the layout_children field is populated for all nodes

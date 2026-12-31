@@ -1,12 +1,13 @@
 //! Versioned storage for the nodes of the DOM tree.
 
+use std::collections::HashMap;
 use std::ops::{Index, IndexMut};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use blitz_traits::node_id::NodeId;
 use slotmap::{Key as _, KeyData, SlotMap};
 
-use crate::Node;
+use crate::{Node, Projection};
 
 slotmap::new_key_type! {
     /// The internal [`slotmap`] key for node storage. Only used at the
@@ -41,6 +42,8 @@ pub struct NodeTree {
     /// Scroll offset of the viewport (the root element scrolls the viewport,
     /// so its offset lives here rather than on the node).
     viewport_scroll: crate::Point<f64>,
+    /// See [`Node::projection`]
+    pub(crate) projections: HashMap<NodeId, Projection>,
 }
 
 impl NodeTree {
@@ -49,6 +52,7 @@ impl NodeTree {
             map: SlotMap::with_key(),
             geometry_generation: AtomicU64::new(1),
             viewport_scroll: crate::Point::ZERO,
+            projections: HashMap::new(),
         }
     }
 
@@ -103,6 +107,7 @@ impl NodeTree {
 
     /// Remove the node with the given id, returning it if it was still live.
     pub(crate) fn remove(&mut self, id: NodeId) -> Option<Node> {
+        self.projections.remove(&id);
         self.map.remove(to_key(id))
     }
 

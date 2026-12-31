@@ -165,10 +165,7 @@ impl StackingContext {
             let node = tree.get(child.node_id)?;
             let position = child.position(tree, sc_root_id);
             let location = node.final_layout().location;
-            let mut overflow = *node.scrollable_overflow();
-            if let Some(transform) = node.transform().as_deref() {
-                overflow = transform.transform_rect_bbox(overflow);
-            }
+            let overflow = node.transformed_bbox(*node.scrollable_overflow());
             let left = position.x + location.x;
             let top = position.y + location.y;
             Some(Rect {

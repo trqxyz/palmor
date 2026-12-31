@@ -100,3 +100,32 @@ fn the_sides_of_a_cube_are_placed_though_its_front_is_a_line() {
     assert!((x.abs() + y.abs()) < 0.1, "{x} {y}");
     assert!((width - 100.0).abs() < 0.1 && (height - 100.0).abs() < 0.1);
 }
+
+#[test]
+fn a_perspective_makes_a_trapezoid() {
+    let page = page(
+        "<div class=stage><div id=turned style='transform: rotateY(60deg)'>
+        <div id=inner style='width: 50px'></div></div></div>",
+    );
+    // The left side comes nearer by sin(60deg) * 50, the right side goes as far away
+    let depth = 60f64.to_radians().sin() * 50.0;
+    let (near, far) = (200.0 / (200.0 - depth), 200.0 / (200.0 + depth));
+    let expected = [
+        50.0 - 25.0 * near,
+        50.0 - 50.0 * near,
+        25.0 * (near + far),
+        100.0 * near,
+    ];
+    for (found, expected) in rect(&page, "#turned").into_iter().zip(expected) {
+        assert!((found - expected).abs() < 0.03, "{found} {expected}");
+    }
+
+    // Its middle is where the axis is
+    let [x, .., width, _] = rect(&page, "#inner");
+    assert!((x + width - 50.0).abs() < 0.02, "{x} {width}");
+    assert_eq!(hit(&page, 49.0, 50.0), "inner");
+    assert_eq!(hit(&page, 51.0, 50.0), "turned");
+    // Above the box without the perspective, and below the corner on the other side
+    assert_eq!(hit(&page, 19.0, 0.0), "inner");
+    assert_ne!(hit(&page, 69.0, 95.0), "turned");
+}

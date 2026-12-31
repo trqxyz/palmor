@@ -109,8 +109,18 @@ impl BlitzDomPainter<'_, '_> {
             }
             let ink = self.subtree_ink_bounds(child, budget)?;
             let offset = Vec2::new(f64::from(offset.x), f64::from(offset.y)) * scale;
-            let transform = self.node_transform(child, Affine::translate(offset));
-            bounds = bounds.union(transform.transform_rect_bbox(ink));
+            let ink = match child.projection() {
+                Some(projection) => {
+                    let location = child.final_layout().location;
+                    let location = Vec2::new(f64::from(location.x), f64::from(location.y));
+                    projection.bounding_box(ink)? + offset + location * scale
+                }
+                None => {
+                    let transform = self.node_transform(child, Affine::translate(offset));
+                    transform.transform_rect_bbox(ink)
+                }
+            };
+            bounds = bounds.union(ink);
             Some(())
         };
         if let Some(children) = &*node.paint_children.borrow() {

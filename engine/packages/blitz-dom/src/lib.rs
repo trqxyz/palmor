@@ -72,6 +72,7 @@ mod image_cache;
 mod layout;
 mod media;
 mod mutator;
+mod projection;
 mod query_selector;
 mod resolve;
 /// Computation of resolved CSS property values (`getComputedStyle()`)
@@ -99,6 +100,7 @@ mod url;
 pub use basic_shape::basic_shape_to_path;
 pub use cssom::{CssRuleInfo, CssomError};
 pub use layout::table::TableContext;
+pub use projection::Projection;
 pub use resolved_style::{
     css_property_is_supported, parse_css_color, parse_transform_matrix,
     resolved_style_property_names,

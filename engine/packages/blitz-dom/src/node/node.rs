@@ -1,7 +1,7 @@
 use super::SpecialElementData;
-use crate::Document;
 use crate::layout::damage::ALL_DAMAGE;
 use crate::layout::paint_tree::{HoistedPaintChild, StackingContext};
+use crate::{Document, Projection};
 use bitflags::bitflags;
 use blitz_traits::events::{
     BlitzPointerEvent, BlitzPointerId, BlitzScrollEvent, DomEventData, HitResult,
@@ -588,6 +588,22 @@ impl Node {
             (_, None) => *slot = None,
         }
         transform
+    }
+
+    /// The exact counterpart of the transform of the node, in device pixels, when a perspective
+    /// makes it more than an affine transform.
+    pub fn projection(&self) -> Option<&Projection> {
+        self.tree().projections.get(&self.id)
+    }
+
+    /// The box around `rect` after the transform of the node
+    pub(crate) fn transformed_bbox(&self, rect: KurboRect) -> KurboRect {
+        self.projection()
+            .and_then(|projection| projection.bounding_box(rect))
+            .unwrap_or_else(|| match self.transform().as_deref() {
+                Some(transform) => transform.transform_rect_bbox(rect),
+                None => rect,
+            })
     }
 
     pub fn pe_by_index(&self, index: usize) -> Option<NodeId> {
@@ -1934,7 +1950,11 @@ impl Node {
         let mut local_y = y - self.final_layout().location.y;
 
         if let Some(t) = self.transform().as_deref() {
-            let p = t.inverse() * kurbo::Point::new(local_x as f64 * scale, local_y as f64 * scale);
+            let p = kurbo::Point::new(local_x as f64 * scale, local_y as f64 * scale);
+            let p = match self.projection() {
+                Some(projection) => projection.inverse()?.apply(p)?,
+                None => t.inverse() * p,
+            };
             // A non-invertible transform hides the entire subtree from hit testing.
             if !p.is_finite() {
                 return None;

@@ -14,7 +14,7 @@ pub(crate) mod text_input;
 
 use self::backdrop_filter::BackdropPass;
 use blitz_dom::CopyStyleGetters;
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -26,6 +26,7 @@ use crate::debug_overlay::render_debug_overlay;
 use crate::filters::convert_filters;
 use crate::kurbo_css::NonUniformRoundedRectRadii;
 use crate::layers::LayerManager;
+use crate::perspective::Perspective;
 use crate::sizing::compute_object_fit;
 use crate::text::{DrawTextContext, TextPaintOptions, inline_opacity};
 use anyrender::{AntiAliasing, PaintScene, Scene};
@@ -33,7 +34,7 @@ use blitz_dom::node::{
     ListItemLayout, ListItemLayoutPosition, Marker, NodeData, RasterImageData, TextInputData,
     TextLayout, TextNodeData, TextOverflowCut,
 };
-use blitz_dom::{BaseDocument, ElementData, Node, NodeId, local_name};
+use blitz_dom::{BaseDocument, ElementData, Node, NodeId, Projection, local_name};
 use blitz_traits::devtools::DevtoolSettings;
 use blitz_traits::events::Point as BlitzPoint;
 use parley::PositionedLayoutItem;
@@ -133,6 +134,8 @@ pub struct BlitzDomPainter<'dom, 'a> {
     #[cfg(feature = "scrollbars")]
     pub(crate) scrollbar_drag_target: Option<blitz_dom::node::ScrollbarRef>,
     pub(crate) layer_manager: LayerManager,
+    /// See [`Perspective`]
+    projection: Cell<Option<Projection>>,
     /// What is painted again below elements with a `backdrop-filter`
     backdrop_pass: BackdropPass,
     /// Reusable scratch allocations shared by all text layouts painted for this document.
@@ -201,6 +204,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             #[cfg(feature = "scrollbars")]
             scrollbar_drag_target: dom.scrollbar_drag_target(),
             layer_manager,
+            projection: Cell::new(None),
             backdrop_pass: BackdropPass::default(),
             draw_text_context: RefCell::new(DrawTextContext::default()),
             selection_ranges,
@@ -585,6 +589,55 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         parent_style_transform: Affine,
         clip_rect: Rect,
     ) {
+        let node = &self.dom.as_ref().tree()[node_id];
+        let Some(projection) = node.projection() else {
+            self.render_flat_element(scene, node_id, parent_style_transform, clip_rect);
+            return;
+        };
+
+        // The affine transforms put the box and its content somewhere. What brings it from there
+        // to where it is seen applies to the content too.
+        let outer = self.projection.get();
+        let location = node.final_layout().location;
+        let location = Vec2::new(location.x as f64, location.y as f64) * self.scale;
+        let center = {
+            let size = node.final_layout().size;
+            (Vec2::new(size.width as f64, size.height as f64) * (self.scale / 2.0)).to_point()
+        };
+        let placed = self.node_transform(node, parent_style_transform);
+        let is_line = placed.determinant().abs() < 1e-12;
+        if is_line || !placed.is_finite() {
+            return;
+        }
+        let parent = parent_style_transform * Affine::translate(location);
+        let exact = Projection::from(parent) * *projection;
+        let exact = outer.map_or(exact, |outer| outer * exact).facing(center);
+        self.projection
+            .set(Some(exact * Projection::from(placed.inverse())));
+
+        // What is outside of the window before the projection can be inside of it
+        let everywhere = Rect::new(-1e9, -1e9, 1e9, 1e9);
+        if outer.is_some() {
+            self.render_flat_element(scene, node_id, parent_style_transform, everywhere);
+        } else {
+            let mut seen = Perspective {
+                scene: Scene::new(),
+                projection: &self.projection,
+                viewport: self.viewport_rect(),
+            };
+            self.render_flat_element(&mut seen, node_id, parent_style_transform, everywhere);
+            scene.append_scene(seen.scene, Affine::IDENTITY);
+        }
+        self.projection.set(outer);
+    }
+
+    fn render_flat_element(
+        &self,
+        scene: &mut impl PaintScene,
+        node_id: NodeId,
+        parent_style_transform: Affine,
+        clip_rect: Rect,
+    ) {
         if self.backdrop_pass.stops_at(node_id) {
             return;
         }
@@ -748,7 +801,11 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                 .union(ink_bounds)
                 .inflate(1.5 * pixel, 1.5 * pixel);
         } else if unclipped && cx.transform.determinant().abs() > f64::EPSILON {
-            let viewport = self.viewport_rect();
+            let mut viewport = self.viewport_rect();
+            if self.projection.get().is_some() {
+                // It can end up in the window from far outside
+                viewport = viewport.inflate(viewport.width(), viewport.height());
+            }
             content_bounds =
                 content_bounds.union(cx.transform.inverse().transform_rect_bbox(viewport));
         }

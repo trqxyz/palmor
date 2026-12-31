@@ -4,15 +4,16 @@
 //! Painting and hit testing work with one 2D affine transform per node, relative to the box that
 //! contains it. This computes the full matrices, projects each box onto the screen and gives its
 //! plane the affine transform that does the same. Without a perspective that is exact. With one
-//! the shape of the box is a trapezoid, and the affine transform is right around its center.
+//! the shape of the box is a trapezoid, and the affine transform is only right around its center:
+//! such a box also has a [`Projection`].
 //!
 //! <https://drafts.csswg.org/css-transforms-2/>
 
-use crate::BaseDocument;
 use crate::node::{Node, NodeFlags};
 use crate::stylo_to_kurbo::{css_transform_reference_box, resolve_transform_origin};
+use crate::{BaseDocument, Projection};
 use blitz_traits::node_id::NodeId;
-use kurbo::{Affine, Point, Vec2};
+use kurbo::{Affine, Point, Rect, Vec2};
 use style::computed_values::mix_blend_mode::T as MixBlendMode;
 use style::properties::ComputedValues;
 use style::values::computed::basic_shape::ClipPath;
@@ -30,7 +31,9 @@ type Matrix = euclid::default::Transform3D<f64>;
 pub(crate) struct Space {
     /// From the box to the plane on which the whole space is shown, relative to its root
     to_screen: Matrix,
-    /// The same for the plane of the box. Always has an inverse.
+    /// The same for the plane of the box, exactly and as an affine transform. Both have an
+    /// inverse, even when the box is seen from the side.
+    projection: Projection,
     plane: Affine,
     /// How near the center of the box is to the viewer
     depth: f64,
@@ -146,28 +149,11 @@ fn perspective_matrix(node: &Node, style: &ComputedValues, position: Vec2) -> Op
     )
 }
 
-/// The affine transform that is the same as `matrix` for the points of the plane around `center`.
-/// `None` when the center is behind the viewer.
-fn project(m: &Matrix, center: Point) -> Option<Affine> {
-    let Point { x, y } = center;
-    let w = m.m14 * x + m.m24 * y + m.m44;
-    if w <= 1e-6 {
-        return None;
-    }
-    let to_x = (m.m11 * x + m.m21 * y + m.m41) / w;
-    let to_y = (m.m12 * x + m.m22 * y + m.m42) / w;
-    let a = (m.m11 - to_x * m.m14) / w;
-    let b = (m.m12 - to_y * m.m14) / w;
-    let c = (m.m21 - to_x * m.m24) / w;
-    let d = (m.m22 - to_y * m.m24) / w;
-    Some(Affine::new([
-        a,
-        b,
-        c,
-        d,
-        to_x - a * x - c * y,
-        to_y - b * x - d * y,
-    ]))
+/// What the matrix does to the points of the box
+fn on_plane(m: &Matrix) -> Projection {
+    Projection([
+        m.m11, m.m21, m.m41, m.m12, m.m22, m.m42, m.m14, m.m24, m.m44,
+    ])
 }
 
 /// Whether the back of the plane is turned to the viewer
@@ -179,6 +165,14 @@ fn shows_back(m: &Matrix) -> bool {
     cofactor * m.determinant() < 0.0
 }
 
+struct In3d {
+    transform: Affine,
+    /// Where `transform` is not exact
+    projection: Option<Projection>,
+    space: Option<Space>,
+    is_hidden: bool,
+}
+
 impl BaseDocument {
     /// The transform of a box in CSS pixels, when its own properties or the box that contains it
     /// need the third dimension. The outer `None` leaves it to the 2D code.
@@ -188,29 +182,38 @@ impl BaseDocument {
         offset: Option<Affine>,
     ) -> Option<Option<Affine>> {
         let found = self.compute_transform_3d(node_id, offset);
-        let is_hidden = found.as_ref().is_some_and(|(_, _, is_hidden)| *is_hidden);
+        let is_hidden = found.as_ref().is_some_and(|found| found.is_hidden);
         self.nodes[node_id]
             .flags
             .set(NodeFlags::IS_TURNED_AWAY, is_hidden);
-        let (transform, space, _) = match found {
-            Some(found) => found,
-            None => {
-                self.spaces.remove(&node_id);
-                return None;
+        let Some(In3d {
+            transform,
+            projection,
+            space,
+            ..
+        }) = found
+        else {
+            self.spaces.remove(&node_id);
+            self.nodes.projections.remove(&node_id);
+            return None;
+        };
+        match projection {
+            Some(projection) => {
+                let scale = self.viewport.scale_f64();
+                let projections = &mut self.nodes.projections;
+                projections.insert(node_id, projection.scaled(scale))
             }
+            None => self.nodes.projections.remove(&node_id),
         };
         match space {
             Some(space) => self.spaces.insert(node_id, space),
             None => self.spaces.remove(&node_id),
         };
-        Some((transform != Affine::IDENTITY).then_some(transform))
+        let is_needed = transform != Affine::IDENTITY || projection.is_some();
+        Some(is_needed.then_some(transform))
     }
 
-    fn compute_transform_3d(
-        &self,
-        node_id: NodeId,
-        offset: Option<Affine>,
-    ) -> Option<(Affine, Option<Space>, bool)> {
+    fn compute_transform_3d(&self, node_id: NodeId, offset: Option<Affine>) -> Option<In3d> {
         let node = &self.nodes[node_id];
         let style = node.primary_styles()?;
 
@@ -268,7 +271,8 @@ impl BaseDocument {
 
         let size = node.final_layout().size;
         let center = Point::new(f64::from(size.width) / 2.0, f64::from(size.height) / 2.0);
-        let plane = project(&matrix, center);
+        let mut projection = on_plane(&matrix);
+        let plane = projection.affine_at(center);
         let is_hidden = plane.is_none()
             // The children of a shared space are turned on their own
             || !is_shared
@@ -285,21 +289,32 @@ impl BaseDocument {
                 if plane.determinant().abs() < 1e-9 {
                     plane = Affine::new([a, b + 1e-4, c - 1e-4, d, e, f]);
                 }
+                projection = plane.into();
             }
             let w = matrix.m14 * center.x + matrix.m24 * center.y + matrix.m44;
             let z = matrix.m13 * center.x + matrix.m23 * center.y + matrix.m43;
             Space {
                 to_screen: matrix,
+                projection,
                 plane,
                 depth: z / w.max(1e-6),
                 is_shared,
             }
         });
-        let transform = match parent_space {
-            Some(parent) => Affine::translate(-position) * parent.plane.inverse() * plane,
-            None => plane,
-        };
-        Some((transform, space, is_hidden))
+        let mut transform = plane;
+        if let Some(parent) = parent_space {
+            let to_parent = Affine::translate(-position);
+            transform = to_parent * parent.plane.inverse() * plane;
+            let from_screen = parent.projection.inverse()?;
+            projection = (Projection::from(to_parent) * from_screen * projection).facing(center);
+        }
+        let bounds = Rect::from_origin_size((0.0, 0.0), (size.width as f64, size.height as f64));
+        Some(In3d {
+            transform,
+            projection: (projection.distance_to(transform, bounds) > 0.01).then_some(projection),
+            space,
+            is_hidden,
+        })
     }
 
     /// Whether the transforms of the children depend on this box

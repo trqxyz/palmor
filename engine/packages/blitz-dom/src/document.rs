@@ -1,4 +1,5 @@
 use crate::NodeTree;
+use crate::Projection;
 use crate::events::{DragMode, EventQueue, ImeComposition, WheelGesture, handle_dom_event};
 use crate::image_cache::ImageCache;
 use crate::layout::construct::ConstructionTask;
@@ -3880,9 +3881,51 @@ impl BaseDocument {
             (pos.x as f64, pos.y as f64),
             (size.width as f64, size.height as f64),
         );
-        Some(BoundingRect::from_rect(
-            self.client_transform(node).transform_rect_bbox(rect),
-        ))
+        let exact = self
+            .client_projection(node)
+            .and_then(|p| p.bounding_box(rect));
+        Some(BoundingRect::from_rect(exact.unwrap_or_else(|| {
+            self.client_transform(node).transform_rect_bbox(rect)
+        })))
+    }
+
+    /// [`Self::client_transform`] when there is a perspective in it
+    fn client_projection(&self, node: &Node) -> Option<Projection> {
+        if self.nodes.projections.is_empty() {
+            return None;
+        }
+        let scale = self.viewport.scale_f64();
+        let mut mapping = Projection::from(kurbo::Affine::IDENTITY);
+        let mut has_perspective = false;
+        let mut current = Some(node.id);
+        while let Some(id) = current {
+            let node = &self.nodes[id];
+            let projection = node.projection().map(|projection| {
+                has_perspective = true;
+                projection.scaled(1.0 / scale)
+            });
+            let affine = node.transform().as_deref().map(|local| {
+                let scaled = kurbo::Affine::scale(1.0 / scale) * *local;
+                (scaled * kurbo::Affine::scale(scale)).into()
+            });
+            if let Some(local) = projection.or(affine) {
+                let (origin, _) = self.physical_unrounded_geometry(id);
+                let origin = kurbo::Vec2::new(origin.x as f64, origin.y as f64);
+                mapping = Projection::from(kurbo::Affine::translate(origin))
+                    * local
+                    * kurbo::Affine::translate(-origin).into()
+                    * mapping;
+            }
+            current = node.containing_block();
+        }
+        let scroll = self.client_scroll_offset(node);
+        let (origin, layout) = self.physical_unrounded_geometry(node.id);
+        let center = kurbo::Point::new(
+            f64::from(origin.x + layout.size.width / 2.0),
+            f64::from(origin.y + layout.size.height / 2.0),
+        );
+        let to_client = Projection::from(kurbo::Affine::translate((-scroll.x, -scroll.y)));
+        has_perspective.then(|| (to_client * mapping).facing(center))
     }
 
     /// Map untransformed document coordinates to viewport CSS pixels.

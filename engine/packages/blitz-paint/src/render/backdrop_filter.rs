@@ -139,12 +139,15 @@ impl BlitzDomPainter<'_, '_> {
                     None,
                     |scene| {
                         self.backdrop_pass.pass.set(pass);
+                        // The backdrop is on the screen already
+                        let projection = self.projection.take();
                         match root {
                             Some((id, parent_transform)) => {
                                 self.render_element(scene, id, parent_transform, pass.clip_rect);
                             }
                             None => self.paint_scene(scene),
                         }
+                        self.projection.set(projection);
                         self.backdrop_pass.pass.set(outer);
                     },
                 );
