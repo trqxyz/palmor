@@ -202,7 +202,8 @@ fn files_programs_and_network_need_permission() {
     let dir = std::env::temp_dir().join(format!("palmor-app-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.txt"), "привет").unwrap();
-    let path = dir.to_str().unwrap();
+    // Windows takes both kinds of slashes
+    let path = dir.to_str().unwrap().replace('\\', "/");
     let html = "<script type=module>import * as palmor from 'palmor'; Object.assign(globalThis, palmor)</script>";
 
     let mut closed = Page::new(app(html));
@@ -377,4 +378,40 @@ fn a_list_made_in_rust_keeps_only_the_rows_in_view() {
         p.0.doc.eval(state).unwrap(),
         json!([[82, 99, true], 2000, 1800])
     );
+}
+
+#[test]
+fn reads_its_own_files_without_permission() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/assets");
+    let assets = palmor::Assets::folder(dir);
+    let mut page = Page::new(App::new("files").assets(assets).html("<p>"));
+    let code = "(await fetch('words.json').then((r) => r.json())).hello";
+    assert_eq!(page.result(code), json!([true, "привет"]));
+    assert_eq!(page.result("(await fetch('no.json')).ok")[0], false);
+}
+
+#[cfg(feature = "media")]
+#[test]
+fn plays_a_film() {
+    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../palmor-media/tests/data");
+    let html = "<div id=box></div><script>window.log = []</script>";
+    let mut page = Page::new(
+        App::new("film")
+            .assets(palmor::Assets::folder(dir))
+            .html(html),
+    );
+    // Elements from a template play too
+    let code = "new Promise((done) => { box.innerHTML = '<video id=v autoplay muted src=film.mp4></video>'; const v = box.firstChild; for (const e of ['loadedmetadata', 'play', 'playing', 'pause', 'ended', 'error']) v.addEventListener(e, () => { log.push(e); if (e === 'ended' || e === 'error') done([log, v.videoWidth, v.duration.toFixed(1), v.paused, v.offsetWidth]); }); v.playbackRate = 8; })";
+    assert_eq!(
+        page.result(code)[1],
+        json!([
+            ["loadedmetadata", "play", "playing", "pause", "ended"],
+            96,
+            "2.0",
+            true,
+            96
+        ])
+    );
+    let code = "new Promise((done) => { const a = new Audio('hevc.mp4'); a.play().catch((e) => done([e.name, a.error.code])); })";
+    assert_eq!(page.result(code)[1], json!(["NotSupportedError", 4]));
 }

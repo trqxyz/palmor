@@ -109,6 +109,11 @@ pub trait Host {
     fn open_external(&self, url: &str) {
         let _ = url;
     }
+    /// Whether sounds go to the sound card, and what another thread calls when a sound or film
+    /// needs the page. Call [`JsRuntime::media_changed`] then.
+    fn media_waker(&self) -> (bool, Box<dyn Fn() + Send + Sync>) {
+        (false, Box::new(|| {}))
+    }
     /// Called for every DOM event after the JS listeners ran
     fn after_event(
         &self,
@@ -209,6 +214,8 @@ pub(crate) struct Shared {
     pub removed: RefCell<Vec<NodeId>>,
     pub inserted: RefCell<Vec<NodeId>>,
     pub canvases: RefCell<crate::canvas::Canvases>,
+    #[cfg(feature = "media")]
+    pub media: RefCell<crate::media::Players>,
 }
 
 /// The functions that the prelude exports to Rust
@@ -413,6 +420,8 @@ impl JsRuntime {
             removed: RefCell::default(),
             inserted: RefCell::default(),
             canvases: RefCell::default(),
+            #[cfg(feature = "media")]
+            media: RefCell::default(),
         });
         runtime.set_loader(ModuleResolver(shared.clone()), ModuleLoader(shared.clone()));
         let context = Context::full(&runtime).expect("QuickJS context");
@@ -589,11 +598,35 @@ impl JsRuntime {
 
     /// Show what the page has drawn. Call after layout, before painting.
     pub fn show_canvases(&mut self) {
+        self.show_films();
         if !self.shared.canvases.borrow().is_empty() {
             self.call_entry("canvasFlush", ());
             let mut doc = self.shared.doc.borrow_mut();
             self.shared.canvases.borrow_mut().show(&mut doc);
         }
+    }
+
+    /// New pictures of films, and ends
+    #[cfg(feature = "media")]
+    pub fn media_changed(&mut self) {
+        let changed = self.shared.media.borrow().changed();
+        for (id, ended) in changed {
+            let id = crate::natives::Id(id);
+            self.call_entry("mediaChanged", rquickjs::convert::List((id, ended)));
+        }
+        self.shared.doc.borrow().shell_provider.request_redraw();
+    }
+
+    fn show_films(&mut self) {
+        let found = self.shared.doc.borrow_mut().take_new_media();
+        for id in found {
+            self.call_entry("mediaFound", crate::natives::Id(id));
+        }
+        #[cfg(feature = "media")]
+        self.shared
+            .media
+            .borrow_mut()
+            .show(&mut self.shared.doc.borrow_mut());
     }
 
     /// Deliver resize and intersection observations. Call after layout.

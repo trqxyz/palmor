@@ -542,7 +542,7 @@ n.install({
         for (const id of inserted) if (n.connected(id)) parsed(wrap(n.parent(id)), [id]);
     },
     navigate,
-    timer: fireTimer, frame: runFrame, canvasFlush: () => n.canvasFlush(), afterLayout, resized, settle, receive, checkMedia,
+    timer: fireTimer, frame: runFrame, canvasFlush: () => n.canvasFlush(), mediaChanged, mediaFound, afterLayout, resized, settle, receive, checkMedia,
     fail(what, error) { reportError(error); },
     namedGlobals() { for (const id of n.queryAll(document.$, "[id]")) { const k = n.attr(id, "id"); if (k && !(k in g)) Object.defineProperty(g, k, { get: () => document.getElementById(k), set(v) { Object.defineProperty(g, k, { value: v, writable: true, configurable: true, enumerable: true }); }, configurable: true }); } },
 });

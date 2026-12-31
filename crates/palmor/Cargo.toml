@@ -16,6 +16,9 @@ cpu = ["dep:anyrender_vello_cpu"]
 gpu = ["dep:anyrender_vello_gpu"]
 # Screen readers
 accessibility = ["blitz-shell/accessibility"]
+# Play `<audio>` and `<video>`: MP3, AAC, FLAC, Vorbis, WAV, and H.264 in MP4.
+# Linux needs the ALSA library (`libasound2-dev` or `alsa-lib`) to build it.
+media = ["js", "palmor-js/media"]
 # HTTP(S) for `fetch`, images and styles from allowed origins
 http = ["dep:ureq"]
 # Run an app without a window

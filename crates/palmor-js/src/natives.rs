@@ -471,6 +471,8 @@ pub(crate) fn table<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>) -> Result<Object<'
     styles(ctx, shared, &t)?;
     platform(ctx, shared, &t)?;
     crate::canvas::table(ctx, shared, &t)?;
+    #[cfg(feature = "media")]
+    crate::media::table(ctx, shared, &t)?;
     Ok(t)
 }
 

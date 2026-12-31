@@ -41,8 +41,8 @@ jobs:
             ~/.cargo/registry/cache
             target
           key: ${{ matrix.os }}-${{ env.RUST }}-${{ hashFiles('**/Cargo.lock', '**/Cargo.toml') }}
-      - run: cargo test --workspace --exclude wlprobe --features palmor/testing --locked --no-fail-fast
-      - run: cargo clippy --workspace --exclude wlprobe --all-targets --features palmor/testing --locked -- -D warnings
+      - run: cargo test --workspace --exclude wlprobe --features palmor/testing,palmor/media --locked --no-fail-fast
+      - run: cargo clippy --workspace --exclude wlprobe --all-targets --features palmor/testing,palmor/media --locked -- -D warnings
         if: always()
       - name: Open a window
         if: always()

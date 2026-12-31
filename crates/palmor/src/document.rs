@@ -171,13 +171,19 @@ impl PalmorDocument {
                 Message::Emit(name, payload) => self.js.receive(&name, &payload),
                 #[cfg(not(feature = "js"))]
                 Message::Emit(..) => {}
+                #[cfg(feature = "media")]
+                Message::Media(page) => {
+                    if page == self.core.page.get() {
+                        self.js.media_changed();
+                    }
+                }
                 #[cfg(feature = "js")]
                 Message::Settle { page, call, result } => {
                     if page == self.core.page.get() {
                         self.js.settle(call, result);
                     }
                 }
-                #[cfg(all(feature = "js", feature = "http"))]
+                #[cfg(feature = "js")]
                 Message::Fetched { page, call, result } => {
                     if page == self.core.page.get() {
                         self.js.settle_fetch(call, result);

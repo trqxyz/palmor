@@ -27,7 +27,7 @@ runs:
         sudo apt-get install -y --no-install-recommends $PACKAGES || { sudo apt-get update && sudo apt-get install -y --no-install-recommends $PACKAGES; }
       env:
         COMPONENTS: ${{ inputs.components }}
-        PACKAGES: libfontconfig-dev libxkbcommon-dev libwayland-dev fonts-noto-core fonts-liberation
+        PACKAGES: libfontconfig-dev libxkbcommon-dev libwayland-dev libasound2-dev fonts-noto-core fonts-liberation
     - id: key
       shell: bash
       run: |

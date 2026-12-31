@@ -363,8 +363,66 @@ tag("HTMLCanvasElement", "canvas", {
 });
 Object.defineProperties(g.HTMLCanvasElement.prototype, { width: canvasSize("width", 300), height: canvasSize("height", 150) });
 tag("HTMLIFrameElement", "iframe", { get contentWindow() { return null; }, get contentDocument() { return null; } }, { str: ["name", "srcdoc", "allow"] }); mixin(g.HTMLIFrameElement, srcAttr);
-const HTMLMediaElement = tag("HTMLMediaElement", "", { play() { return Promise.reject(new DOMException("Media playback is not supported", "NotSupportedError")); }, pause() {}, load() {}, canPlayType() { return ""; }, get paused() { return true; }, get duration() { return NaN; }, get currentTime() { return 0; }, set currentTime(_) {} }, { bool: ["autoplay", "loop", "controls"] });
-g.HTMLVideoElement = TAGS.video = class HTMLVideoElement extends HTMLMediaElement {}; g.HTMLAudioElement = TAGS.audio = class HTMLAudioElement extends HTMLMediaElement {}; mixin(HTMLMediaElement, srcAttr);
+// ---- Sound and video. Rust plays (the `media` feature), this keeps the state ----
+class MediaError { constructor(code, message) { this.code = code; this.message = message; } }
+Object.assign(MediaError, { MEDIA_ERR_ABORTED: 1, MEDIA_ERR_NETWORK: 2, MEDIA_ERR_DECODE: 3, MEDIA_ERR_SRC_NOT_SUPPORTED: 4 }); g.MediaError = MediaError;
+class TimeRanges { constructor(end) { this.$end = end; } get length() { return this.$end > 0 ? 1 : 0; } start() { return 0; } end() { return this.$end; } }
+const PLAYS = /^(audio\/(mpeg|mp3|mp4|x-m4a|aac|flac|x-flac|ogg|wav|wave|x-wav|webm)|video\/mp4)\b/i;
+// The state of an element that has asked for a file
+const media = (el) => el.$media ??= { load: 0, state: 0, network: 0, error: null, paused: true, volume: 1, muted: null, rate: 1, seeking: false, waiting: [], timer: 0, info: null };
+const mediaEvent = (el, ...names) => { for (const name of names) el.dispatchEvent(new Event(name)); };
+const loadMedia = (el) => {
+    const m = media(el), load = ++m.load;
+    n.mediaClose?.(el.$); clearInterval(m.timer); m.state = 0; m.error = null; m.info = null; m.last = 0;
+    const all = [el.getAttribute("src"), ...el.querySelectorAll("source").filter((s) => !s.type || PLAYS.test(s.type)).map((s) => s.getAttribute("src"))].filter(Boolean);
+    const fail = (code, message) => { m.network = 3; m.error = new MediaError(code, message); m.paused = true; const w = m.waiting; m.waiting = []; for (const [, no] of w) no(new DOMException(message, "NotSupportedError")); mediaEvent(el, "error"); console.warn(`<${el.localName}>: ${message}`); };
+    if (!all.length) { m.network = 0; return; }
+    m.network = 2; m.src = new URL(all[0], location.href).href; setTimeout(() => mediaEvent(el, "loadstart"), 0);
+    if (!n.mediaOpen) { setTimeout(() => load === m.load && fail(4, "this app is built without the `media` feature of palmor"), 0); return; }
+    fetch(m.src).then((r) => { if (!r.ok) throw new Error(`${r.status} ${r.statusText}`); return r.arrayBuffer(); }).then((data) => {
+        if (load !== m.load) return;
+        const wrong = n.mediaOpen(el.$, data); if (wrong) return fail(4, wrong);
+        m.info = n.mediaInfo(el.$); m.state = 4; m.network = 1; applyMedia(el);
+        mediaEvent(el, "durationchange", "loadedmetadata", "loadeddata", "canplay", "canplaythrough");
+        if (load === m.load && (!m.paused || el.autoplay)) startMedia(el);
+    }, (e) => load === m.load && fail(2, String(e.message ?? e)));
+};
+const applyMedia = (el) => { const m = media(el); if (!m.info) return; n.mediaSet(el.$, "volume", el.muted ? 0 : m.volume); n.mediaSet(el.$, "loop", el.loop ? 1 : 0); if (m.rate !== 1) n.mediaSet(el.$, "rate", m.rate); if (m.start) { n.mediaSet(el.$, "seek", m.start); m.start = 0; } };
+const startMedia = (el) => {
+    const m = media(el); if (m.paused) { m.paused = false; mediaEvent(el, "play"); }
+    applyMedia(el); n.mediaSet(el.$, "play", 0); mediaEvent(el, "playing"); clearInterval(m.timer);
+    m.timer = setInterval(() => { const now = el.currentTime; if (now < m.last && el.loop) mediaEvent(el, "seeking", "seeked"); m.last = now; mediaEvent(el, "timeupdate"); }, 250);
+    const w = m.waiting; m.waiting = []; for (const [ok] of w) ok();
+};
+const mediaChanged = ([id, ended]) => {
+    const el = wrap(id), m = el?.$media; if (!m) return;
+    if (ended && !m.paused) { m.paused = true; clearInterval(m.timer); mediaEvent(el, "timeupdate", "pause", "ended"); }
+};
+const mediaFound = (id) => { const el = wrap(id); if (el instanceof HTMLMediaElement && !el.$media?.load && (el.hasAttribute("src") || el.querySelector("source"))) loadMedia(el); };
+const HTMLMediaElement = tag("HTMLMediaElement", "", {
+    load() { loadMedia(this); }, canPlayType(type) { return n.mediaOpen && PLAYS.test(type) && !/codecs="?(?!avc1|mp4a|mp3|flac|vorbis|1)/i.test(type) ? (/codecs/.test(type) ? "probably" : "maybe") : ""; },
+    play() {
+        const m = media(this); if (!m.load) loadMedia(this);
+        if (m.error) return Promise.reject(new DOMException(m.error.message, "NotSupportedError"));
+        if (m.info) { startMedia(this); return Promise.resolve(); }
+        if (m.paused) { m.paused = false; mediaEvent(this, "play"); }
+        return new Promise((ok, no) => m.waiting.push([ok, no]));
+    },
+    pause() { const m = media(this); if (m.paused) return; m.paused = true; clearInterval(m.timer); n.mediaSet?.(this.$, "pause", 0); const w = m.waiting; m.waiting = []; for (const [, no] of w) no(new DOMException("The play() request was interrupted by a call to pause().", "AbortError")); mediaEvent(this, "timeupdate", "pause"); },
+    get paused() { return this.$media?.paused ?? true; }, get ended() { return !!n.mediaInfo?.(this.$)?.[4]; }, get error() { return this.$media?.error ?? null; }, get seeking() { return false; },
+    get duration() { return this.$media?.info?.[1] ?? NaN; }, get currentTime() { return n.mediaInfo?.(this.$)?.[0] ?? this.$media?.start ?? 0; },
+    set currentTime(v) { v = +v; if (!Number.isFinite(v)) throw new TypeError("The provided double value is non-finite."); const m = media(this); if (!m.info) { m.start = v; return; } n.mediaSet(this.$, "seek", v); m.last = v; mediaEvent(this, "seeking"); setTimeout(() => mediaEvent(this, "timeupdate", "seeked"), 0); },
+    get volume() { return this.$media?.volume ?? 1; }, set volume(v) { v = +v; if (!(v >= 0 && v <= 1)) throw new DOMException(`The volume provided (${v}) is outside the range [0, 1].`, "IndexSizeError"); media(this).volume = v; applyMedia(this); mediaEvent(this, "volumechange"); },
+    get muted() { return this.$media?.muted ?? this.hasAttribute("muted"); }, set muted(v) { media(this).muted = !!v; applyMedia(this); mediaEvent(this, "volumechange"); },
+    get playbackRate() { return this.$media?.rate ?? 1; }, set playbackRate(v) { media(this).rate = +v || 1; if (this.$media.info) n.mediaSet(this.$, "rate", this.$media.rate); mediaEvent(this, "ratechange"); },
+    get readyState() { return this.$media?.state ?? 0; }, get networkState() { return this.$media?.network ?? 0; }, get currentSrc() { return this.$media?.src ?? ""; },
+    get buffered() { return new TimeRanges(this.duration || 0); }, get seekable() { return new TimeRanges(this.duration || 0); }, get played() { return new TimeRanges(this.currentTime); },
+    setAttribute(name, value) { g.HTMLElement.prototype.setAttribute.call(this, name, value); if (/^src$/i.test(name)) loadMedia(this); else if (/^loop$/i.test(name)) applyMedia(this); },
+}, { bool: ["autoplay", "loop", "controls"], str: ["preload", "crossOrigin"] });
+Object.assign(HTMLMediaElement, { HAVE_NOTHING: 0, HAVE_METADATA: 1, HAVE_CURRENT_DATA: 2, HAVE_FUTURE_DATA: 3, HAVE_ENOUGH_DATA: 4 }); mixin(HTMLMediaElement, srcAttr);
+g.HTMLVideoElement = TAGS.video = class HTMLVideoElement extends HTMLMediaElement { get videoWidth() { return this.$media?.info?.[2] ?? 0; } get videoHeight() { return this.$media?.info?.[3] ?? 0; } get poster() { return this.getAttribute("poster") ?? ""; } set poster(v) { this.setAttribute("poster", v); } };
+g.HTMLAudioElement = TAGS.audio = class HTMLAudioElement extends HTMLMediaElement {}; mixin(g.HTMLVideoElement, mediaSize);
+g.Audio = function (src) { const a = document.createElement("audio"); a.preload = "auto"; if (src !== undefined) a.src = src; return a; }; g.Audio.prototype = g.HTMLAudioElement.prototype;
 tag("HTMLSourceElement", "source", null, { str: ["src", "srcset", "type", "media", "sizes"] }); tag("HTMLPictureElement", "picture");
 tag("HTMLTableElement", "table", { get rows() { return this.$rows ??= liveQuery(this, "tr"); }, get tBodies() { return this.children.filter((c) => c.localName === "tbody"); }, get tHead() { return this.children.find((c) => c.localName === "thead") ?? null; }, insertRow(i = -1) { const b = this.tBodies.at(-1) ?? this.appendChild(document.createElement("tbody")); return b.insertRow(i); } });
 tag("HTMLTableSectionElement", "tbody thead tfoot", { get rows() { return this.children; }, insertRow(i = -1) { return this.insertBefore(document.createElement("tr"), this.children[i] ?? null); }, deleteRow(i) { this.children.at(i)?.remove(); } });

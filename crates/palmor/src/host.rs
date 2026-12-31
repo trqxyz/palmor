@@ -135,6 +135,14 @@ fn builtin(
 }
 
 impl Host for AppHost {
+    #[cfg(feature = "media")]
+    fn media_waker(&self) -> (bool, Box<dyn Fn() + Send + Sync>) {
+        // Tests have no window, and should be silent
+        let audible = self.core.handle.0.proxy.get().is_some();
+        let (handle, page) = (self.core.handle.clone(), self.page);
+        (audible, Box::new(move || handle.send(Message::Media(page))))
+    }
+
     fn load_script(&self, url: &Url) -> Result<String, String> {
         let bytes = net::read_local(self.core.assets.as_ref(), url)?;
         String::from_utf8(bytes).map_err(|_| format!("{url} is not UTF-8 text"))
@@ -203,51 +211,15 @@ impl Host for AppHost {
         });
     }
 
-    #[cfg(feature = "http")]
     fn fetch(&self, call: u32, request: FetchRequest) -> Result<(), String> {
-        let handle = self.core.handle.clone();
-        let page = self.page;
         if !matches!(request.url.scheme(), "http" | "https") {
-            let result = self.fetch_local(&request.url);
-            handle.send(Message::Fetched { page, call, result });
+            let (page, result) = (self.page, self.fetch_local(&request.url));
+            let answer = Message::Fetched { page, call, result };
+            self.core.handle.send(answer);
             return Ok(());
         }
         self.core.permissions.check_url(&request.url)?;
-        self.core.pool.spawn(move || {
-            let mut http = net::http::agent().request_url(&request.method, &request.url);
-            for (name, value) in &request.headers {
-                http = http.set(name, value);
-            }
-            let sent = match request.body {
-                Some(body) => http.send_bytes(&body),
-                None => http.call(),
-            };
-            let result = match sent {
-                Ok(response) | Err(ureq::Error::Status(_, response)) => {
-                    let status = response.status();
-                    let names = response.headers_names();
-                    let headers = names
-                        .iter()
-                        .filter_map(|n| Some((n.clone(), response.header(n)?.to_string())))
-                        .collect();
-                    net::http::read(response).map(|body| palmor_js::FetchResponse {
-                        status,
-                        url: request.url.to_string(),
-                        headers,
-                        body,
-                    })
-                }
-                Err(error) => Err(error.to_string()),
-            };
-            handle.send(Message::Fetched { page, call, result });
-        });
-        Ok(())
-    }
-
-    #[cfg(not(feature = "http"))]
-    fn fetch(&self, _: u32, request: FetchRequest) -> Result<(), String> {
-        self.core.permissions.check_url(&request.url)?;
-        Err("network access needs the `http` feature of palmor".into())
+        self.fetch_http(call, request)
     }
 
     fn read_file(&self, path: &Path) -> Result<Vec<u8>, String> {
@@ -311,7 +283,6 @@ impl Host for AppHost {
 }
 
 impl AppHost {
-    #[cfg(feature = "http")]
     fn fetch_local(&self, url: &Url) -> Result<palmor_js::FetchResponse, String> {
         let body = net::read_local(self.core.assets.as_ref(), url)?;
         Ok(palmor_js::FetchResponse {
@@ -320,5 +291,47 @@ impl AppHost {
             headers: vec![],
             body,
         })
+    }
+}
+
+impl AppHost {
+    #[cfg(feature = "http")]
+    fn fetch_http(&self, call: u32, request: FetchRequest) -> Result<(), String> {
+        let handle = self.core.handle.clone();
+        let page = self.page;
+        self.core.pool.spawn(move || {
+            let mut http = net::http::agent().request_url(&request.method, &request.url);
+            for (name, value) in &request.headers {
+                http = http.set(name, value);
+            }
+            let sent = match request.body {
+                Some(body) => http.send_bytes(&body),
+                None => http.call(),
+            };
+            let result = match sent {
+                Ok(response) | Err(ureq::Error::Status(_, response)) => {
+                    let status = response.status();
+                    let names = response.headers_names();
+                    let headers = names
+                        .iter()
+                        .filter_map(|n| Some((n.clone(), response.header(n)?.to_string())))
+                        .collect();
+                    net::http::read(response).map(|body| palmor_js::FetchResponse {
+                        status,
+                        url: request.url.to_string(),
+                        headers,
+                        body,
+                    })
+                }
+                Err(error) => Err(error.to_string()),
+            };
+            handle.send(Message::Fetched { page, call, result });
+        });
+        Ok(())
+    }
+
+    #[cfg(not(feature = "http"))]
+    fn fetch_http(&self, _: u32, _: FetchRequest) -> Result<(), String> {
+        Err("network access needs the `http` feature of palmor".into())
     }
 }

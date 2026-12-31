@@ -7,6 +7,8 @@
 mod canvas;
 mod events;
 mod inner_text;
+#[cfg(feature = "media")]
+mod media;
 mod natives;
 mod runtime;
 mod value;

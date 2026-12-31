@@ -26,13 +26,15 @@ pub(crate) enum Message {
     Files(u32, blitz_dom::NodeId, Vec<std::path::PathBuf>),
     /// Another copy was started, with these arguments
     Opened(Vec<String>),
+    #[cfg(feature = "media")]
+    Media(u32),
     #[cfg(feature = "js")]
     Settle {
         page: u32,
         call: u32,
         result: Result<palmor_js::Reply, String>,
     },
-    #[cfg(all(feature = "js", feature = "http"))]
+    #[cfg(feature = "js")]
     Fetched {
         page: u32,
         call: u32,

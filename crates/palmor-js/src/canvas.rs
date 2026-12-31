@@ -110,7 +110,7 @@ impl Canvases {
             let pixels = entry.canvas.pixels().data_as_u8_slice().to_vec();
             let mut image = RasterImageData::new(width, height, Arc::new(pixels));
             image.premultiplied = true;
-            doc.set_canvas_image(*id, image);
+            doc.set_element_pixels(*id, image);
         }
     }
 
