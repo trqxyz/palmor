@@ -1459,6 +1459,20 @@ impl Node {
             if el.is_replaced() {
                 flags |= stylo_taffy::StyleFlags::IS_REPLACED;
             }
+            let prefers_natural_ratio = match &el.special_data {
+                SpecialElementData::Image(image) => match &**image {
+                    super::ImageData::Raster(_) => true,
+                    #[cfg(feature = "svg")]
+                    super::ImageData::Svg(svg) => svg.natural_aspect_ratio().is_some(),
+                    super::ImageData::None => false,
+                },
+                // The text is as big as it is
+                SpecialElementData::AltText => true,
+                _ => false,
+            };
+            if prefers_natural_ratio {
+                flags |= stylo_taffy::StyleFlags::PREFERS_NATURAL_RATIO;
+            }
             if el.name.local == local_name!("button") {
                 flags |= stylo_taffy::StyleFlags::IS_BUTTON;
             }

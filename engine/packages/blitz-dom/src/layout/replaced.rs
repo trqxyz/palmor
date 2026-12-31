@@ -346,8 +346,9 @@ pub fn compute_replaced_layout(
         Violation::None
     };
 
-    // Without an intrinsic aspect ratio, each axis is clamped independently
-    let Some(aspect_ratio) = aspect_ratio else {
+    // Without an aspect ratio, or if both sizes are set, each axis is clamped independently
+    let both_are_set = style_size.width.is_some() && style_size.height.is_some();
+    let Some(aspect_ratio) = aspect_ratio.filter(|_| !both_are_set) else {
         let size = size.maybe_clamp(min_size, max_size);
         return LayoutOutput::from_sizes(size + pb_sum, overflow_rect_for(size));
     };

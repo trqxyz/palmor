@@ -49,6 +49,9 @@ bitflags! {
         const IS_LEGEND = 1 << 8;
         /// Whether a block container keeps the floats and margins of its content inside
         const IS_FLOW_ROOT = 1 << 9;
+        /// Whether the `<ratio>` in `aspect-ratio: auto <ratio>` doesn't count, e.g. because a
+        /// picture has a ratio of its own
+        const PREFERS_NATURAL_RATIO = 1 << 10;
     }
 }
 
@@ -326,7 +329,11 @@ impl<T: Deref<Target = ComputedValues>> taffy::CoreStyle for TaffyStyloStyle<T> 
 
     #[inline]
     fn aspect_ratio(&self) -> Option<f32> {
-        let ratio = convert::aspect_ratio(self.style.get_position().aspect_ratio);
+        let ratio = self.style.get_position().aspect_ratio;
+        if ratio.auto && self.flags.contains(StyleFlags::PREFERS_NATURAL_RATIO) {
+            return None;
+        }
+        let ratio = convert::aspect_ratio(ratio);
         self.layout_wm().logical_aspect_ratio(ratio)
     }
 

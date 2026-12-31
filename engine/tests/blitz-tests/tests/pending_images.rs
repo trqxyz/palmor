@@ -110,3 +110,26 @@ fn stale_img_response_and_non_image_failure_do_not_corrupt_state() {
         .clear_attribute(shared, QualName::new(None, ns!(), local_name!("src")));
     assert!(!has_image_data(&doc, shared));
 }
+
+#[test]
+fn the_ratio_of_a_loaded_picture_replaces_that_of_its_attributes() {
+    let net = Arc::new(ManualNetProvider::default());
+    let mut doc = HtmlDocument::from_html(
+        "<!DOCTYPE html><img id=a width=400 height=200 src='https://example.test/a.png' \
+        style='width: 100px; height: auto'>",
+        DocumentConfig {
+            net_provider: Some(net.clone()),
+            ..Default::default()
+        },
+    );
+    let height = |doc: &HtmlDocument| {
+        let id = doc.query_selector("#a").unwrap().unwrap();
+        doc.get_client_bounding_rect(id).unwrap().height
+    };
+    doc.resolve_at_time_origin();
+    assert_eq!(height(&doc), 50.0);
+    let (url, handler) = net.take_all().pop().unwrap();
+    handler.bytes(url, Bytes::from_static(PNG_1X1));
+    doc.resolve_at_time_origin();
+    assert_eq!(height(&doc), 100.0);
+}

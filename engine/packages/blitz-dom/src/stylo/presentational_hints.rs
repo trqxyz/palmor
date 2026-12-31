@@ -476,6 +476,26 @@ fn compute_presentational_hints(node: &Node, elem: &ElementData) -> Presentation
             }
         }
 
+        // Until a picture is loaded, both together promise its ratio
+        // https://html.spec.whatwg.org/multipage/rendering.html#map-to-the-aspect-ratio-property
+        if is_width && (is_image_input || *tag == local_name!("img")) {
+            let height = elem.attr(local_name!("height"));
+            let numbers = height.and_then(|height| {
+                Some((
+                    value.trim().parse::<u32>().ok()?,
+                    height.trim().parse::<u32>().ok()?,
+                ))
+            });
+            if let Some((width, height)) =
+                numbers.filter(|&(width, height)| width != 0 && height != 0)
+            {
+                hints.extend(parse_declaration(
+                    "aspect-ratio",
+                    &format!("auto {width} / {height}"),
+                ));
+            }
+        }
+
         // hspace/vspace map to the horizontal and vertical margins as
         // dimension properties. This is a *smaller* set than the one that
         // takes width/height: `iframe` and `video` take width and height

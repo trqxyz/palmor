@@ -27,6 +27,7 @@ mod clipped_z_index;
 mod comment_layout;
 mod composition_events;
 mod container_queries;
+mod content_sizes;
 mod crowded_boxes;
 mod cursor_inheritance;
 mod custom_widget_layout;
