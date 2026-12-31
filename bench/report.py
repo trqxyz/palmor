@@ -383,7 +383,8 @@ def gallery_images():
 
 
 def compatibility():
-    pages = (load("visual.json") or []) + (load("visual-held-out.json") or [])
+    held_out = [{**p, "group": "heldout"} for p in load("visual-heldout.json") or []]
+    pages = (load("visual.json") or []) + held_out
     wpt, base = load("wpt.json"), load("wpt-baseline.json")
     counts = {}
     for p in pages:
