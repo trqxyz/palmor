@@ -357,7 +357,7 @@ pub struct BaseDocument {
 
     // Parley contexts
     /// A Parley font context
-    pub(crate) font_ctx: Arc<Mutex<parley::FontContext>>,
+    pub font_ctx: Arc<Mutex<parley::FontContext>>,
     #[cfg(feature = "parallel-construct")]
     /// Thread-and-document-local copies to the font context
     pub(crate) thread_font_contexts: ThreadLocal<RefCell<Box<FontContext>>>,
@@ -4093,6 +4093,29 @@ impl BaseDocument {
         {
             text_input.clamp_scroll_offset(content_box_width, content_box_height);
         }
+    }
+
+    /// Show these pixels in a `<canvas>`. Returns false if the node is not one.
+    pub fn set_canvas_image(&mut self, node_id: NodeId, image: RasterImageData) -> bool {
+        let Some(node) = self.nodes.get_mut(node_id) else {
+            return false;
+        };
+        let Some(element) = node.element_data_mut() else {
+            return false;
+        };
+        if element.name.local != local_name!("canvas") {
+            return false;
+        }
+        let old = element.raster_image_data().map(|i| (i.width, i.height));
+        let same_size = old == Some((image.width, image.height));
+        element.special_data = SpecialElementData::Image(Box::new(ImageData::Raster(image)));
+        if same_size {
+            node.insert_damage(style::selector_parser::RestyleDamage::REPAINT);
+        } else {
+            node.clear_layout_cache();
+            node.insert_damage(ALL_DAMAGE);
+        }
+        true
     }
 
     pub(crate) fn compute_has_canvas(&self) -> bool {

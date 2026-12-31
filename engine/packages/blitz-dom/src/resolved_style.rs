@@ -133,6 +133,22 @@ pub fn parse_transform_matrix(value: &str) -> Option<([f64; 16], bool)> {
     ))
 }
 
+/// Parse a CSS colour that does not depend on an element, as `fillStyle` of a canvas does:
+/// red, green, blue and alpha between 0 and 1.
+pub fn parse_css_color(value: &str) -> Option<[f32; 4]> {
+    use crate::util::ToColorColor as _;
+    use style::parser::Parse as _;
+    use style::values::specified::Color;
+    let url_data = UrlExtraData(ServoArc::new(Url::parse("about:blank").unwrap()));
+    let context = author_parser_context(&url_data, CssRuleType::Style, QuirksMode::NoQuirks);
+    let mut parser = Parser::new(value);
+    let color = parser.parse_entirely(|t| Color::parse(&context, t)).ok()?;
+    let color = color.to_computed_color(None).ok()?;
+    // `currentcolor` is black without an element
+    let color = color.resolve_to_absolute(&style::color::AbsoluteColor::BLACK);
+    Some(color.as_color_color().components)
+}
+
 /// The names of the properties exposed by the `CSSStyleDeclaration` returned
 /// from `getComputedStyle()` (its indexed properties): every enabled longhand,
 /// sorted alphabetically.

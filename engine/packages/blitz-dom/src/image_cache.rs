@@ -68,6 +68,7 @@ impl WeakImage {
                 width: *width,
                 height: *height,
                 data: data.upgrade()?,
+                premultiplied: false,
             }),
             #[cfg(feature = "svg")]
             Self::Svg {
