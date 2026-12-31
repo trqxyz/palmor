@@ -92,7 +92,7 @@ const AnimationEvent = eventClass("AnimationEvent", Event, { animationName: "", 
 const TransitionEvent = eventClass("TransitionEvent", Event, { propertyName: "", elapsedTime: 0, pseudoElement: "" });
 const SubmitEvent = eventClass("SubmitEvent", Event, { submitter: null });
 const ErrorEvent = eventClass("ErrorEvent", Event, { message: "", filename: "", lineno: 0, colno: 0, error: null });
-const MessageEvent = eventClass("MessageEvent", Event, { data: null, origin: "", source: null, ports: [] });
+const MessageEvent = eventClass("MessageEvent", Event, { data: null, origin: "", lastEventId: "", source: null, ports: [] });
 eventClass("PromiseRejectionEvent", Event, { promise: null, reason: undefined });
 eventClass("StorageEvent", Event, { key: null, oldValue: null, newValue: null, url: "", storageArea: null });
 eventClass("HashChangeEvent", Event, { oldURL: "", newURL: "" });

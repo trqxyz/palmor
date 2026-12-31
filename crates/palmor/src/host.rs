@@ -5,12 +5,18 @@ use crate::core::{Core, Message};
 use crate::cx::Dom;
 use crate::document::run_rules;
 use crate::net;
+#[cfg(feature = "http")]
+use crate::socket::Socket;
 use blitz_dom::{BaseDocument, NodeId};
 use blitz_traits::events::{DomEvent, EventState};
 use palmor_js::{Args, DomLink, FetchRequest, Host, LogLevel, WindowCommand};
+#[cfg(feature = "http")]
+use palmor_js::{Part, SocketCall};
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
+#[cfg(feature = "http")]
+use std::{collections::HashMap, io::Read, sync::Arc};
 use url::Url;
 
 pub(crate) struct AppHost {
@@ -18,6 +24,17 @@ pub(crate) struct AppHost {
     pub doc: Rc<RefCell<BaseDocument>>,
     pub lists: crate::list::Lists,
     pub page: u32,
+    #[cfg(feature = "http")]
+    pub network: RefCell<Network>,
+}
+
+/// What the page has open. It ends with the page.
+#[cfg(feature = "http")]
+#[derive(Default)]
+pub(crate) struct Network {
+    /// A body is read as long as its flag is wanted here
+    bodies: HashMap<u32, Arc<()>>,
+    sockets: HashMap<u32, Socket>,
 }
 
 impl From<Reply> for palmor_js::Reply {
@@ -222,6 +239,34 @@ impl Host for AppHost {
         self.fetch_http(call, request)
     }
 
+    #[cfg(feature = "http")]
+    fn fetch_stop(&self, call: u32) {
+        let mut network = self.network.borrow_mut();
+        network.bodies.remove(&call);
+        network.sockets.remove(&call);
+    }
+
+    #[cfg(feature = "http")]
+    fn socket_open(&self, id: u32, url: Url, protocols: Vec<String>) -> Result<(), String> {
+        self.core.permissions.check_url(&url)?;
+        let (handle, page) = (self.core.handle.clone(), self.page);
+        let tell = move |part| handle.send(Message::Part { page, id, part });
+        let socket = Socket::open(url, protocols, tell);
+        self.network.borrow_mut().sockets.insert(id, socket);
+        Ok(())
+    }
+
+    #[cfg(not(feature = "http"))]
+    fn socket_open(&self, _: u32, _: Url, _: Vec<String>) -> Result<(), String> {
+        Err("network access needs the `http` feature of palmor".into())
+    }
+
+    #[cfg(feature = "http")]
+    fn socket_call(&self, id: u32, call: SocketCall) -> usize {
+        let network = self.network.borrow();
+        network.sockets.get(&id).map_or(0, |s| s.call(call))
+    }
+
     fn read_file(&self, path: &Path) -> Result<Vec<u8>, String> {
         let real = self.core.permissions.check_read(path)?;
         std::fs::read(real).map_err(|e| format!("{}: {e}", path.display()))
@@ -290,6 +335,7 @@ impl AppHost {
             url: url.to_string(),
             headers: vec![],
             body,
+            more: false,
         })
     }
 }
@@ -299,6 +345,9 @@ impl AppHost {
     fn fetch_http(&self, call: u32, request: FetchRequest) -> Result<(), String> {
         let handle = self.core.handle.clone();
         let page = self.page;
+        let wanted = Arc::new(());
+        let still_wanted = Arc::downgrade(&wanted);
+        self.network.borrow_mut().bodies.insert(call, wanted);
         self.core.pool.spawn(move || {
             let mut http = net::http::agent().request_url(&request.method, &request.url);
             for (name, value) in &request.headers {
@@ -308,7 +357,7 @@ impl AppHost {
                 Some(body) => http.send_bytes(&body),
                 None => http.call(),
             };
-            let result = match sent {
+            let response = match sent {
                 Ok(response) | Err(ureq::Error::Status(_, response)) => {
                     let status = response.status();
                     let names = response.headers_names();
@@ -316,16 +365,47 @@ impl AppHost {
                         .iter()
                         .filter_map(|n| Some((n.clone(), response.header(n)?.to_string())))
                         .collect();
-                    net::http::read(response).map(|body| palmor_js::FetchResponse {
+                    let head = palmor_js::FetchResponse {
                         status,
                         url: request.url.to_string(),
                         headers,
-                        body,
-                    })
+                        body: vec![],
+                        more: true,
+                    };
+                    let result = Ok(head);
+                    handle.send(Message::Fetched { page, call, result });
+                    response
                 }
-                Err(error) => Err(error.to_string()),
+                Err(error) => {
+                    let result = Err(error.to_string());
+                    return handle.send(Message::Fetched { page, call, result });
+                }
             };
-            handle.send(Message::Fetched { page, call, result });
+            let endless = response.content_type() == "text/event-stream";
+            let read = move || {
+                let tell = |part| {
+                    let id = call;
+                    handle.send(Message::Part { page, id, part });
+                };
+                let mut body = response.into_reader();
+                let mut buffer = vec![0; 64 << 10];
+                while still_wanted.strong_count() > 0 {
+                    match body.read(&mut buffer) {
+                        Ok(0) => return tell(Part::End),
+                        Ok(count) => tell(Part::Bytes(buffer[..count].to_vec())),
+                        Err(error) => return tell(Part::Failed(error.to_string())),
+                    }
+                }
+            };
+            if endless {
+                // Would keep a worker from the commands
+                let thread = std::thread::Builder::new().name("palmor-events".into());
+                if let Err(error) = thread.spawn(read) {
+                    eprintln!("palmor: cannot start a thread for events: {error}");
+                }
+            } else {
+                read();
+            }
         });
         Ok(())
     }

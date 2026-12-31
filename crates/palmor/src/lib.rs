@@ -41,6 +41,8 @@ mod list;
 mod net;
 mod permissions;
 mod pool;
+#[cfg(all(feature = "http", feature = "js"))]
+mod socket;
 
 pub use app::{App, Error, Window};
 pub use assets::Assets;

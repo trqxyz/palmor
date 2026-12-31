@@ -18,6 +18,8 @@ DOM и события (захват, всплытие, делегировани�
 
 **Звук и видео** (возможность `media`). MP3, AAC, FLAC, Vorbis, WAV, H.264 в MP4; `play`, `pause`, `currentTime`, `volume`, `playbackRate`, `loop`, `autoplay` и события.
 
+**Сеть** (возможность `http`, только для разрешённых адресов). `fetch` с `AbortSignal` и телом по частям (`response.body`), `XMLHttpRequest`, `WebSocket`, `EventSource`. Потоки `ReadableStream`, `WritableStream`, `TransformStream`, `TextDecoderStream`, `TextEncoderStream`; чтение в свой буфер (`mode: "byob"`) не поддерживается. Прокси и сжатие WebSocket не поддерживаются.
+
 **WebGL 1 и 2** (возможность `webgl`, включена). Только Linux: используется OpenGL ES 3 системы (`libEGL`), на других системах и без видеодрайвера `getContext` возвращает `null`. Методы все, кроме `texElementSubImage2D` и `drawingBufferStorage`. Проверено на three.js 0.188 и cobe. Цвет только sRGB, `powerPreference` и `desynchronized` ничего не меняют.
 
 **WebAssembly** (возможность `wasm`). `Module`, `Instance`, `Memory`, `Table`, `Global`, `instantiateStreaming`. Общая для потоков память не поддерживается.
@@ -33,7 +35,6 @@ DOM и события (захват, всплытие, делегировани�
 | Кнопки видео (`controls`), WebM, HEVC | видео без кнопок; файл не проигрывается, приходит `error` | свои кнопки, H.264 в MP4 |
 | `ctx.filter`, SVG в `drawImage` | ничего не делают | CSS-фильтр на `<canvas>`, PNG |
 | Web Workers, Service Workers | не определены | команды на Rust: они и так выполняются в отдельных потоках |
-| WebSocket, EventSource | не определены | команда на Rust и события `emit` |
 | `import "react"` без пути | понятная ошибка | сборщик (Vite, esbuild) |
 | 3D-преобразования | элемент рисуется плоским | 2D-преобразования |
 | `contenteditable` | атрибут не даёт правки | `<textarea>` |

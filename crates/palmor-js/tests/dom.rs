@@ -557,6 +557,7 @@ fn fetch() {
         url: "https://allowed.test/x".into(),
         headers: vec![("x-a".into(), "1".into())],
         body: b"[1]".to_vec(),
+        more: false,
     };
     p.js.settle_fetch(call, Ok(response));
     p.eq(
@@ -994,6 +995,7 @@ fn xml_http_request() {
         url: "https://allowed.test/x".into(),
         headers: vec![("x-a".into(), "1".into())],
         body: b"{\"a\":5}".to_vec(),
+        more: false,
     };
     p.js.settle_fetch(call, Ok(response));
     p.eq("log", json!([2, 3, 4, [200, 5, "1"], "end"]));
@@ -1146,4 +1148,22 @@ fn webgl_textures_and_buffers() {
             [255, 255, 255, 255]
         ]),
     );
+}
+
+#[test]
+fn streams() {
+    let mut p = page("");
+    p.run("globalThis.log = []; globalThis.all = async (s) => { const out = []; for await (const x of s) out.push(x); return out; }; globalThis.numbers = (n) => { let i = 0; return new ReadableStream({ pull(c) { i < n ? c.enqueue(i++) : c.close(); } }); }");
+    p.run("(async () => { log.push(await all(numbers(3))); const [a, b] = numbers(3).tee(); log.push(await all(a), await all(b)); log.push(await all(numbers(4).pipeThrough(new TransformStream({ transform(x, c) { if (x % 2) c.enqueue(x * 10); }, flush(c) { c.enqueue('end'); } })))); })()");
+    p.eq(
+        "log",
+        json!([[0, 1, 2], [0, 1, 2], [0, 1, 2], [10, 30, "end"]]),
+    );
+    p.run("log.length = 0; (async () => { const s = numbers(9), r = s.getReader(); log.push(s.locked, (await r.read()).value); r.releaseLock(); log.push(s.locked); await numbers(2).pipeTo(new WritableStream({ write(x) { log.push('w' + x); }, close() { log.push('closed'); } })); })()");
+    p.eq("log", json!([true, 0, false, "w0", "w1", "closed"]));
+    // An error goes both ways
+    p.run("log.length = 0; (async () => { const bad = new ReadableStream({ start(c) { c.enqueue(1); c.error(new Error('no')); } }); await all(bad).catch((e) => log.push(e.message)); let gone; const s = new ReadableStream({ pull(c) { c.enqueue(1); }, cancel(e) { gone = e.message; } }); await s.pipeTo(new WritableStream({ write() { throw new Error('full'); } })).catch((e) => log.push(e.message)); log.push(gone); })()");
+    p.eq("log", json!(["no", "full", "full"]));
+    p.run("log.length = 0; (async () => { log.push(await new Response(numbers(0)).text(), await new Response(new Blob(['ab']).slice(1)).text(), new Response().body, await new Response('é€').body.getReader().read().then((x) => x.value.length)); const d = new TextDecoder(); log.push(d.decode(new Uint8Array([226, 130]), { stream: true }) + d.decode(new Uint8Array([172])), new TextDecoder().decode(new Uint8Array([226, 130]))); })()");
+    p.eq("log", json!(["", "b", null, 5, "€", "\u{fffd}"]));
 }

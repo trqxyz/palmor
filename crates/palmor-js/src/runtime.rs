@@ -72,6 +72,35 @@ pub struct FetchResponse {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
+    /// The rest of the body comes with [`JsRuntime::part`], until [`Part::End`]
+    pub more: bool,
+}
+
+/// What arrives for the body of a [`FetchResponse`] or for a socket
+#[derive(Debug, PartialEq)]
+pub enum Part {
+    /// The socket is connected, with this protocol
+    Open(String),
+    Text(String),
+    Bytes(Vec<u8>),
+    /// The body is complete
+    End,
+    Failed(String),
+    /// The socket is closed. Nothing comes after it.
+    Closed {
+        code: u16,
+        reason: String,
+    },
+}
+
+/// What a page does with a socket
+#[derive(Debug, PartialEq)]
+pub enum SocketCall {
+    Text(String),
+    Bytes(Vec<u8>),
+    Close(Option<u16>, String),
+    /// Only ask how much is not sent yet
+    Waiting,
 }
 
 /// What the embedder provides. Every method has a safe default that denies access.
@@ -93,6 +122,20 @@ pub trait Host {
     fn fetch(&self, call: u32, request: FetchRequest) -> Result<(), String> {
         let _ = call;
         Err(format!("network access to {} is not allowed", request.url))
+    }
+    /// The page is done with the body of a fetch, or with a socket
+    fn fetch_stop(&self, call: u32) {
+        let _ = call;
+    }
+    /// Open a WebSocket. [`JsRuntime::part`] is called with `id` for everything that happens.
+    fn socket_open(&self, id: u32, url: Url, protocols: Vec<String>) -> Result<(), String> {
+        let _ = (id, protocols);
+        Err(format!("network access to {url} is not allowed"))
+    }
+    /// Returns the number of bytes that are not sent yet
+    fn socket_call(&self, id: u32, call: SocketCall) -> usize {
+        let _ = (id, call);
+        0
     }
     /// Read a file that the user has chosen
     fn read_file(&self, path: &std::path::Path) -> Result<Vec<u8>, String> {
@@ -702,6 +745,21 @@ impl JsRuntime {
         });
     }
 
+    /// Something arrived for a body or a socket
+    pub fn part(&mut self, id: u32, part: Part) {
+        use rquickjs::convert::List;
+        match part {
+            Part::Open(protocol) => self.call_entry("part", List((id, "open", protocol))),
+            Part::Text(text) => self.call_entry("part", List((id, "data", text))),
+            Part::Bytes(bytes) => self.call_entry("part", List((id, "data", Reply::Bytes(bytes)))),
+            Part::End => self.call_entry("part", List((id, "end"))),
+            Part::Failed(error) => self.call_entry("part", List((id, "error", error))),
+            Part::Closed { code, reason } => {
+                self.call_entry("part", List((id, "close", code, reason)))
+            }
+        };
+    }
+
     pub fn settle_fetch(&mut self, call: u32, result: Result<FetchResponse, String>) {
         self.with(|ctx, shared| {
             let Some(settle) = shared.entry_fn(ctx, "settle") else {
@@ -711,8 +769,13 @@ impl JsRuntime {
                 Ok(r) => {
                     let headers: Vec<String> =
                         r.headers.into_iter().flat_map(|(k, v)| [k, v]).collect();
-                    let value =
-                        rquickjs::convert::List((r.status, r.url, headers, Reply::Bytes(r.body)));
+                    let value = rquickjs::convert::List((
+                        r.status,
+                        r.url,
+                        headers,
+                        Reply::Bytes(r.body),
+                        r.more,
+                    ));
                     settle.call::<_, ()>((call, true, value))
                 }
                 Err(message) => settle.call((call, false, message)),

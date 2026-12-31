@@ -165,6 +165,7 @@ const lazy = (names, load) => {
         set(v) { Object.defineProperty(g, k, { value: v, writable: true, configurable: true }); } });
 };
 lazy(["CSSStyleSheet", "StyleSheet", "StyleSheetList", "CSSRule", "CSSRuleList", "CSSStyleRule", "CSSMediaRule", "CSSKeyframesRule", "CSSKeyframeRule", "CSSSupportsRule", "CSSFontFaceRule", "CSSImportRule", "CSSLayerBlockRule", "CSSContainerRule", "CSSGroupingRule", "CSSPropertyRule", "MediaList"], () => cssom());
+lazy(["ReadableStream", "ReadableStreamDefaultReader", "ReadableStreamDefaultController", "WritableStream", "WritableStreamDefaultWriter", "TransformStream", "TextDecoderStream", "TextEncoderStream", "CountQueuingStrategy", "ByteLengthQueuingStrategy", "CloseEvent", "WebSocket", "EventSource"], () => { const before = n.webParts; n.webParts = { EventTarget, Event, MessageEvent, defineHandlers, parts, callId: () => ++callSeq }; g.__blitz_streams = n; n.evalInternal("streams"); delete g.__blitz_streams; n.webParts = before; });
 lazy(["DOMPoint", "DOMPointReadOnly", "DOMRect", "DOMRectReadOnly", "DOMRectList", "DOMQuad", "DOMMatrix", "DOMMatrixReadOnly", "WebKitCSSMatrix", "SVGMatrix"], () => { g.__blitz_parse_transform = n.parseTransform; n.evalInternal("geometry"); });
 lazy(["CanvasRenderingContext2D", "CanvasGradient", "CanvasPattern", "TextMetrics", "ImageData", "Path2D", "ImageBitmap", "OffscreenCanvas", "createImageBitmap"], () => { g.__blitz_canvas = n; n.evalInternal("canvas"); delete g.__blitz_canvas; });
 n.canvasFlush = () => {};
@@ -326,7 +327,21 @@ g.URL = URL;
 g.TextEncoder = class TextEncoder { get encoding() { return "utf-8"; } encode(s = "") { return new Uint8Array(n.utf8Encode(String(s))); } encodeInto(s, u8) { const b = this.encode(s); u8.set(b.subarray(0, u8.length)); return { read: s.length, written: Math.min(b.length, u8.length) }; } };
 const bytesOf = (v) => (v instanceof ArrayBuffer ? new Uint8Array(v) : new Uint8Array(v.buffer, v.byteOffset, v.byteLength));
 const bufferOf = (v) => { const b = bytesOf(v); return b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer; };
-g.TextDecoder = class TextDecoder { constructor(label = "utf-8") { if (!/^utf-?8$/i.test(label)) throw new RangeError(`Unsupported encoding: ${label}`); } get encoding() { return "utf-8"; } decode(v) { return v === undefined ? "" : n.utf8Decode(bufferOf(v)).replace(/^\ufeff/, ""); } };
+// How many bytes at the end begin a character that is not complete
+const unfinished = (b) => { for (let i = 1; i <= Math.min(3, b.length); i++) { const c = b[b.length - i]; if ((c & 0xC0) !== 0x80) return c >= 0xF0 && i < 4 || c >= 0xE0 && i < 3 || c >= 0xC0 && i < 2 ? i : 0; } return 0; };
+g.TextDecoder = class TextDecoder {
+    #rest = null; #begun = false;
+    constructor(label = "utf-8", o = {}) { if (!/^utf-?8$/i.test(label)) throw new RangeError(`Unsupported encoding: ${label}`); this.fatal = !!o?.fatal; this.ignoreBOM = !!o?.ignoreBOM; }
+    get encoding() { return "utf-8"; }
+    decode(v, { stream = false } = {}) {
+        let b = v === undefined ? new Uint8Array() : bytesOf(v);
+        if (this.#rest) { const all = new Uint8Array(this.#rest.length + b.length); all.set(this.#rest); all.set(b, this.#rest.length); b = all; this.#rest = null; }
+        if (stream) { const cut = unfinished(b); if (cut) { this.#rest = b.slice(b.length - cut); b = b.subarray(0, b.length - cut); } }
+        const first = !this.#begun; this.#begun = stream && (this.#begun || b.length > 0);
+        if (!b.length) return "";
+        const s = n.utf8Decode(bufferOf(b)); if (this.fatal && s.includes("\ufffd") && n.utf8Encode(s).byteLength !== b.length) throw new TypeError("The encoded data was not valid."); return first && !this.ignoreBOM && s.charCodeAt(0) === 0xFEFF ? s.slice(1) : s;
+    }
+};
 g.btoa = (s) => { const r = n.btoa(String(s)); if (r === null) throw new DOMException("The string contains characters outside Latin1", "InvalidCharacterError"); return r; };
 g.atob = (s) => { const r = n.atob(String(s)); if (r === null) throw new DOMException("The string is not correctly encoded", "InvalidCharacterError"); return r; };
 g.crypto = { getRandomValues(a) { bytesOf(a).set(new Uint8Array(n.random(a.byteLength))); return a; }, randomUUID() { const b = new Uint8Array(n.random(16)); b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128; const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join(""); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; } };
@@ -397,13 +412,38 @@ class Headers {
     get(k) { return this.#m.get(String(k).toLowerCase()) ?? null; } has(k) { return this.#m.has(String(k).toLowerCase()); } delete(k) { this.#m.delete(String(k).toLowerCase()); }
     forEach(f) { this.#m.forEach((v, k) => f(v, k, this)); } entries() { return this.#m.entries(); } keys() { return this.#m.keys(); } values() { return this.#m.values(); } [Symbol.iterator]() { return this.entries(); }
 }
+// What arrives for a fetch or a socket, by the number of the call: (kind, value, more) => …
+const parts = new Map();
+const part = ([id, kind, a, b]) => { parts.get(id)?.(kind, a, b); };
+// A body that comes piece by piece
+class Body {
+    constructor(stop) { this.queue = []; this.ended = false; this.error = null; this.wake = null; this.copies = null; this.stop = stop; }
+    push(piece) { if (this.copies) for (const c of this.copies) c.push(piece); else { this.queue.push(piece); this.wake?.(); } }
+    end(error = null) { if (this.ended) return; this.ended = true; this.error = error; this.copies?.forEach((c) => c.end(error)); this.wake?.(); }
+    async next() { while (!this.queue.length && !this.ended) await new Promise((ok) => (this.wake = ok)); if (this.queue.length) return this.queue.shift(); if (this.error) throw this.error; return null; }
+    async all() { const list = []; for (let p; (p = await this.next()) !== null;) list.push(p); return list.length === 1 ? list[0] : new Blob(list).$b; }
+    split() { let left = 2; const stop = () => { if (!--left) this.stop?.(); }; const copies = [new Body(stop), new Body(stop)]; for (const c of copies) { c.queue = [...this.queue]; if (this.ended) c.end(this.error); } this.copies = copies; return copies; }
+}
 class Response {
-    constructor(body = null, o = {}) { this.$b = body === null ? new Uint8Array() : typeof body === "string" ? new TextEncoder().encode(body) : body instanceof Blob ? body.$b : bytesOf(body); this.status = o.status ?? 200; this.statusText = o.statusText ?? ""; this.headers = new Headers(o.headers); this.url = o.url ?? ""; this.bodyUsed = false; this.redirected = false; this.type = "basic"; }
+    #used = false; #stream = null;
+    constructor(body = null, o = {}) {
+        this.$body = body === null ? null : new Body(); const b = this.$body;
+        if (body instanceof Body) this.$body = body;
+        else if (b && body instanceof Object && typeof body.getReader === "function") { const r = body.getReader(); b.stop = () => r.cancel(); (async () => { for (let x; !(x = await r.read()).done;) b.push(bytesOf(x.value)); b.end(); })().catch((e) => b.end(e)); }
+        else if (b) { const bytes = body instanceof Blob ? body.$b : typeof body === "object" && !(body instanceof URLSearchParams) ? bytesOf(body) : new TextEncoder().encode(body); if (bytes.length) b.push(bytes); b.end(); }
+        this.status = o.status ?? 200; this.statusText = o.statusText ?? ""; this.headers = new Headers(o.headers); this.url = o.url ?? ""; this.redirected = false; this.type = "basic";
+    }
     get ok() { return this.status >= 200 && this.status < 300; }
-    async #take() { if (this.bodyUsed) throw new TypeError("Body has already been consumed"); this.bodyUsed = true; return this.$b; }
+    get bodyUsed() { return this.#used || !!this.#stream?.$used; }
+    get body() {
+        const b = this.$body; if (!b) return null;
+        return (this.#stream ??= new g.ReadableStream({ type: "bytes", async pull(c) { const p = await b.next(); p === null ? c.close() : c.enqueue(p); }, cancel() { b.end(); b.stop?.(); } }));
+    }
+    async #take() { if (this.bodyUsed || this.#stream?.locked) throw new TypeError("Body has already been consumed"); this.#used = !!this.$body; return this.$body ? this.$body.all() : new Uint8Array(); }
     async text() { return new TextDecoder().decode(await this.#take()); } async json() { return JSON.parse(await this.text()); } async bytes() { return this.#take(); }
     async arrayBuffer() { return bufferOf(await this.#take()); } async blob() { return new Blob([await this.#take()], { type: this.headers.get("content-type") ?? "" }); }
-    clone() { return new Response(this.$b, this); } static json(v, o) { return new Response(JSON.stringify(v), { ...o, headers: { "content-type": "application/json", ...o?.headers } }); } static error() { return new Response(null, { status: 0 }); }
+    clone() { if (this.bodyUsed || this.#stream?.locked) throw new TypeError("Body has already been consumed"); let copy = null; if (this.$body) { [this.$body, copy] = this.$body.split(); this.#stream = null; } return new Response(copy, this); }
+    static json(v, o) { return new Response(JSON.stringify(v), { ...o, headers: { "content-type": "application/json", ...o?.headers } }); } static error() { return new Response(null, { status: 0 }); }
 }
 class Request { constructor(url, o = {}) { const r = url instanceof Request ? url : null; this.url = r ? r.url : new URL(url, location.href).href; this.method = (o.method ?? r?.method ?? "GET").toUpperCase(); this.headers = new Headers(o.headers ?? r?.headers); this.body = o.body ?? r?.body ?? null; this.signal = o.signal ?? r?.signal ?? null; } }
 Object.assign(g, { Blob, File, FileList, FileReader, FormData, Headers, Response, Request });
@@ -425,10 +465,14 @@ g.fetch = async (input, init) => {
     }
     if (body instanceof Blob && body.type && !r.headers.has("content-type")) r.headers.set("content-type", body.type);
     const buf = body === null ? null : bufferOf(typeof body === "string" ? new TextEncoder().encode(body) : body instanceof Blob ? body.$b : body);
-    const call = pending((id) => n.fetch(id, r.url, r.method, [...r.headers].flat(), buf));
+    let id; const source = new Body(() => { parts.delete(id); n.fetchStop(id); });
+    const arrived = (kind, a) => { if (kind === "data") source.push(new Uint8Array(a)); else { source.end(kind === "error" ? new TypeError("network error: " + a) : null); source.stop(); } };
+    const call = pending((key) => (id = key, parts.set(id, arrived), n.fetch(id, r.url, r.method, [...r.headers].flat(), buf)));
+    call.catch(() => source.stop()); r.signal?.addEventListener("abort", () => { source.end(r.signal.reason); source.stop(); }, { once: true });
     const res = await (r.signal ? Promise.race([call, new Promise((_, no) => r.signal.addEventListener("abort", () => no(r.signal.reason), { once: true }))]) : call).catch((e) => { throw r.signal?.aborted ? r.signal.reason : new TypeError("Failed to fetch: " + e.message); });
     const headers = []; for (let i = 0; i < res[2].length; i += 2) headers.push([res[2][i], res[2][i + 1]]);
-    return new Response(res[3], { status: res[0], url: res[1], headers });
+    if (res[3].byteLength) source.push(new Uint8Array(res[3])); if (!res[4]) { source.end(); source.stop(); }
+    return new Response(source, { status: res[0], url: res[1], headers });
 };
 const listeners = new Map();
 g.__palmor = {
@@ -569,7 +613,7 @@ n.install({
         for (const id of inserted) if (n.connected(id)) parsed(wrap(n.parent(id)), [id]);
     },
     navigate,
-    timer: fireTimer, frame: runFrame, canvasFlush: () => n.canvasFlush(), webglShow: () => n.webglShow?.(), mediaChanged, mediaFound, afterLayout, resized, settle, receive, checkMedia,
+    timer: fireTimer, frame: runFrame, canvasFlush: () => n.canvasFlush(), webglShow: () => n.webglShow?.(), mediaChanged, mediaFound, part, afterLayout, resized, settle, receive, checkMedia,
     fail(what, error) { reportError(error); },
     namedGlobals() { for (const id of n.queryAll(document.$, "[id]")) { const k = n.attr(id, "id"); if (k && !(k in g)) Object.defineProperty(g, k, { get: () => document.getElementById(k), set(v) { Object.defineProperty(g, k, { value: v, writable: true, configurable: true, enumerable: true }); }, configurable: true }); } },
 });

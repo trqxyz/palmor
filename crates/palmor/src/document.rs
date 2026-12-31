@@ -86,6 +86,8 @@ impl PalmorDocument {
                 doc: doc.clone(),
                 lists: lists.clone(),
                 page: core.page.get(),
+                #[cfg(feature = "http")]
+                network: Default::default(),
             };
             let options = palmor_js::RuntimeOptions {
                 base_url,
@@ -189,6 +191,12 @@ impl PalmorDocument {
                 Message::Fetched { page, call, result } => {
                     if page == self.core.page.get() {
                         self.js.settle_fetch(call, result);
+                    }
+                }
+                #[cfg(all(feature = "js", feature = "http"))]
+                Message::Part { page, id, part } => {
+                    if page == self.core.page.get() {
+                        self.js.part(id, part);
                     }
                 }
             }

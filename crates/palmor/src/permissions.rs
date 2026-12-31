@@ -21,10 +21,15 @@ impl Permissions {
     pub fn none() -> Self {
         Self::default()
     }
-    /// Allow requests to one origin, like `https://api.example.com` (needs the `http` feature)
+    /// Allow requests to one origin, like `https://api.example.com` (needs the `http` feature).
+    /// WebSockets to the same host are allowed too.
     pub fn network(mut self, origin: &str) -> Self {
         let origin =
             Url::parse(origin).unwrap_or_else(|e| panic!("{origin:?} is not an origin: {e}"));
+        let origin = match origin.as_str().strip_prefix("ws") {
+            Some(rest) => Url::parse(&format!("http{rest}")).expect("the scheme was replaced"),
+            None => origin,
+        };
         self.origins.push(origin.origin().ascii_serialization());
         self
     }
@@ -75,6 +80,13 @@ impl Permissions {
     }
 
     pub(crate) fn check_url(&self, url: &Url) -> Result<(), String> {
+        let mut url = url.clone();
+        // A WebSocket belongs to the same server
+        let _ = match url.scheme() {
+            "ws" => url.set_scheme("http"),
+            "wss" => url.set_scheme("https"),
+            _ => Ok(()),
+        };
         let origin = url.origin().ascii_serialization();
         if matches!(url.scheme(), "http" | "https") && self.origins.contains(&origin) {
             return Ok(());

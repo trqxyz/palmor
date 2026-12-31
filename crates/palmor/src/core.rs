@@ -43,6 +43,13 @@ pub(crate) enum Message {
         call: u32,
         result: Result<palmor_js::FetchResponse, String>,
     },
+    /// For the body of a fetch or for a socket
+    #[cfg(all(feature = "js", feature = "http"))]
+    Part {
+        page: u32,
+        id: u32,
+        part: palmor_js::Part,
+    },
 }
 
 type AnyState = Arc<dyn Any + Send + Sync>;

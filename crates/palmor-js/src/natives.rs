@@ -1,5 +1,6 @@
 //! The native functions behind the prelude (the `n` object in `src/js`).
 
+use crate::SocketCall;
 use crate::events::JsEventHandler;
 use crate::runtime::{
     CANVAS_JS, Entry, FetchRequest, GEOMETRY_JS, LogLevel, STYLESHEETS_JS, Shared, WindowCommand,
@@ -1074,6 +1075,7 @@ fn platform<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result
                 "canvas" => CANVAS_JS,
                 "intl" => include_str!("js/intl.js"),
                 "web" => include_str!("js/web.js"),
+                "streams" => include_str!("js/streams.js"),
                 #[cfg(feature = "wasm")]
                 "wasm" => crate::runtime::WASM_JS,
                 #[cfg(feature = "webgl")]
@@ -1167,6 +1169,22 @@ fn platform<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result
             let headers = headers.as_chunks::<2>().0.iter().map(|h| (h[0].clone(), h[1].clone())).collect();
             let request = FetchRequest { url, method, headers, body: bytes_of(&body) };
             s.host.fetch(call, request).map_err(|e| rquickjs::Exception::throw_type(&ctx, &e))
+        };
+        fetchStop = |s, call: u32| s.host.fetch_stop(call);
+        socketOpen = |s, ctx: Ctx<'js>, id: u32, url: String, protocols: Vec<String>| as Result<()> => {
+            let url = Url::parse(&url).map_err(|e| rquickjs::Exception::throw_type(&ctx, &e.to_string()))?;
+            s.host.socket_open(id, url, protocols).map_err(|e| rquickjs::Exception::throw_type(&ctx, &e))
+        };
+        // Returns how many bytes wait to be sent
+        socketSend = |s, id: u32, data: Value<'js>| {
+            let call = match data.as_string().and_then(|text| text.to_string().ok()) {
+                Some(text) => SocketCall::Text(text),
+                None => bytes_of(&data).map_or(SocketCall::Waiting, SocketCall::Bytes),
+            };
+            s.host.socket_call(id, call) as f64
+        };
+        socketClose = |s, id: u32, code: Option<u16>, reason: String| {
+            s.host.socket_call(id, SocketCall::Close(code, reason));
         };
         storageLoad = |s| s.host.storage_load().into_iter().map(List).collect::<Vec<_>>();
         storageSave = |s, flat: Vec<String>| {

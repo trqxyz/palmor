@@ -24,7 +24,7 @@ wasm = ["js", "palmor-js/wasm"]
 # WebGL in `<canvas>`, drawn by the graphics card. Only on Linux so far.
 webgl = ["js", "palmor-js/webgl"]
 # HTTP(S) for `fetch`, images and styles from allowed origins
-http = ["dep:ureq"]
+http = ["dep:ureq", "dep:rustls", "dep:webpki-roots", "dep:sha1_smol", "dep:base64", "dep:getrandom"]
 # Run an app without a window
 testing = []
 # Write the duration of every redraw to the file named by BENCH_FRAMES, for the benchmarks
@@ -53,6 +53,12 @@ data-url = "0.3"
 pollster = "1"
 url = "2.5"
 ureq = { version = "2.12", optional = true, default-features = false, features = ["tls"] }
+# The same TLS as in `ureq`, for WebSocket
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = { version = "0.26", optional = true }
+sha1_smol = { version = "1", optional = true }
+base64 = { version = "0.22", optional = true }
+getrandom = { version = "0.3", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 winit-wayland = "=0.31.0-beta.5"
@@ -66,6 +72,9 @@ tauri-winrt-notification = "0.7"
 [dev-dependencies]
 blitz-test-harness = { path = "../../engine/packages/blitz-test-harness" }
 keyboard-types = "0.8"
+base64 = "0.22"
+sha1_smol = "1"
+rcgen = { version = "0.14", default-features = false, features = ["ring"] }
 
 [[test]]
 name = "app"
@@ -74,3 +83,7 @@ required-features = ["js", "testing"]
 [[test]]
 name = "desktop"
 required-features = ["js", "testing"]
+
+[[test]]
+name = "network"
+required-features = ["js", "testing", "http"]
