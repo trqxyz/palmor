@@ -57,29 +57,35 @@
 
 ## Тесты WPT, которые стали хуже, чем в исходном Blitz
 
-Пройдено 9104 теста из 13306 против 8795 у исходного Blitz: 507 новых проходят, 198 прежних нет.
+Пройден 9281 тест из 13306 против 8795 у исходного Blitz: 697 новых проходят, 211 прежних нет. От запуска к запуску число меняется на несколько тестов: при полной загрузке ядер у пары точек на краях букв яркость отличается на 1 из 255.
 
 Список получен сравнением `bench/results/wpt-baseline.json` и `bench/results/wpt.json`.
 
-- **css/css-grid/grid-lanes**: 89 тестов на `subgrid` внутри `display: grid-lanes`. Их задела поддержка обычного `subgrid` (PR Blitz #2053). `grid-lanes` пока черновик стандарта, в Chromium он выключен.
-- **css/css-backgrounds**: `background-attachment-fixed-inline-scrolled`, `background-image-first-letter`, `box-shadow-041`
-- **css/css-backgrounds/background-clip**: `clip-border-area-box-decoration-break`, `clip-text-text-decorations`
-- **css/css-flexbox**: `table-as-item-percent-width-cell-001`, `table-as-item-specified-height-002`, `table-as-item-specified-height-003`
+- **css/css-grid/grid-lanes**: 89 тестов, почти все на `subgrid` внутри `display: grid-lanes`. Их задела поддержка обычного `subgrid` (PR Blitz #2053). `grid-lanes` пока черновик стандарта, в Chromium он выключен.
+- **css/CSS2/normal-flow**: `inline-block-height-001`
+- **css/css-backgrounds**: `background-attachment-fixed-inline-scrolled`, `background-image-first-letter`, `background-image-gradient-currentcolor-linear-repaint`, `box-shadow-041`
+- **css/css-backgrounds/background-clip**: `clip-border-area-box-decoration-break`
+- **css/css-flexbox**: `css-box-justify-content`, `flex-direction-column`, `flex-direction-row-reverse`, `table-as-item-percent-width-cell-001`, `table-as-item-specified-height-002`, `table-as-item-specified-height-003`
 - **css/css-grid/grid-items**: `grid-size-with-orthogonal-child-dynamic`
 - **css/css-grid/layout-algorithm**: `grid-intrinsic-size-dynamic-block-size`, `grid-intrinsic-size-with-orthogonal-items`
 - **css/css-grid/subgrid**: `subgrid-baseline-011`
 - **css/css-overflow**: `clip-003`, `clip-005`, `scrollable-overflow-input-002`
-- **css/css-overflow/line-clamp**: `line-clamp-018`, `line-clamp-form-select-001.tentative`, `webkit-line-clamp-048`
+- **css/css-overflow/line-clamp**: `line-clamp-018`, `line-clamp-balance-009`, `line-clamp-form-select-001.tentative`, `webkit-line-clamp-048`
 - **css/css-sizing/aspect-ratio**: `select-element-001`
 - **css/css-tables**: `baseline-empty-cell-001`, `col-definite-min-size-001`, `visibility-collapse-rowspan-003-border-separate`, `visibility-collapse-rowspan-003`
 - **css/css-text/hanging-punctuation**: `hanging-punctuation-variable-font-size`
+- **css/css-text/letter-spacing**: `letter-spacing-control-chars-001`
 - **css/css-text/text-align**: `text-align-justify-tabs-001`
 - **css/css-text/text-autospace**: `text-autospace-001`, `text-autospace-002`, `text-autospace-003`, `text-autospace-004`, `text-autospace-combining-marks`, `text-autospace-elements-001`, `text-autospace-elements-003`, `text-autospace-elements-005`, `text-autospace-elements-005b`, `text-autospace-ideogram-alpha-001`, `text-autospace-ideograph-numeric-001`, `text-autospace-ligature-001`, `text-autospace-mixed-001`, `text-autospace-size-001`, `text-autospace-supplementary-ideograph`, `text-autospace-vs-001`, `text-autospace-zh-001`
+- **css/css-text/text-justify**: `text-justify-inter-word-001`
+- **css/css-text/text-transform**: `text-transform-upperlower-003`, `text-transform-upperlower-102`
 - **css/css-text/white-space**: `control-chars-*` (60), `tab-bidi-001`
+- **css/css-text/word-break**: `word-break-normal-ethiopic`
 - **css/css-text/wrap-inside**: `wrap-inside-avoid-inline-table-child`
 - **css/css-transforms/individual-transform**: `stacking-context-001`
+- **css/css-transforms**: `preserve3d-backface-hit-test-2`, `subpixel-transform-changes-002`
 - **css/css-ui**: `appearance-invalidate-author-styling-001`, `appearance-revert-001.tentative`, `compute-kind-widget-no-fallback-props-001`
-- **css/css-values**: `attr-pseudo-element-placeholder`
+- **css/css-values**: `attr-pseudo-element-placeholder`, `calc-width-block-1`
 
 ## Настоящие сайты
 
