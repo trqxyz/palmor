@@ -1014,7 +1014,8 @@ fn animates_from_scripts() {
 #[test]
 fn scripts_say_when_they_are_ready() {
     let mut p = page("<div style='height: 10px'></div>");
-    p.run("const log = []; for (const src of ['/lib.js', '/missing.js']) { const s = document.createElement('script'); s.onload = () => log.push('load', window.lib); s.onerror = () => log.push('error'); s.src = src; document.body.append(s); }");
+    p.js.eval("const log = []; for (const src of ['/lib.js', '/missing.js']) { const s = document.createElement('script'); s.onload = () => log.push('load', window.lib); s.onerror = () => log.push('error'); s.src = src; document.body.append(s); }");
+    assert_eq!(p.js.take_errors().len(), 1);
     p.eq("log", json!(["load", 7, "error"]));
     p.eq("document.documentElement.scrollHeight", 600);
 }
