@@ -29,8 +29,8 @@ use blitz_traits::devtools::DevtoolSettings;
 use blitz_traits::events::EventDispatchSource;
 use blitz_traits::events::{
     BlitzFocusEvent, BlitzImeEvent, BlitzInputEvent, BlitzKeyEvent, BlitzPointerEvent,
-    BlitzPointerId, BlitzResizeEvent, BlitzWindowResizeEvent, DomEvent, DomEventData, HitResult,
-    MouseEventButtons, PointerCoords, UiEvent,
+    BlitzPointerId, BlitzResizeEvent, BlitzToggleEvent, BlitzWindowResizeEvent, DomEvent,
+    DomEventData, HitResult, MouseEventButtons, PointerCoords, UiEvent,
 };
 use blitz_traits::navigation::{DummyNavigationProvider, NavigationProvider};
 use blitz_traits::net::{AbortSignal, DummyNetProvider, NetProvider, Request, http};
@@ -2357,17 +2357,118 @@ impl BaseDocument {
         cb(&mut self.nodes[node_id]);
     }
 
-    /// Open or close a popover. `invoker` is the button that opened it, if any.
+    /// Open or close a popover, together with the other ones that this closes. `invoker` is the
+    /// button that opened it, if any.
     pub fn set_popover_open(&mut self, id: NodeId, is_open: bool, invoker: Option<NodeId>) {
-        if !self.nodes.contains_key(id) {
+        if !self.nodes.contains_key(id) || self.nodes[id].is_layer_root() == is_open {
             return;
         }
+        if self.is_auto_popover(id) {
+            if is_open {
+                let parent = self.nodes[id].parent;
+                let above = [parent, invoker].map(|node| self.open_popover_around(node?));
+                let position = |id: &Option<NodeId>| {
+                    self.top_layer
+                        .iter()
+                        .position(|entry| Some(entry.node) == *id)
+                };
+                let keep = above.into_iter().max_by_key(position).flatten();
+                self.close_popovers_above(keep);
+            } else {
+                self.close_popovers_above(Some(id));
+            }
+        }
+        let holds_focus = self
+            .focus_node_id
+            .is_some_and(|focus| self.node_chain(focus).contains(&id));
+        if !is_open
+            && holds_focus
+            && let Some(invoker) = self.popover_invoker(id)
+        {
+            self.set_focus_to(invoker);
+        }
+        self.queue_toggle(id, is_open);
         let entry = is_open.then_some(TopLayerEntry {
             node: id,
             invoker,
             is_modal: false,
         });
         self.set_top_layer_entry(id, entry);
+        if is_open {
+            let autofocus = LocalName::from("autofocus");
+            let mut inside = TreeTraverser::new_with_root(self, id);
+            let wants_focus = |id: &NodeId| self.nodes[*id].data.has_attr(autofocus.clone());
+            if let Some(target) = inside.find(wants_focus) {
+                self.set_focus_to(target);
+            }
+        }
+    }
+
+    pub(crate) fn queue_toggle(&mut self, id: NodeId, is_open: bool) {
+        let data = DomEventData::Toggle(BlitzToggleEvent { is_open });
+        self.queue_ua_event(id, data, self.frame_time());
+    }
+
+    /// Whether a click outside of the popover, Escape and other popovers close it.
+    fn is_auto_popover(&self, id: NodeId) -> bool {
+        self.nodes[id]
+            .attr(LocalName::from("popover"))
+            .is_some_and(|kind| {
+                kind.is_empty()
+                    || kind.eq_ignore_ascii_case("auto")
+                    || kind.eq_ignore_ascii_case("hint")
+            })
+    }
+
+    /// The closest open popover that contains the node and that a click outside would close.
+    pub(crate) fn open_popover_around(&self, node: NodeId) -> Option<NodeId> {
+        let mut current = Some(node);
+        while let Some(id) = current {
+            let is_open = || {
+                let entry = self.top_layer.iter().find(|entry| entry.node == id);
+                entry.is_some_and(|entry| !entry.is_modal)
+            };
+            if self.nodes[id].is_layer_root() && is_open() && self.is_auto_popover(id) {
+                return Some(id);
+            }
+            current = self.nodes[id].parent;
+        }
+        None
+    }
+
+    /// Close the popovers that were opened after this one, or all of them. Returns whether there
+    /// was any.
+    pub(crate) fn close_popovers_above(&mut self, keep: Option<NodeId>) -> bool {
+        let start = keep
+            .and_then(|id| self.top_layer.iter().position(|entry| entry.node == id))
+            .map_or(0, |index| index + 1);
+        let above: Vec<NodeId> = self.top_layer[start..]
+            .iter()
+            .filter(|entry| !entry.is_modal && self.is_auto_popover(entry.node))
+            .map(|entry| entry.node)
+            .collect();
+        for id in above.iter().rev() {
+            let data = DomEventData::BeforeToggle(BlitzToggleEvent { is_open: false });
+            self.queue_ua_event(*id, data, self.frame_time());
+            self.set_popover_open(*id, false, None);
+        }
+        !above.is_empty()
+    }
+
+    /// Escape closes the popover on top, unless a modal dialog is above it. Returns whether
+    /// there was one.
+    pub(crate) fn close_top_popover(&mut self) -> bool {
+        let is_auto = |entry: &&TopLayerEntry| entry.is_modal || self.is_auto_popover(entry.node);
+        let Some(top) = self.top_layer.iter().rev().find(is_auto) else {
+            return false;
+        };
+        if top.is_modal {
+            return false;
+        }
+        let top = top.node;
+        let below = self.top_layer.iter().take_while(|entry| entry.node != top);
+        let below = below.last().map(|entry| entry.node);
+        self.close_popovers_above(below)
     }
 
     /// Show a dialog as a modal one, or stop showing it as such. The `open` attribute of the
@@ -2375,6 +2476,9 @@ impl BaseDocument {
     pub fn set_modal(&mut self, id: NodeId, is_modal: bool) {
         if !self.nodes.contains_key(id) {
             return;
+        }
+        if is_modal {
+            self.close_popovers_above(self.open_popover_around(id));
         }
         let entry = is_modal.then_some(TopLayerEntry {
             node: id,

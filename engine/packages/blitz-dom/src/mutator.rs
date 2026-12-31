@@ -366,6 +366,7 @@ impl DocumentMutator<'_> {
                 .attribute_changed(&name.local, old_value, Some(value));
         }
 
+        let was_set = element.attrs.get(&name).is_some();
         element.attrs.set(name.clone(), value);
         if matches!(name.expanded(), nsname!("required") | nsname!("type")) {
             element.flush_required_state();
@@ -400,6 +401,11 @@ impl DocumentMutator<'_> {
 
         if name.local == local_name!("open") {
             element.flush_open_state();
+            if node_is_in_document && !was_set && element.name.local == local_name!("details") {
+                self.doc.queue_toggle(node_id, true);
+                self.close_other_details(node_id);
+                return;
+            }
         }
 
         let tag = &element.name.local;
@@ -534,6 +540,27 @@ impl DocumentMutator<'_> {
         }
     }
 
+    /// Of the `<details>` with the same `name` only one is open at a time.
+    fn close_other_details(&mut self, opened: NodeId) {
+        let group = |node: &Node| node.attr(local_name!("name")).map(str::to_string);
+        let Some(name) = group(&self.doc.nodes[opened]).filter(|name| !name.is_empty()) else {
+            return;
+        };
+        let others: Vec<NodeId> = (self.doc.nodes.iter())
+            .filter(|(id, node)| {
+                *id != opened
+                    && node.flags.is_in_document()
+                    && node.data.is_element_with_tag_name(&local_name!("details"))
+                    && node.data.has_attr(local_name!("open"))
+                    && node.attr(local_name!("name")) == Some(&*name)
+            })
+            .map(|(id, _)| id)
+            .collect();
+        for id in others {
+            self.clear_attribute(id, qual_name!("open"));
+        }
+    }
+
     pub fn clear_attribute(&mut self, node_id: NodeId, name: QualName) {
         if self.doc.nodes[node_id].is_layer_root() && name.ns == ns!() && &*name.local == "popover"
         {
@@ -617,6 +644,10 @@ impl DocumentMutator<'_> {
 
         if name.local == local_name!("open") {
             element.flush_open_state();
+            if node_is_in_document && element.name.local == local_name!("details") {
+                self.doc.queue_toggle(node_id, false);
+                return;
+            }
         }
 
         let mut selection_changed = false;

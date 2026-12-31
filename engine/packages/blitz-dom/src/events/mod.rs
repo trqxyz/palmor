@@ -121,6 +121,7 @@ fn map_dom_event_to_ui_event(
         DomEventData::AnimationIteration(_) => None,
         DomEventData::AnimationEnd(_) => None,
         DomEventData::AnimationCancel(_) => None,
+        DomEventData::BeforeToggle(_) | DomEventData::Toggle(_) => None,
         DomEventData::TransitionRun(_) => None,
         DomEventData::TransitionStart(_) => None,
         DomEventData::TransitionEnd(_) => None,
@@ -439,6 +440,8 @@ pub(crate) fn handle_dom_event(
         | DomEventData::AnimationIteration(_)
         | DomEventData::AnimationEnd(_)
         | DomEventData::AnimationCancel(_)
+        | DomEventData::BeforeToggle(_)
+        | DomEventData::Toggle(_)
         | DomEventData::TransitionRun(_)
         | DomEventData::TransitionStart(_)
         | DomEventData::TransitionEnd(_)

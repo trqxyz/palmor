@@ -5,8 +5,8 @@ use stylo_taffy::CopyStyleGetters;
 
 use blitz_traits::{
     events::{
-        BlitzInputEvent, BlitzPointerEvent, DomEventData, MouseEventButton, MouseEventButtons,
-        PointerKind,
+        BlitzInputEvent, BlitzPointerEvent, BlitzToggleEvent, DomEventData, MouseEventButton,
+        MouseEventButtons, PointerKind,
     },
     navigation::{NavigationOptions, NavigationTarget},
     time::Timestamp,
@@ -610,6 +610,7 @@ pub(crate) fn handle_pointerup(
     timestamp: Timestamp,
 ) {
     let down_target = doc.mousedown_node_id.take();
+    close_popovers_outside(doc, down_target.unwrap_or(target), target);
 
     if doc.devtools().highlight_hover {
         let mut node = doc.get_node(target).unwrap();
@@ -831,7 +832,7 @@ pub(crate) fn handle_click(
                             && doc.controls_to_form.contains_key(&node_id))
                         && el.has_attr(LocalName::from("popovertarget")) =>
                 {
-                    activate_popover(doc, node_id);
+                    activate_popover(doc, node_id, timestamp);
                     break 'matched;
                 }
                 // `ClickActivation` has changed the state and queued the events already
@@ -949,7 +950,26 @@ pub(crate) fn handle_click(
     }
 }
 
-fn activate_popover(doc: &mut BaseDocument, invoker: NodeId) {
+/// A click closes the popovers that it is outside of. The button of a popover belongs to it: its
+/// own action is what closes the popover then.
+fn close_popovers_outside(doc: &mut BaseDocument, down: NodeId, up: NodeId) {
+    let clicked = |target: NodeId| {
+        let of_button = doc.node_chain(target).into_iter().find_map(|id| {
+            let name = doc.nodes[id].attr(LocalName::from("popovertarget"))?;
+            doc.open_popover_around(doc.get_element_by_id(name)?)
+        });
+        of_button.or_else(|| doc.open_popover_around(target))
+    };
+    if !doc.nodes.contains_key(down) || !doc.nodes.contains_key(up) {
+        return;
+    }
+    let popover = clicked(up);
+    if popover == clicked(down) {
+        doc.close_popovers_above(popover);
+    }
+}
+
+fn activate_popover(doc: &mut BaseDocument, invoker: NodeId, timestamp: Timestamp) {
     let button = &doc.nodes[invoker];
     let Some(id) = button
         .attr(LocalName::from("popovertarget"))
@@ -967,5 +987,7 @@ fn activate_popover(doc: &mut BaseDocument, invoker: NodeId) {
     if action.eq_ignore_ascii_case(if open { "show" } else { "hide" }) {
         return;
     }
+    let data = DomEventData::BeforeToggle(BlitzToggleEvent { is_open: !open });
+    doc.queue_ua_event(id, data, timestamp);
     doc.set_popover_open(id, !open, Some(invoker));
 }

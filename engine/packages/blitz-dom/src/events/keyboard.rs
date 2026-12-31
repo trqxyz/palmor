@@ -49,6 +49,10 @@ pub(crate) fn handle_key_or_input_event(
             return;
         }
 
+        if event.key == Key::Named(NamedKey::Escape) && doc.close_top_popover() {
+            return;
+        }
+
         if event.state.is_pressed()
             && event.modifiers.contains(ACTION_MOD)
             && let Key::Character(key) = &event.key

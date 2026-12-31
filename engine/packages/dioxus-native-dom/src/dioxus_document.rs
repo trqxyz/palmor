@@ -363,7 +363,9 @@ impl EventHandler for DioxusEventHandler<'_> {
             DomEventData::SelectStart
             | DomEventData::WindowResize(_)
             | DomEventData::WindowFocus
-            | DomEventData::WindowBlur => None,
+            | DomEventData::WindowBlur
+            | DomEventData::BeforeToggle(_)
+            | DomEventData::Toggle(_) => None,
 
             DomEventData::Focus(_) => Some(wrap_event_data(NativeFocusData)),
             DomEventData::Blur(_) => Some(wrap_event_data(NativeFocusData)),

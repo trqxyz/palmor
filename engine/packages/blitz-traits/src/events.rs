@@ -242,6 +242,9 @@ pub enum DomEventKind {
     AnimationEnd,
     AnimationCancel,
 
+    BeforeToggle,
+    Toggle,
+
     TransitionRun,
     TransitionStart,
     TransitionEnd,
@@ -346,6 +349,9 @@ impl FromStr for DomEventKind {
             "animationend" => Ok(Self::AnimationEnd),
             "animationcancel" => Ok(Self::AnimationCancel),
 
+            "beforetoggle" => Ok(Self::BeforeToggle),
+            "toggle" => Ok(Self::Toggle),
+
             "transitionrun" => Ok(Self::TransitionRun),
             "transitionstart" => Ok(Self::TransitionStart),
             "transitionend" => Ok(Self::TransitionEnd),
@@ -422,6 +428,11 @@ pub enum DomEventData {
     AnimationIteration(BlitzAnimationEvent),
     AnimationEnd(BlitzAnimationEvent),
     AnimationCancel(BlitzAnimationEvent),
+
+    /// A popover is about to open or close
+    BeforeToggle(BlitzToggleEvent),
+    /// A popover or a `<details>` was opened or closed
+    Toggle(BlitzToggleEvent),
 
     TransitionRun(BlitzTransitionEvent),
     TransitionStart(BlitzTransitionEvent),
@@ -529,6 +540,9 @@ impl DomEventData {
             Self::AnimationEnd { .. } => "animationend",
             Self::AnimationCancel { .. } => "animationcancel",
 
+            Self::BeforeToggle { .. } => "beforetoggle",
+            Self::Toggle { .. } => "toggle",
+
             Self::TransitionRun { .. } => "transitionrun",
             Self::TransitionStart { .. } => "transitionstart",
             Self::TransitionEnd { .. } => "transitionend",
@@ -614,6 +628,9 @@ impl DomEventData {
             Self::AnimationEnd { .. } => DomEventKind::AnimationEnd,
             Self::AnimationCancel { .. } => DomEventKind::AnimationCancel,
 
+            Self::BeforeToggle { .. } => DomEventKind::BeforeToggle,
+            Self::Toggle { .. } => DomEventKind::Toggle,
+
             Self::TransitionRun { .. } => DomEventKind::TransitionRun,
             Self::TransitionStart { .. } => DomEventKind::TransitionStart,
             Self::TransitionEnd { .. } => DomEventKind::TransitionEnd,
@@ -694,6 +711,8 @@ impl DomEventData {
             Self::AnimationEnd { .. } => false,
             Self::AnimationCancel { .. } => false,
 
+            Self::BeforeToggle { .. } | Self::Toggle { .. } => false,
+
             Self::TransitionRun { .. } => false,
             Self::TransitionStart { .. } => false,
             Self::TransitionEnd { .. } => false,
@@ -773,6 +792,8 @@ impl DomEventData {
             Self::AnimationIteration { .. } => true,
             Self::AnimationEnd { .. } => true,
             Self::AnimationCancel { .. } => true,
+
+            Self::BeforeToggle { .. } | Self::Toggle { .. } => false,
 
             Self::TransitionRun { .. } => true,
             Self::TransitionStart { .. } => true,
@@ -1194,6 +1215,13 @@ pub struct BlitzAnimationEvent {
     /// The pseudo-element the animation runs on (e.g. `::before`), or an empty string
     /// if it runs on the element itself
     pub pseudo_element: String,
+}
+
+/// Data for the events `beforetoggle` and `toggle`
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BlitzToggleEvent {
+    /// Whether the element is open after the change
+    pub is_open: bool,
 }
 
 /// Data for the events of a CSS transition (`transitionrun`, `transitionend`, etc)
