@@ -40,3 +40,16 @@ fn balances_lines_in_the_full_width() {
         );
     }
 }
+
+#[test]
+fn a_clamped_text_shows_as_much_as_fits() {
+    let html = "<style>div { width: 85px; font: 16px monospace; overflow: hidden;
+          display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+         .b { text-wrap: balance }</style>
+         <div id=plain>1 2 3 4 5 6 7 8 9 0 1 2</div>
+         <div id=balanced class=b>1 2 3 4 5 6 7 8 9 0 1 2</div>";
+    let mut doc = HtmlDocument::from_html(html, DocumentConfig::default());
+    doc.resolve_at_time_origin();
+    let first = |id| lines(&doc, id).into_iter().take(2).collect::<Vec<_>>();
+    assert_eq!(first("plain"), first("balanced"));
+}

@@ -121,16 +121,20 @@ struct PendingFloat {
 #[cfg(feature = "floats")]
 const FIT_TOLERANCE: f32 = 0.001;
 
-/// The smallest width that needs as many lines as `max_advance`. Longer texts than Chromium
-/// balances keep the full width.
-fn balanced_advance(layout: &mut parley::Layout<crate::node::TextBrush>, max_advance: f32) -> f32 {
+/// The smallest width that needs as many lines as `max_advance`. Texts longer than those that
+/// Chromium balances or than `max_lines` keep the full width.
+fn balanced_advance(
+    layout: &mut parley::Layout<crate::node::TextBrush>,
+    max_advance: f32,
+    max_lines: Option<usize>,
+) -> f32 {
     const MAX_LINES: usize = 6;
     if !max_advance.is_finite() {
         return max_advance;
     }
     layout.break_all_lines(Some(max_advance));
     let lines = layout.len();
-    if !(2..=MAX_LINES).contains(&lines) {
+    if !(2..=max_lines.unwrap_or(MAX_LINES).min(MAX_LINES)).contains(&lines) {
         return max_advance;
     }
     let mut too_small = layout.calculate_content_widths().min.min(max_advance);
@@ -1036,6 +1040,7 @@ impl LayoutPassState<'_> {
         );
 
         // `text-wrap: balance` breaks the lines at a smaller width, but aligns them in the full one
+        let clamp = self.max_lines(node_id);
         let balanced = self.nodes[node_id].primary_styles().is_some_and(|s| {
             s.clone_text_wrap_style() == style::values::computed::TextWrapStyle::Balance
         });
@@ -1050,7 +1055,7 @@ impl LayoutPassState<'_> {
                 .iter()
                 .any(|b| b.kind == InlineLayoutBoxKind::Floated);
         let line_advance = if balanced {
-            balanced_advance(&mut inline_layout.layout, max_advance)
+            balanced_advance(&mut inline_layout.layout, max_advance, clamp)
         } else {
             max_advance
         };
