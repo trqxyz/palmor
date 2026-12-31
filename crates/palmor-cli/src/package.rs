@@ -1,4 +1,5 @@
-//! `palmor build`: a `.deb` for Debian and Ubuntu, and a `.tar.gz` to unpack into `~/.local`.
+//! `palmor build`. Linux: a `.deb` for Debian and Ubuntu, and a `.tar.gz` to unpack into
+//! `~/.local`. macOS: an app in a `.zip`. Windows: the program in a `.zip`.
 
 use flate2::{Compression, write::GzEncoder};
 use serde::Deserialize;
@@ -42,11 +43,27 @@ fn show<E: std::fmt::Display>(path: &Path) -> impl FnOnce(E) -> String {
 pub fn build(cargo: &[String]) -> Result<(), String> {
     let app = compile(cargo)?;
     let program = fs::read(&app.program).map_err(show(&app.program))?;
-    let glibc = newest_glibc(&program);
-    let files = files(&app, program)?;
     let dist = app.folder.join("dist");
     fs::create_dir_all(&dist).map_err(show(&dist))?;
+    let save = |name: String, bytes: &[u8]| {
+        let path = dist.join(name);
+        fs::write(&path, bytes).map_err(show(&path))?;
+        println!("{:>7.1} MB  {}", bytes.len() as f64 / 1e6, path.display());
+        Ok::<_, String>(())
+    };
+    let system = std::env::consts::OS;
+    if system != "linux" {
+        let files = match system {
+            "macos" => bundle(&app, program)?,
+            _ => vec![(format!("{}.exe", app.settings.name), 0o755, program)],
+        };
+        let arch = std::env::consts::ARCH;
+        let name = format!("{}_{}_{system}-{arch}.zip", app.package, app.version);
+        return save(name, &crate::zip::pack(&files)?);
+    }
 
+    let glibc = newest_glibc(&program);
+    let files = files(&app, program)?;
     let base = format!("{}_{}", app.package, app.version);
     let (deb_arch, arch) = (debian_arch()?, std::env::consts::ARCH);
     let outputs = [
@@ -57,9 +74,7 @@ pub fn build(cargo: &[String]) -> Result<(), String> {
         (format!("{base}_linux-{arch}.tar.gz"), archive(&files, "")?),
     ];
     for (name, bytes) in outputs {
-        let path = dist.join(name);
-        fs::write(&path, &bytes).map_err(show(&path))?;
-        println!("{:>7.1} MB  {}", bytes.len() as f64 / 1e6, path.display());
+        save(name, &bytes)?;
     }
     println!("Unpack the .tar.gz into ~/.local to install it for one user.");
     if let Some((major, minor)) = glibc {
@@ -198,6 +213,84 @@ fn files(app: &App, program: Vec<u8>) -> Result<Vec<File>, String> {
     ])
 }
 
+/// `Name.app` for macOS
+fn bundle(app: &App, program: Vec<u8>) -> Result<Vec<File>, String> {
+    let Settings { id, name, icon, .. } = &app.settings;
+    let text = |t: &str| {
+        t.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    };
+    let keys = [
+        ("CFBundleIdentifier", id.as_str()),
+        ("CFBundleName", name),
+        ("CFBundleDisplayName", name),
+        ("CFBundleExecutable", &app.package),
+        ("CFBundleIconFile", "icon"),
+        ("CFBundlePackageType", "APPL"),
+        ("CFBundleShortVersionString", &app.version),
+        ("CFBundleVersion", &app.version),
+        ("CFBundleInfoDictionaryVersion", "6.0"),
+        ("LSMinimumSystemVersion", "11.0"),
+    ];
+    let keys: String = keys
+        .iter()
+        .map(|(key, value)| format!("  <key>{key}</key><string>{}</string>\n", text(value)))
+        .collect();
+    let list = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST \
+         1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n\
+         <dict>\n{keys}  <key>NSHighResolutionCapable</key><true/>\n</dict>\n</plist>\n"
+    );
+    let path = app.folder.join(icon);
+    let picture = fs::read(&path).map_err(show(&path))?;
+    let icon = icns(&picture).map_err(show(&path))?;
+    let inside = |path: &str| format!("{name}.app/Contents/{path}");
+    Ok(vec![
+        (inside("Info.plist"), 0o644, list.into_bytes()),
+        (inside(&format!("MacOS/{}", app.package)), 0o755, program),
+        (inside("Resources/icon.icns"), 0o644, icon),
+    ])
+}
+
+/// An icon for macOS: PNG pictures of the sizes it knows
+fn icns(picture: &[u8]) -> Result<Vec<u8>, String> {
+    const SIZES: [(u32, &[u8; 4]); 4] = [
+        (128, b"ic07"),
+        (256, b"ic08"),
+        (512, b"ic09"),
+        (1024, b"ic10"),
+    ];
+    let mut pictures = Vec::new();
+    if let Some(size) = png_size(picture) {
+        let known = SIZES.iter().find(|s| s.0 == size);
+        let (_, kind) = known.ok_or("macOS needs a PNG with 128, 256, 512 or 1024 pixels")?;
+        pictures.push((kind, picture.to_vec()));
+    } else {
+        let svg = resvg::usvg::Tree::from_data(picture, &Default::default(), &Default::default());
+        let svg = svg.map_err(|e| format!("the icon is neither a square PNG nor SVG: {e}"))?;
+        for (size, kind) in &SIZES {
+            let mut pixels = resvg::tiny_skia::Pixmap::new(*size, *size).unwrap();
+            let (x, y) = (svg.size().width(), svg.size().height());
+            let scale = *size as f32 / x.max(y);
+            let middle = |side: f32| (*size as f32 - side * scale) / 2.0;
+            let place = resvg::tiny_skia::Transform::from_scale(scale, scale)
+                .post_translate(middle(x), middle(y));
+            resvg::render(&svg, place, &mut pixels.as_mut());
+            pictures.push((kind, pixels.encode_png().map_err(|e| e.to_string())?));
+        }
+    }
+    let size: usize = pictures.iter().map(|p| p.1.len() + 8).sum();
+    let mut out = b"icns".to_vec();
+    out.extend((size as u32 + 8).to_be_bytes());
+    for (kind, png) in pictures {
+        out.extend(*kind);
+        out.extend((png.len() as u32 + 8).to_be_bytes());
+        out.extend(png);
+    }
+    Ok(out)
+}
+
 /// The side of a square PNG
 fn png_size(png: &[u8]) -> Option<u32> {
     let header = png.strip_prefix(b"\x89PNG\r\n\x1a\n")?.get(8..16)?;
@@ -315,6 +408,50 @@ mod tests {
         let program = b"\0GLIBC_2.9\0GLIBC_2.34\0GLIBC_PRIVATE\0GLIBC_2.4\0";
         assert_eq!(newest_glibc(program), Some((2, 34)));
         assert_eq!(newest_glibc(b"static"), None);
+    }
+
+    #[test]
+    fn makes_an_app_for_macos() {
+        let folder = tempfile::tempdir().unwrap();
+        fs::write(
+            folder.path().join("icon.svg"),
+            include_str!("../templates/icon.svg"),
+        )
+        .unwrap();
+        let app = App {
+            settings: Settings {
+                id: "com.example.notes".into(),
+                name: "Notes & more".into(),
+                icon: "icon.svg".into(),
+                categories: vec![],
+                bin: None,
+            },
+            package: "notes".into(),
+            version: "1.2.3".into(),
+            description: "Notes".into(),
+            author: "Ada".into(),
+            folder: folder.path().into(),
+            program: "notes".into(),
+        };
+        let files = bundle(&app, b"program".repeat(100)).unwrap();
+        let list = String::from_utf8_lossy(&files[0].2);
+        assert!(list.contains("<string>Notes &amp; more</string>"));
+        assert!(files[2].2.starts_with(b"icns"));
+
+        // The usual tool can read it, where there is one
+        let zip = folder.path().join("app.zip");
+        fs::write(&zip, crate::zip::pack(&files).unwrap()).unwrap();
+        let unpack = Command::new("unzip")
+            .arg("-q")
+            .arg(&zip)
+            .current_dir(folder.path())
+            .status();
+        if let Ok(status) = unpack {
+            assert!(status.success());
+            for (path, _, bytes) in &files {
+                assert_eq!(&fs::read(folder.path().join(path)).unwrap(), bytes);
+            }
+        }
     }
 
     #[test]

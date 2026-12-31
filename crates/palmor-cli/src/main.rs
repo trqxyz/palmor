@@ -2,6 +2,7 @@
 
 mod new;
 mod package;
+mod zip;
 
 use std::process::{Command, ExitCode};
 
@@ -10,7 +11,8 @@ palmor: desktop apps with HTML and CSS, without a WebView
 
   palmor new <folder> [--rust]       create an app, with the logic in JavaScript or in Rust
   palmor check [--shot <file.png>]   run the app without a window and report errors
-  palmor build                       make a .deb and a .tar.gz with an icon and a menu entry
+  palmor build                       package the app for this system: .deb and .tar.gz on Linux,
+                                     an .app in a .zip on macOS, a .zip on Windows
 
 To develop, use `cargo run`: the window reloads when a file in `ui/` changes.
 `new` takes `--engine <folder>` to use a local copy of the palmor repository.

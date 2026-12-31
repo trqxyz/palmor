@@ -1,3 +1,6 @@
+// No console window next to the app on Windows
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use palmor::{App, Window, assets};
 
 fn main() -> Result<(), palmor::Error> {

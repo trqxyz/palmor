@@ -1,3 +1,6 @@
+// No console window next to the app on Windows
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use palmor::{App, Window, assets};
 
 // Called from JavaScript: `await invoke("greet", { name: "Ada" })`
