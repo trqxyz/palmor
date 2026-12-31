@@ -5,9 +5,11 @@ use kurbo::{Affine, Rect};
 use parley::{Affinity, Cursor, GlyphRun, Layout, Line, PositionedLayoutItem, Selection};
 use peniko::Fill;
 use std::sync::Arc;
+use style::properties::style_structs::Effects;
 use style::values::specified::box_::DisplayOutside;
 
 use crate::color::Color;
+use crate::filters::StyloFilter;
 use crate::text_decorations::{
     DecorationRunGeometry, DecorationStackEntry, LineDecoration, ResolvedDecoration,
     ResolvedTextShadow, WinAscentCache, draw_line_text_shadows, flush_line_decorations,
@@ -15,30 +17,71 @@ use crate::text_decorations::{
 };
 use crate::{FONT_EMBOLDEN_ENABLED, SELECTION_COLOR};
 
-/// The combined `opacity` of `node_id` and the inline boxes around it, without the inline root,
-/// whose opacity is a layer.
-pub(crate) fn inline_opacity(
+/// Calls `visit` for `node_id` and the inline boxes around it, innermost first, without the inline
+/// root, whose effects are a layer.
+fn for_each_inline_box(
     doc: &BaseDocument,
     node_id: Option<NodeId>,
     inline_root_id: NodeId,
-) -> f32 {
+    mut visit: impl FnMut(NodeId, &Effects),
+) {
     // An anonymous inline root is not a DOM ancestor of its content
     let root_parent = doc
         .get_node(inline_root_id)
         .filter(|root| root.is_anonymous())
         .and_then(|root| root.parent);
-    let mut opacity = 1.0;
     let mut current = node_id;
     while let Some(id) = current.filter(|&id| id != inline_root_id && Some(id) != root_parent) {
         let Some(node) = doc.get_node(id) else { break };
         if let Some(styles) = node.primary_styles()
             && !styles.clone_display().is_contents()
         {
-            opacity *= styles.get_effects().opacity;
+            visit(id, styles.get_effects());
         }
         current = node.parent;
     }
+}
+
+/// The combined `opacity` of `node_id` and the inline boxes around it.
+pub(crate) fn inline_opacity(
+    doc: &BaseDocument,
+    node_id: Option<NodeId>,
+    inline_root_id: NodeId,
+) -> f32 {
+    let mut opacity = 1.0;
+    for_each_inline_box(doc, node_id, inline_root_id, |_, effects| {
+        opacity *= effects.opacity;
+    });
     opacity
+}
+
+/// The filters of `node_id` and the inline boxes around it, in the order in which they apply.
+pub(crate) fn inline_filters(
+    doc: &BaseDocument,
+    node_id: Option<NodeId>,
+    inline_root_id: NodeId,
+) -> Vec<StyloFilter> {
+    let mut filters = Vec::new();
+    for_each_inline_box(doc, node_id, inline_root_id, |_, effects| {
+        filters.extend(effects.filter.0.iter().cloned());
+    });
+    filters
+}
+
+/// The outermost of `node_id` and the inline boxes around it that has a filter. What is inside of
+/// it is painted in a layer of its own.
+pub(crate) fn inline_filter_box(
+    doc: &BaseDocument,
+    node_id: NodeId,
+    inline_root_id: NodeId,
+) -> Option<NodeId> {
+    let mut outermost = None;
+    for_each_inline_box(doc, Some(node_id), inline_root_id, |id, effects| {
+        if !effects.filter.0.is_empty() {
+            outermost = Some(id);
+        }
+    });
+    outermost
 }
 
 /// Per glyph run values recorded while walking a line, so the line can be painted in
@@ -66,7 +109,8 @@ pub(crate) struct TextPaintOptions {
     pub scale: f64,
     pub brush_override: Option<Color>,
     pub hint: bool,
-    /// Only paint the text of this inline element
+    /// Only paint the text of this inline element. Without it, that of inline elements with a
+    /// filter is left out, as it is painted in their layers.
     pub only_inside: Option<NodeId>,
 }
 
@@ -208,6 +252,7 @@ pub(crate) fn stroke_text<'a>(
                 // The opacity of the inline root and the boxes around it is a layer
                 if index >= outer_boxes.len() {
                     entry.multiply_alpha(inline_opacity(doc, Some(node_id), inline_root_id));
+                    entry.is_filtered = inline_filter_box(doc, node_id, inline_root_id).is_some();
                 }
                 stack.push(entry);
             }
@@ -221,9 +266,14 @@ pub(crate) fn stroke_text<'a>(
                 .map(|e| (e.fill_color, e.text_shadows.clone()))
                 .unwrap_or((Color::BLACK, None));
             let fill_color = brush_override.unwrap_or(fill_color);
-            let shadows = shadows.filter(|_| brush_override.is_none());
+            let is_left_out = match only_inside {
+                Some(id) => !path_scratch.contains(&id),
+                None => {
+                    brush_override.is_none() && stack.last().is_some_and(|entry| entry.is_filtered)
+                }
+            };
+            let shadows = shadows.filter(|_| brush_override.is_none() && !is_left_out);
             // The second pass expects a record for each run
-            let is_left_out = only_inside.is_some_and(|id| !path_scratch.contains(&id));
             let fill_color = if is_left_out {
                 Color::TRANSPARENT
             } else {

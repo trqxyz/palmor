@@ -121,6 +121,8 @@ pub(crate) struct DecorationStackEntry {
     /// Shared (via `Arc`) with the per-run records and decorating boxes so that
     /// consecutive runs with the same shadow can be batched by pointer equality.
     pub(crate) text_shadows: Option<Arc<[ResolvedTextShadow]>>,
+    /// Whether this node is in an inline box with a `filter`.
+    pub(crate) is_filtered: bool,
 }
 
 /// One `text-shadow` layer with all lengths resolved to device pixels.
@@ -174,6 +176,7 @@ pub(crate) fn resolve_decoration_entry(
             fill_color: Color::BLACK,
             decoration: None,
             text_shadows: None,
+            is_filtered: false,
         };
     };
 
@@ -248,6 +251,7 @@ pub(crate) fn resolve_decoration_entry(
     });
 
     DecorationStackEntry {
+        is_filtered: false,
         node_id,
         fill_color,
         decoration,

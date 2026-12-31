@@ -328,3 +328,52 @@ fn a_clip_does_not_cut_what_a_filter_adds() {
         }
     }
 }
+
+#[test]
+fn filters_apply_to_inline_elements() {
+    let page = |style: &str, content: &str| {
+        format!(
+            "<html><body style='margin:0;background:#fff;font:40px/60px monospace'>\
+             a<span style='{style}'>{content}</span></body></html>"
+        )
+    };
+    let painted = |html: &str| {
+        let mut document = doc(html, 1.0);
+        let pixels = render_to_buffer::<VelloCpuImageRenderer, _>(
+            |scene| paint_scene(scene, &mut document, 1.0, CANVAS, CANVAS, 0, 0),
+            CANVAS,
+            CANVAS,
+        );
+        pixels
+            .chunks_exact(4)
+            .map(|color| [color[0], color[1], color[2]])
+            .collect::<Vec<_>>()
+    };
+    let is_gray =
+        |color: [u8; 3]| color[0].abs_diff(color[1]) < 3 && color[1].abs_diff(color[2]) < 3;
+
+    // The text, its line, its box and what is in it, but nothing before it
+    let block = "<i style='display:inline-block;width:20px;height:20px;background:#00f'></i>";
+    let style = "color:red;text-decoration:underline;background:#fc0";
+    let plain = painted(&page(style, &format!("b{block}")));
+    let gray = painted(&page(
+        &format!("{style};filter:grayscale(1)"),
+        &format!("b{block}"),
+    ));
+    assert!(plain.iter().any(|&color| !is_gray(color)));
+    assert!(gray.iter().all(|&color| is_gray(color)));
+    for (a, b) in plain.iter().zip(&gray) {
+        assert_eq!(*a == [255; 3], *b == [255; 3], "{a:?} {b:?}");
+    }
+
+    // Each thing is painted once, even with filters in filters
+    let once = painted(&page("opacity:0.5", "b"));
+    let nested = painted(&page(
+        "filter:opacity(0.5)",
+        "<b style='font-weight:400;filter:grayscale(0)'>b</b>",
+    ));
+    assert!(once.iter().any(|color| color[0] < 140));
+    for (a, b) in once.iter().zip(&nested) {
+        assert!(a[0].abs_diff(b[0]) < 3, "{a:?} {b:?}");
+    }
+}

@@ -3,7 +3,7 @@
 use super::ElementCx;
 use super::box_shadow::ResolvedBoxShadow;
 use crate::color::ToColorColor as _;
-use crate::text::inline_opacity;
+use crate::text::{inline_filter_box, inline_opacity};
 use anyrender::{BoxShadowKind, PaintScene};
 use blitz_dom::node::{TextLayout, block_axis_frame, content_area};
 use blitz_dom::{CopyStyleGetters, Node, NodeId};
@@ -78,12 +78,17 @@ impl ElementCx<'_, '_> {
 
     /// Paint the boxes of the inline elements in this inline root, below its text. `transform`
     /// is that of the text.
+    ///
+    /// Those with a filter, and the boxes in them, are left out and the outermost of them returned:
+    /// each is to be painted in a layer, with its id as `only_inside`.
     pub(super) fn draw_inline_boxes(
         &self,
         scene: &mut impl PaintScene,
         text_layout: &TextLayout,
         transform: Affine,
-    ) {
+        only_inside: Option<NodeId>,
+    ) -> Vec<NodeId> {
+        let mut filtered = Vec::new();
         let doc = self.context.dom;
         let root_id = self.node.id;
         let root_parent = if self.node.is_anonymous() {
@@ -138,7 +143,16 @@ impl ElementCx<'_, '_> {
                 for &node in path.iter().rev() {
                     let index = *box_indices.entry(node.id).or_insert_with(|| {
                         let style = node.primary_styles()?;
-                        if !style.get_box().display.is_inline_flow() || !is_visible(&style) {
+                        if !style.get_box().display.is_inline_flow() {
+                            return None;
+                        }
+                        if !style.get_effects().filter.0.is_empty()
+                            && node.is_non_atomic_inline()
+                            && inline_filter_box(doc, node.id, root_id) == Some(node.id)
+                        {
+                            filtered.push(node.id);
+                        }
+                        if !is_visible(&style) {
                             return None;
                         }
                         // The style of an atomic inline is painted with its own box
@@ -167,6 +181,9 @@ impl ElementCx<'_, '_> {
         }
 
         for inline_box in &mut boxes {
+            if inline_filter_box(doc, inline_box.node.id, root_id) != only_inside {
+                continue;
+            }
             let [top, bottom] = block_axis_frame(&inline_box.style);
             for fragment in &mut inline_box.fragments {
                 fragment.rect.y0 -= top as f64 * self.scale;
@@ -188,6 +205,7 @@ impl ElementCx<'_, '_> {
                 |scene| self.draw_inline_box(scene, inline_box, transform),
             );
         }
+        filtered
     }
 
     fn draw_inline_box<S: PaintScene>(

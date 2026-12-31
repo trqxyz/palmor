@@ -14,6 +14,7 @@ pub(crate) mod text_input;
 
 use self::backdrop_filter::BackdropPass;
 use blitz_dom::CopyStyleGetters;
+use std::borrow::Cow;
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -28,7 +29,7 @@ use crate::kurbo_css::NonUniformRoundedRectRadii;
 use crate::layers::LayerManager;
 use crate::perspective::Perspective;
 use crate::sizing::compute_object_fit;
-use crate::text::{DrawTextContext, TextPaintOptions, inline_opacity};
+use crate::text::{DrawTextContext, TextPaintOptions, inline_filters, inline_opacity};
 use anyrender::{AntiAliasing, PaintScene, Scene};
 use blitz_dom::node::{
     ListItemLayout, ListItemLayoutPosition, Marker, NodeData, RasterImageData, TextInputData,
@@ -684,6 +685,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
 
         let effects = styles.get_effects();
         let mut opacity = effects.opacity;
+        let mut filters = Cow::Borrowed(&*effects.filter.0);
         // The inline boxes around an atomic inline have no layer
         if let Some(root_id) = node.layout_parent.get()
             && node.parent != Some(root_id)
@@ -693,6 +695,10 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                 .is_some_and(|root| root.flags.is_inline_root())
         {
             opacity *= inline_opacity(self.dom, node.parent, root_id);
+            let outer_filters = inline_filters(self.dom, node.parent, root_id);
+            if !outer_filters.is_empty() {
+                filters.to_mut().extend(outer_filters);
+            }
         }
         if opacity == 0.0 {
             return;
@@ -788,7 +794,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         let mut has_opacity = has_opacity && !is_backdrop_root;
         let mut opacity = if is_backdrop_root { 1.0 } else { opacity };
         // A layer is only needed where several things are drawn over each other
-        if has_opacity && effects.filter.0.is_empty() && !should_clip && cx.paints_only_a_color() {
+        if has_opacity && filters.is_empty() && !should_clip && cx.paints_only_a_color() {
             cx.fade = std::mem::replace(&mut opacity, 1.0);
             has_opacity = false;
         }
@@ -799,9 +805,9 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
         // that is not known, the layer, and its filter's region, reach the viewport instead (mapped
         // into this element's space): nothing outside it is seen. A filter region left at the border
         // box cuts the overflow off as soon as a blur runs.
-        let unclipped = !effects.filter.0.is_empty() || (has_opacity && !should_clip);
+        let unclipped = !filters.is_empty() || (has_opacity && !should_clip);
         let mut content_bounds = border_box;
-        let ink_bounds = (unclipped && effects.filter.0.is_empty())
+        let ink_bounds = (unclipped && filters.is_empty())
             .then(|| self.ink_bounds(node))
             .flatten();
         if let Some(ink_bounds) = ink_bounds {
@@ -810,16 +816,10 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             content_bounds = content_bounds
                 .union(ink_bounds)
                 .inflate(1.5 * pixel, 1.5 * pixel);
-        } else if unclipped && cx.transform.determinant().abs() > f64::EPSILON {
-            let mut viewport = self.viewport_rect();
-            if self.projection.get().is_some() {
-                // It can end up in the window from far outside
-                viewport = viewport.inflate(viewport.width(), viewport.height());
-            }
-            content_bounds =
-                content_bounds.union(cx.transform.inverse().transform_rect_bbox(viewport));
+        } else if unclipped && let Some(viewport) = self.viewport_rect_in(cx.transform) {
+            content_bounds = content_bounds.union(viewport);
         }
-        let filter = convert_filters(&effects.filter.0, content_bounds, self.scale as f32)
+        let filter = convert_filters(&filters, content_bounds, self.scale as f32)
             .filter(|_| !is_backdrop_root)
             .map(Arc::new);
         let has_effect_layer = has_opacity || filter.is_some();
@@ -1076,6 +1076,17 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             self.initial_x + self.width as f64,
             self.initial_y + self.height as f64,
         )
+    }
+
+    /// The viewport in the space of `transform`, with room around it if that is projected
+    fn viewport_rect_in(&self, transform: Affine) -> Option<Rect> {
+        let mut viewport = self.viewport_rect();
+        if self.projection.get().is_some() {
+            // It can end up in the window from far outside
+            viewport = viewport.inflate(viewport.width(), viewport.height());
+        }
+        (transform.determinant().abs() > f64::EPSILON)
+            .then(|| transform.inverse().transform_rect_bbox(viewport))
     }
 
     fn render_node(
@@ -1538,7 +1549,7 @@ impl ElementCx<'_, '_> {
             let transform =
                 self.transform * Affine::translate((pos.x * self.scale, pos.y * self.scale));
 
-            self.draw_inline_boxes(scene, text_layout, transform);
+            let filtered = self.draw_inline_boxes(scene, text_layout, transform, None);
 
             // Render text selection highlight (if any) using cached selection ranges
             if let Some(&(sel_start, sel_end)) = self.context.selection_ranges.get(&self.node.id) {
@@ -1574,13 +1585,14 @@ impl ElementCx<'_, '_> {
                 let r = screen.transform_rect_bbox(Rect::new(0.0, y0 - slack, width, y1 + slack));
                 r.y1 >= clip_rect.y0 && r.y0 <= clip_rect.y1
             };
+            // The cuts count lines from the first one
+            let lines = || {
+                let lines = text_layout.layout.lines();
+                lines.filter(|line| !self.text_overflow_cuts().is_empty() || visible(line))
+            };
             crate::text::stroke_text(
                 scene,
-                // The cuts count lines from the first one
-                text_layout
-                    .layout
-                    .lines()
-                    .filter(|line| !self.text_overflow_cuts().is_empty() || visible(line)),
+                lines(),
                 self.context.dom,
                 transform,
                 options,
@@ -1588,6 +1600,42 @@ impl ElementCx<'_, '_> {
                 &mut draw_text_context,
                 self.text_overflow_cuts(),
             );
+            for id in filtered {
+                let Some(styles) = self.context.dom.tree()[id].primary_styles() else {
+                    continue;
+                };
+                let Some(bounds) = self.context.viewport_rect_in(self.transform) else {
+                    continue;
+                };
+                let filter =
+                    convert_filters(&styles.get_effects().filter.0, bounds, self.scale as f32);
+                self.context.layer_manager.maybe_with_layer(
+                    scene,
+                    true,
+                    BlendMode::default(),
+                    1.0,
+                    self.transform,
+                    &bounds,
+                    filter.map(Arc::new),
+                    None,
+                    |scene| {
+                        self.draw_inline_boxes(scene, text_layout, transform, Some(id));
+                        crate::text::stroke_text(
+                            scene,
+                            lines(),
+                            self.context.dom,
+                            transform,
+                            TextPaintOptions {
+                                only_inside: Some(id),
+                                ..options
+                            },
+                            self.node.id,
+                            &mut draw_text_context,
+                            self.text_overflow_cuts(),
+                        );
+                    },
+                );
+            }
             self.draw_text_overflow_markers(
                 scene,
                 text_layout,
