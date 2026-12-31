@@ -5,20 +5,20 @@
 Лёгкие приложения для компьютера на HTML и CSS. Логика на JavaScript, Rust или на обоих сразу. Без WebView и встроенного Chromium: страницы рисует собственный движок на основе [Blitz](https://github.com/DioxusLabs/blitz).
 
 <!-- headline -->
-**24 МБ памяти и запуск за 31 мс**. У Tauri 207 МБ и 170 мс, у Electron 226 МБ и 175 мс.
+**24 МБ памяти и запуск за 32 мс**. У Tauri 207 МБ и 170 мс, у Electron 226 МБ и 175 мс.
 <!-- /headline -->
 
 <!-- stats -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-dark.png">
-  <img alt="Simple app (memory, MB, start, ms, size with libraries, MB): palmor 24, 31, 22; Blitz 30, 37, 29; egui 34, 29, 9; GTK 4 37, 107, 60; Slint 39, 54, 20; Qt Quick 42, 69, 217; Flutter 68, 88, 80; Tauri 207, 170, 206; Electron 226, 175, 286. Table of 10,000 rows (memory, MB, start, ms, update, ms): palmor, list 27, 39, 4; egui 35, 31, 4; Slint 43, 60, 4; GTK 4 49, 139, 4; Qt Quick 53, 78, 4; Flutter 73, 94, 11; palmor, all rows 243, 685, 78; Blitz 248, 663, 375; Tauri 363, 511, 48; Electron 394, 428, 54." src="docs/images/stats-light.png">
+  <img alt="Simple app (memory, MB, start, ms, size with libraries, MB): palmor 24, 32, 23; Blitz 30, 37, 29; egui 34, 29, 9; GTK 4 37, 107, 60; Slint 39, 54, 20; Qt Quick 42, 69, 217; Flutter 68, 88, 80; Tauri 207, 170, 206; Electron 226, 175, 286. Table of 10,000 rows (memory, MB, start, ms, update, ms): palmor, list 27, 40, 4; egui 35, 31, 4; Slint 43, 60, 4; GTK 4 49, 139, 4; Qt Quick 53, 78, 4; Flutter 73, 94, 11; palmor, all rows 243, 688, 78; Blitz 248, 663, 375; Tauri 363, 511, 48; Electron 394, 428, 54." src="docs/images/stats-light.png">
 </picture>
 <!-- /stats -->
 
 <!-- note -->
 Меньше — лучше. Blitz, Tauri, Electron и «palmor, all rows» держат на странице все 10 000 строк, остальные создают только видимые. В Tauri и Electron это тоже возможно с библиотекой на JavaScript.
 
-Где palmor проигрывает: рисует процессор, поэтому 500 анимированных элементов занимают 100 % одного ядра (Tauri 10 %, Electron 26 %).
+Где palmor проигрывает: рисует процессор, поэтому 500 анимированных элементов занимают 44 % одного ядра (Tauri 10 %, Electron 26 %).
 <!-- /note -->
 
 [Сайт и документация](https://trqxyz.github.io/palmor/ru.html) · [Все замеры и как они сделаны](https://trqxyz.github.io/palmor/report/ru.html)

@@ -8,7 +8,7 @@
   "mesa": "3:26.3.2-1",
   "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
   "ram_kb": 32211308,
-  "date": "2026-12-31 00:53"
+  "date": "2026-12-31 02:46"
  },
  "runs": 20,
  "idle_seconds": 10,
@@ -17,9 +17,9 @@
    "counter": [
     {
      "memory_kb": {
-      "pss": 24425,
-      "anon": 7120,
-      "file": 15429,
+      "pss": 24233,
+      "anon": 5288,
+      "file": 17069,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -27,9 +27,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24862,
-      "anon": 7124,
-      "file": 15862,
+      "pss": 24402,
+      "anon": 5284,
+      "file": 17242,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -37,9 +37,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24681,
-      "anon": 7120,
-      "file": 15685,
+      "pss": 24325,
+      "anon": 5284,
+      "file": 17165,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -47,9 +47,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24887,
-      "anon": 7120,
-      "file": 15891,
+      "pss": 24134,
+      "anon": 5288,
+      "file": 16970,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -57,9 +57,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24628,
-      "anon": 7112,
-      "file": 15640,
+      "pss": 24281,
+      "anon": 5308,
+      "file": 17097,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -67,9 +67,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24660,
-      "anon": 7120,
-      "file": 15664,
+      "pss": 24239,
+      "anon": 5288,
+      "file": 17075,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -77,59 +77,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24730,
-      "anon": 7120,
-      "file": 15734,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24380,
-      "anon": 7124,
-      "file": 15380,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24877,
-      "anon": 7124,
-      "file": 15877,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24574,
-      "anon": 7120,
-      "file": 15578,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24727,
-      "anon": 7232,
-      "file": 15619,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24851,
-      "anon": 7116,
-      "file": 15859,
+      "pss": 24386,
+      "anon": 5308,
+      "file": 17202,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -138,8 +88,8 @@
     {
      "memory_kb": {
       "pss": 24455,
-      "anon": 7124,
-      "file": 15455,
+      "anon": 5304,
+      "file": 17275,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -147,9 +97,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24914,
-      "anon": 7232,
-      "file": 15806,
+      "pss": 24280,
+      "anon": 5288,
+      "file": 17116,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -157,9 +107,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24653,
-      "anon": 7116,
-      "file": 15661,
+      "pss": 24292,
+      "anon": 5288,
+      "file": 17128,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -167,9 +117,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24710,
-      "anon": 7120,
-      "file": 15714,
+      "pss": 24471,
+      "anon": 5288,
+      "file": 17307,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -177,9 +127,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24540,
-      "anon": 7112,
-      "file": 15552,
+      "pss": 23903,
+      "anon": 5288,
+      "file": 16739,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -187,9 +137,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24870,
-      "anon": 7112,
-      "file": 15882,
+      "pss": 24169,
+      "anon": 5288,
+      "file": 17005,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -197,9 +147,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24603,
-      "anon": 7112,
-      "file": 15615,
+      "pss": 23823,
+      "anon": 5288,
+      "file": 16659,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -207,9 +157,59 @@
     },
     {
      "memory_kb": {
-      "pss": 24619,
-      "anon": 7120,
-      "file": 15623,
+      "pss": 24508,
+      "anon": 5288,
+      "file": 17344,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24110,
+      "anon": 5284,
+      "file": 16950,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24104,
+      "anon": 5288,
+      "file": 16940,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24169,
+      "anon": 5288,
+      "file": 17005,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24040,
+      "anon": 5288,
+      "file": 16876,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24280,
+      "anon": 5284,
+      "file": 17120,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -219,9 +219,9 @@
    "todo": [
     {
      "memory_kb": {
-      "pss": 24735,
-      "anon": 7244,
-      "file": 15615,
+      "pss": 24405,
+      "anon": 5388,
+      "file": 17141,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -229,9 +229,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24937,
-      "anon": 7236,
-      "file": 15825,
+      "pss": 24035,
+      "anon": 5388,
+      "file": 16771,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -239,9 +239,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24915,
-      "anon": 7240,
-      "file": 15799,
+      "pss": 24760,
+      "anon": 5388,
+      "file": 17496,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -249,9 +249,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24827,
-      "anon": 7240,
-      "file": 15711,
+      "pss": 24342,
+      "anon": 5388,
+      "file": 17078,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -259,9 +259,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24755,
-      "anon": 7252,
-      "file": 15627,
+      "pss": 24342,
+      "anon": 5392,
+      "file": 17074,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -269,9 +269,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24941,
-      "anon": 7248,
-      "file": 15817,
+      "pss": 24492,
+      "anon": 5388,
+      "file": 17228,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -279,9 +279,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24966,
-      "anon": 7244,
-      "file": 15846,
+      "pss": 24411,
+      "anon": 5392,
+      "file": 17143,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -289,9 +289,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24900,
-      "anon": 7240,
-      "file": 15784,
+      "pss": 24689,
+      "anon": 5396,
+      "file": 17417,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -299,9 +299,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24959,
-      "anon": 7244,
-      "file": 15839,
+      "pss": 24374,
+      "anon": 5388,
+      "file": 17110,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -309,9 +309,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24851,
-      "anon": 7240,
-      "file": 15735,
+      "pss": 24175,
+      "anon": 5392,
+      "file": 16907,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -319,9 +319,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24719,
-      "anon": 7248,
-      "file": 15595,
+      "pss": 24311,
+      "anon": 5392,
+      "file": 17043,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -329,9 +329,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24981,
-      "anon": 7240,
-      "file": 15865,
+      "pss": 24458,
+      "anon": 5396,
+      "file": 17186,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -339,9 +339,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24634,
-      "anon": 7240,
-      "file": 15518,
+      "pss": 24288,
+      "anon": 5392,
+      "file": 17020,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -349,9 +349,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24978,
-      "anon": 7240,
-      "file": 15862,
+      "pss": 24008,
+      "anon": 5388,
+      "file": 16744,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -359,9 +359,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24723,
-      "anon": 7236,
-      "file": 15611,
+      "pss": 24544,
+      "anon": 5396,
+      "file": 17272,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -369,9 +369,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25062,
-      "anon": 7248,
-      "file": 15938,
+      "pss": 24122,
+      "anon": 5392,
+      "file": 16854,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -379,9 +379,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24688,
-      "anon": 7236,
-      "file": 15576,
+      "pss": 24190,
+      "anon": 5392,
+      "file": 16922,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -389,9 +389,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24864,
-      "anon": 7240,
-      "file": 15748,
+      "pss": 24520,
+      "anon": 5384,
+      "file": 17260,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -399,9 +399,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24870,
-      "anon": 7240,
-      "file": 15754,
+      "pss": 24272,
+      "anon": 5388,
+      "file": 17008,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -409,9 +409,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24919,
-      "anon": 7248,
-      "file": 15795,
+      "pss": 24516,
+      "anon": 5396,
+      "file": 17244,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -421,9 +421,9 @@
    "table": [
     {
      "memory_kb": {
-      "pss": 249830,
-      "anon": 232144,
-      "file": 15810,
+      "pss": 249331,
+      "anon": 230152,
+      "file": 17303,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -431,9 +431,9 @@
     },
     {
      "memory_kb": {
-      "pss": 248891,
-      "anon": 231116,
-      "file": 15899,
+      "pss": 249166,
+      "anon": 230028,
+      "file": 17262,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -441,9 +441,9 @@
     },
     {
      "memory_kb": {
-      "pss": 249216,
-      "anon": 231504,
-      "file": 15836,
+      "pss": 248007,
+      "anon": 229008,
+      "file": 17123,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -451,9 +451,9 @@
     },
     {
      "memory_kb": {
-      "pss": 248886,
-      "anon": 231008,
-      "file": 16002,
+      "pss": 249733,
+      "anon": 230944,
+      "file": 16913,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -461,9 +461,9 @@
     },
     {
      "memory_kb": {
-      "pss": 250476,
-      "anon": 232836,
-      "file": 15764,
+      "pss": 250518,
+      "anon": 231552,
+      "file": 17090,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -471,9 +471,9 @@
     },
     {
      "memory_kb": {
-      "pss": 247940,
-      "anon": 230408,
-      "file": 15656,
+      "pss": 247657,
+      "anon": 228464,
+      "file": 17317,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -481,9 +481,9 @@
     },
     {
      "memory_kb": {
-      "pss": 249269,
-      "anon": 231636,
-      "file": 15757,
+      "pss": 249172,
+      "anon": 230024,
+      "file": 17272,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -491,9 +491,9 @@
     },
     {
      "memory_kb": {
-      "pss": 249390,
-      "anon": 231696,
-      "file": 15818,
+      "pss": 250521,
+      "anon": 231556,
+      "file": 17089,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -501,9 +501,9 @@
     },
     {
      "memory_kb": {
-      "pss": 248986,
-      "anon": 231212,
-      "file": 15898,
+      "pss": 248556,
+      "anon": 229528,
+      "file": 17152,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -511,9 +511,9 @@
     },
     {
      "memory_kb": {
-      "pss": 249833,
-      "anon": 232016,
-      "file": 15941,
+      "pss": 248161,
+      "anon": 229012,
+      "file": 17273,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -521,9 +521,9 @@
     },
     {
      "memory_kb": {
-      "pss": 248953,
-      "anon": 231312,
-      "file": 15765,
+      "pss": 248061,
+      "anon": 229004,
+      "file": 17181,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -531,9 +531,9 @@
     },
     {
      "memory_kb": {
-      "pss": 247955,
-      "anon": 230180,
-      "file": 15899,
+      "pss": 250546,
+      "anon": 231556,
+      "file": 17114,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -541,9 +541,9 @@
     },
     {
      "memory_kb": {
-      "pss": 249300,
-      "anon": 231352,
-      "file": 16072,
+      "pss": 248446,
+      "anon": 229516,
+      "file": 17054,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -551,9 +551,9 @@
     },
     {
      "memory_kb": {
-      "pss": 249542,
-      "anon": 231836,
-      "file": 15830,
+      "pss": 248356,
+      "anon": 229528,
+      "file": 16952,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -561,9 +561,9 @@
     },
     {
      "memory_kb": {
-      "pss": 248508,
-      "anon": 230580,
-      "file": 16052,
+      "pss": 248999,
+      "anon": 230020,
+      "file": 17103,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -571,9 +571,9 @@
     },
     {
      "memory_kb": {
-      "pss": 249855,
-      "anon": 232168,
-      "file": 15811,
+      "pss": 250479,
+      "anon": 231556,
+      "file": 17047,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -581,9 +581,9 @@
     },
     {
      "memory_kb": {
-      "pss": 248942,
-      "anon": 231312,
-      "file": 15754,
+      "pss": 248984,
+      "anon": 229952,
+      "file": 17156,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -591,9 +591,9 @@
     },
     {
      "memory_kb": {
-      "pss": 250221,
-      "anon": 232504,
-      "file": 15841,
+      "pss": 247873,
+      "anon": 229012,
+      "file": 16985,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -601,9 +601,9 @@
     },
     {
      "memory_kb": {
-      "pss": 248941,
-      "anon": 231080,
-      "file": 15985,
+      "pss": 250685,
+      "anon": 231548,
+      "file": 17261,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -611,9 +611,9 @@
     },
     {
      "memory_kb": {
-      "pss": 248340,
-      "anon": 230376,
-      "file": 16088,
+      "pss": 250341,
+      "anon": 231548,
+      "file": 16917,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -623,202 +623,202 @@
    "anim": [
     {
      "memory_kb": {
-      "pss": 30726,
-      "anon": 14608,
-      "file": 14242,
+      "pss": 28831,
+      "anon": 11760,
+      "file": 15195,
       "vram": 0
      },
-     "idle_cpu_pct": 96.8,
+     "idle_cpu_pct": 47.6,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30736,
-      "anon": 14608,
-      "file": 14252,
+      "pss": 28502,
+      "anon": 11516,
+      "file": 15110,
       "vram": 0
      },
-     "idle_cpu_pct": 96.99999999999999,
+     "idle_cpu_pct": 48.4,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30833,
-      "anon": 14616,
-      "file": 14341,
+      "pss": 28912,
+      "anon": 11516,
+      "file": 15520,
       "vram": 0
      },
-     "idle_cpu_pct": 95.39999999999999,
+     "idle_cpu_pct": 46.599999999999994,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30763,
-      "anon": 14576,
-      "file": 14311,
+      "pss": 29020,
+      "anon": 11544,
+      "file": 15600,
       "vram": 0
      },
-     "idle_cpu_pct": 96.20000000000002,
+     "idle_cpu_pct": 48.00000000000001,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30893,
-      "anon": 14576,
-      "file": 14441,
+      "pss": 29302,
+      "anon": 11732,
+      "file": 15694,
       "vram": 0
      },
-     "idle_cpu_pct": 97.40000000000002,
+     "idle_cpu_pct": 48.60000000000001,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30763,
-      "anon": 14616,
-      "file": 14271,
+      "pss": 28776,
+      "anon": 11516,
+      "file": 15384,
       "vram": 0
      },
-     "idle_cpu_pct": 97.20000000000002,
+     "idle_cpu_pct": 47.59999999999999,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30706,
-      "anon": 14576,
-      "file": 14254,
+      "pss": 29132,
+      "anon": 11516,
+      "file": 15740,
       "vram": 0
      },
-     "idle_cpu_pct": 95.8,
+     "idle_cpu_pct": 47.8,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30704,
-      "anon": 14564,
-      "file": 14264,
+      "pss": 28594,
+      "anon": 11516,
+      "file": 15202,
       "vram": 0
      },
-     "idle_cpu_pct": 95.4,
+     "idle_cpu_pct": 48.4,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30700,
-      "anon": 14560,
-      "file": 14264,
+      "pss": 28857,
+      "anon": 11516,
+      "file": 15465,
       "vram": 0
      },
-     "idle_cpu_pct": 97.19999999999999,
+     "idle_cpu_pct": 48.2,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30803,
-      "anon": 14576,
-      "file": 14351,
+      "pss": 28756,
+      "anon": 11516,
+      "file": 15364,
       "vram": 0
      },
-     "idle_cpu_pct": 93.60000000000001,
+     "idle_cpu_pct": 48.79999999999999,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30986,
-      "anon": 14576,
-      "file": 14534,
+      "pss": 28771,
+      "anon": 11520,
+      "file": 15375,
       "vram": 0
      },
-     "idle_cpu_pct": 94.2,
+     "idle_cpu_pct": 46.800000000000004,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30850,
-      "anon": 14572,
-      "file": 14402,
+      "pss": 28868,
+      "anon": 11516,
+      "file": 15476,
       "vram": 0
      },
-     "idle_cpu_pct": 96.39999999999999,
+     "idle_cpu_pct": 47.000000000000014,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30734,
-      "anon": 14584,
-      "file": 14274,
+      "pss": 28763,
+      "anon": 11520,
+      "file": 15367,
       "vram": 0
      },
-     "idle_cpu_pct": 97.6,
+     "idle_cpu_pct": 46.800000000000004,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30772,
-      "anon": 14560,
-      "file": 14336,
+      "pss": 29061,
+      "anon": 11516,
+      "file": 15669,
       "vram": 0
      },
-     "idle_cpu_pct": 96.20000000000002,
+     "idle_cpu_pct": 47.4,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 31111,
-      "anon": 14572,
-      "file": 14663,
+      "pss": 28691,
+      "anon": 11516,
+      "file": 15299,
       "vram": 0
      },
-     "idle_cpu_pct": 95.20000000000002,
+     "idle_cpu_pct": 46.20000000000001,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30717,
-      "anon": 14568,
-      "file": 14273,
+      "pss": 28591,
+      "anon": 11512,
+      "file": 15203,
       "vram": 0
      },
-     "idle_cpu_pct": 96.4,
+     "idle_cpu_pct": 46.599999999999994,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30718,
-      "anon": 14580,
-      "file": 14262,
+      "pss": 29109,
+      "anon": 11520,
+      "file": 15713,
       "vram": 0
      },
-     "idle_cpu_pct": 95.2,
+     "idle_cpu_pct": 47.2,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30623,
-      "anon": 14576,
-      "file": 14171,
+      "pss": 28902,
+      "anon": 11520,
+      "file": 15506,
       "vram": 0
      },
-     "idle_cpu_pct": 96.19999999999999,
+     "idle_cpu_pct": 48.4,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30842,
-      "anon": 14568,
-      "file": 14398,
+      "pss": 28715,
+      "anon": 11516,
+      "file": 15323,
       "vram": 0
      },
-     "idle_cpu_pct": 96.19999999999999,
+     "idle_cpu_pct": 47.2,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30800,
-      "anon": 14576,
-      "file": 14348,
+      "pss": 28862,
+      "anon": 11536,
+      "file": 15450,
       "vram": 0
      },
-     "idle_cpu_pct": 99.8,
+     "idle_cpu_pct": 45.599999999999994,
      "processes": 1
     }
    ]
@@ -4877,9 +4877,9 @@
    "counter": [
     {
      "memory_kb": {
-      "pss": 24762,
-      "anon": 7120,
-      "file": 15766,
+      "pss": 24780,
+      "anon": 5288,
+      "file": 17616,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -4887,139 +4887,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24640,
-      "anon": 7120,
-      "file": 15644,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24575,
-      "anon": 7120,
-      "file": 15579,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24644,
-      "anon": 7120,
-      "file": 15648,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24821,
-      "anon": 7116,
-      "file": 15829,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24834,
-      "anon": 7120,
-      "file": 15838,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24734,
-      "anon": 7120,
-      "file": 15738,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24888,
-      "anon": 7120,
-      "file": 15892,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24608,
-      "anon": 7124,
-      "file": 15608,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24818,
-      "anon": 7116,
-      "file": 15826,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24820,
-      "anon": 7112,
-      "file": 15832,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24300,
-      "anon": 7116,
-      "file": 15308,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24741,
-      "anon": 7124,
-      "file": 15741,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24662,
-      "anon": 7232,
-      "file": 15554,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 24801,
-      "anon": 7124,
-      "file": 15801,
+      "pss": 24620,
+      "anon": 5304,
+      "file": 17440,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5028,8 +4898,8 @@
     {
      "memory_kb": {
       "pss": 24386,
-      "anon": 7120,
-      "file": 15390,
+      "anon": 5288,
+      "file": 17222,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5037,9 +4907,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24968,
-      "anon": 7232,
-      "file": 15860,
+      "pss": 24358,
+      "anon": 5288,
+      "file": 17194,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5047,9 +4917,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24667,
-      "anon": 7112,
-      "file": 15679,
+      "pss": 24015,
+      "anon": 5304,
+      "file": 16835,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5057,9 +4927,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24452,
-      "anon": 7112,
-      "file": 15464,
+      "pss": 24215,
+      "anon": 5284,
+      "file": 17055,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5067,9 +4937,139 @@
     },
     {
      "memory_kb": {
-      "pss": 24445,
-      "anon": 7124,
-      "file": 15445,
+      "pss": 23854,
+      "anon": 5308,
+      "file": 16670,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24206,
+      "anon": 5308,
+      "file": 17022,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 23833,
+      "anon": 5284,
+      "file": 16673,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24344,
+      "anon": 5288,
+      "file": 17180,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24197,
+      "anon": 5288,
+      "file": 17033,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24290,
+      "anon": 5288,
+      "file": 17126,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24200,
+      "anon": 5288,
+      "file": 17036,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 23967,
+      "anon": 5284,
+      "file": 16807,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 23939,
+      "anon": 5284,
+      "file": 16779,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24068,
+      "anon": 5284,
+      "file": 16908,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 23952,
+      "anon": 5284,
+      "file": 16792,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 23999,
+      "anon": 5308,
+      "file": 16815,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 24104,
+      "anon": 5288,
+      "file": 16940,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 23996,
+      "anon": 5288,
+      "file": 16832,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5079,9 +5079,9 @@
    "todo": [
     {
      "memory_kb": {
-      "pss": 24865,
-      "anon": 7176,
-      "file": 15813,
+      "pss": 24866,
+      "anon": 5328,
+      "file": 17662,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5089,9 +5089,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24564,
-      "anon": 7180,
-      "file": 15508,
+      "pss": 24139,
+      "anon": 5332,
+      "file": 16931,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5099,9 +5099,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24885,
-      "anon": 7184,
-      "file": 15825,
+      "pss": 24297,
+      "anon": 5332,
+      "file": 17089,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5109,9 +5109,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24963,
-      "anon": 7184,
-      "file": 15903,
+      "pss": 24375,
+      "anon": 5340,
+      "file": 17159,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5119,9 +5119,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24663,
-      "anon": 7180,
-      "file": 15607,
+      "pss": 24370,
+      "anon": 5332,
+      "file": 17162,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5129,9 +5129,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24656,
-      "anon": 7180,
-      "file": 15600,
+      "pss": 24528,
+      "anon": 5336,
+      "file": 17316,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5139,9 +5139,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24861,
-      "anon": 7180,
-      "file": 15805,
+      "pss": 24428,
+      "anon": 5336,
+      "file": 17216,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5149,9 +5149,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24803,
-      "anon": 7180,
-      "file": 15747,
+      "pss": 24339,
+      "anon": 5332,
+      "file": 17131,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5159,9 +5159,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25082,
-      "anon": 7184,
-      "file": 16022,
+      "pss": 24012,
+      "anon": 5328,
+      "file": 16808,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5169,9 +5169,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24982,
-      "anon": 7240,
-      "file": 15866,
+      "pss": 24158,
+      "anon": 5332,
+      "file": 16950,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5179,9 +5179,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24854,
-      "anon": 7236,
-      "file": 15742,
+      "pss": 24376,
+      "anon": 5332,
+      "file": 17168,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5189,9 +5189,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25054,
-      "anon": 7176,
-      "file": 16002,
+      "pss": 24338,
+      "anon": 5340,
+      "file": 17122,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5199,9 +5199,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24891,
-      "anon": 7180,
-      "file": 15835,
+      "pss": 23809,
+      "anon": 5332,
+      "file": 16601,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5209,9 +5209,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25150,
-      "anon": 7180,
-      "file": 16094,
+      "pss": 24389,
+      "anon": 5332,
+      "file": 17181,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5219,9 +5219,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24827,
-      "anon": 7180,
-      "file": 15771,
+      "pss": 23884,
+      "anon": 5332,
+      "file": 16676,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5229,9 +5229,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24906,
-      "anon": 7236,
-      "file": 15794,
+      "pss": 24140,
+      "anon": 5332,
+      "file": 16932,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5239,9 +5239,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24802,
-      "anon": 7184,
-      "file": 15742,
+      "pss": 24493,
+      "anon": 5328,
+      "file": 17289,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5249,9 +5249,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24886,
-      "anon": 7180,
-      "file": 15830,
+      "pss": 24403,
+      "anon": 5332,
+      "file": 17195,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5259,9 +5259,9 @@
     },
     {
      "memory_kb": {
-      "pss": 24643,
-      "anon": 7176,
-      "file": 15591,
+      "pss": 24397,
+      "anon": 5332,
+      "file": 17189,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5269,9 +5269,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25107,
-      "anon": 7184,
-      "file": 16047,
+      "pss": 24380,
+      "anon": 5340,
+      "file": 17164,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5281,9 +5281,9 @@
    "table": [
     {
      "memory_kb": {
-      "pss": 214900,
-      "anon": 196888,
-      "file": 16136,
+      "pss": 213615,
+      "anon": 194924,
+      "file": 16815,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5291,9 +5291,9 @@
     },
     {
      "memory_kb": {
-      "pss": 212496,
-      "anon": 194668,
-      "file": 15952,
+      "pss": 214964,
+      "anon": 195968,
+      "file": 17120,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5301,9 +5301,9 @@
     },
     {
      "memory_kb": {
-      "pss": 213329,
-      "anon": 195512,
-      "file": 15941,
+      "pss": 212476,
+      "anon": 193408,
+      "file": 17192,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5311,9 +5311,9 @@
     },
     {
      "memory_kb": {
-      "pss": 214359,
-      "anon": 196784,
-      "file": 15699,
+      "pss": 214712,
+      "anon": 195960,
+      "file": 16876,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5321,9 +5321,79 @@
     },
     {
      "memory_kb": {
-      "pss": 214171,
-      "anon": 196240,
-      "file": 16055,
+      "pss": 213470,
+      "anon": 194428,
+      "file": 17166,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 212223,
+      "anon": 193416,
+      "file": 16931,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 214415,
+      "anon": 195592,
+      "file": 16947,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 212917,
+      "anon": 193936,
+      "file": 17105,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 214674,
+      "anon": 195964,
+      "file": 16834,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 212703,
+      "anon": 193612,
+      "file": 17215,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 215225,
+      "anon": 195968,
+      "file": 17381,
+      "vram": 0
+     },
+     "idle_cpu_pct": 0.0,
+     "processes": 1
+    },
+    {
+     "memory_kb": {
+      "pss": 212681,
+      "anon": 193416,
+      "file": 17389,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5332,8 +5402,8 @@
     {
      "memory_kb": {
       "pss": 213519,
-      "anon": 195620,
-      "file": 16023,
+      "anon": 194432,
+      "file": 17211,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5341,9 +5411,9 @@
     },
     {
      "memory_kb": {
-      "pss": 213442,
-      "anon": 195952,
-      "file": 15614,
+      "pss": 212490,
+      "anon": 193412,
+      "file": 17202,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5351,9 +5421,9 @@
     },
     {
      "memory_kb": {
-      "pss": 213312,
-      "anon": 195468,
-      "file": 15968,
+      "pss": 214563,
+      "anon": 195960,
+      "file": 16727,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5361,9 +5431,9 @@
     },
     {
      "memory_kb": {
-      "pss": 214171,
-      "anon": 196520,
-      "file": 15775,
+      "pss": 215050,
+      "anon": 195956,
+      "file": 17218,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5371,9 +5441,9 @@
     },
     {
      "memory_kb": {
-      "pss": 214088,
-      "anon": 196256,
-      "file": 15956,
+      "pss": 215038,
+      "anon": 195964,
+      "file": 17198,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5381,9 +5451,9 @@
     },
     {
      "memory_kb": {
-      "pss": 213287,
-      "anon": 195400,
-      "file": 16011,
+      "pss": 215081,
+      "anon": 195964,
+      "file": 17241,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5391,9 +5461,9 @@
     },
     {
      "memory_kb": {
-      "pss": 214383,
-      "anon": 196804,
-      "file": 15703,
+      "pss": 212361,
+      "anon": 193412,
+      "file": 17073,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5401,79 +5471,9 @@
     },
     {
      "memory_kb": {
-      "pss": 212407,
-      "anon": 194472,
-      "file": 16059,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 214910,
-      "anon": 197016,
-      "file": 16018,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 213495,
-      "anon": 195560,
-      "file": 16059,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 213686,
-      "anon": 195748,
-      "file": 16062,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 215027,
-      "anon": 197388,
-      "file": 15763,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 213210,
-      "anon": 195256,
-      "file": 16078,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 214171,
-      "anon": 196296,
-      "file": 15999,
-      "vram": 0
-     },
-     "idle_cpu_pct": 0.0,
-     "processes": 1
-    },
-    {
-     "memory_kb": {
-      "pss": 214809,
-      "anon": 196920,
-      "file": 16013,
+      "pss": 212216,
+      "anon": 193416,
+      "file": 16924,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -5483,202 +5483,202 @@
    "anim": [
     {
      "memory_kb": {
-      "pss": 31022,
-      "anon": 14580,
-      "file": 14566,
+      "pss": 28555,
+      "anon": 11516,
+      "file": 15163,
       "vram": 0
      },
-     "idle_cpu_pct": 96.60000000000002,
+     "idle_cpu_pct": 48.39999999999999,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30966,
-      "anon": 14576,
-      "file": 14514,
+      "pss": 28799,
+      "anon": 11516,
+      "file": 15407,
       "vram": 0
      },
-     "idle_cpu_pct": 96.39999999999999,
+     "idle_cpu_pct": 48.400000000000006,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 31009,
-      "anon": 14568,
-      "file": 14565,
+      "pss": 28967,
+      "anon": 11516,
+      "file": 15575,
       "vram": 0
      },
-     "idle_cpu_pct": 96.6,
+     "idle_cpu_pct": 47.000000000000014,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30936,
-      "anon": 14572,
-      "file": 14488,
+      "pss": 28544,
+      "anon": 11520,
+      "file": 15148,
       "vram": 0
      },
-     "idle_cpu_pct": 95.20000000000002,
+     "idle_cpu_pct": 48.0,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30682,
-      "anon": 14568,
-      "file": 14238,
+      "pss": 28959,
+      "anon": 11556,
+      "file": 15527,
       "vram": 0
      },
-     "idle_cpu_pct": 96.00000000000001,
+     "idle_cpu_pct": 48.60000000000001,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30746,
-      "anon": 14560,
-      "file": 14310,
+      "pss": 28913,
+      "anon": 11520,
+      "file": 15517,
       "vram": 0
      },
-     "idle_cpu_pct": 96.00000000000001,
+     "idle_cpu_pct": 48.4,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30932,
-      "anon": 14568,
-      "file": 14488,
+      "pss": 28928,
+      "anon": 11516,
+      "file": 15536,
       "vram": 0
      },
-     "idle_cpu_pct": 95.6,
+     "idle_cpu_pct": 46.400000000000006,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30759,
-      "anon": 14568,
-      "file": 14315,
+      "pss": 28840,
+      "anon": 11512,
+      "file": 15452,
       "vram": 0
      },
-     "idle_cpu_pct": 96.99999999999999,
+     "idle_cpu_pct": 47.999999999999986,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30980,
-      "anon": 14576,
-      "file": 14528,
+      "pss": 28678,
+      "anon": 11516,
+      "file": 15286,
       "vram": 0
      },
-     "idle_cpu_pct": 95.8,
+     "idle_cpu_pct": 46.39999999999999,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 31058,
-      "anon": 14564,
-      "file": 14618,
+      "pss": 28562,
+      "anon": 11520,
+      "file": 15166,
       "vram": 0
      },
-     "idle_cpu_pct": 96.19999999999999,
+     "idle_cpu_pct": 46.8,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30413,
-      "anon": 14564,
-      "file": 13973,
+      "pss": 28628,
+      "anon": 11516,
+      "file": 15236,
       "vram": 0
      },
-     "idle_cpu_pct": 96.4,
+     "idle_cpu_pct": 47.8,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30953,
-      "anon": 14580,
-      "file": 14497,
+      "pss": 29109,
+      "anon": 11756,
+      "file": 15477,
       "vram": 0
      },
-     "idle_cpu_pct": 94.0,
+     "idle_cpu_pct": 50.2,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30711,
-      "anon": 14588,
-      "file": 14247,
+      "pss": 28923,
+      "anon": 11516,
+      "file": 15531,
       "vram": 0
      },
-     "idle_cpu_pct": 95.79999999999998,
+     "idle_cpu_pct": 47.2,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30968,
-      "anon": 14560,
-      "file": 14532,
+      "pss": 28702,
+      "anon": 11512,
+      "file": 15314,
       "vram": 0
      },
-     "idle_cpu_pct": 95.20000000000002,
+     "idle_cpu_pct": 47.4,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30942,
-      "anon": 14592,
-      "file": 14474,
+      "pss": 28488,
+      "anon": 11516,
+      "file": 15096,
       "vram": 0
      },
-     "idle_cpu_pct": 96.60000000000002,
+     "idle_cpu_pct": 47.2,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 31068,
-      "anon": 14596,
-      "file": 14596,
+      "pss": 28821,
+      "anon": 11516,
+      "file": 15429,
       "vram": 0
      },
-     "idle_cpu_pct": 97.79999999999998,
+     "idle_cpu_pct": 48.2,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30774,
-      "anon": 14580,
-      "file": 14318,
+      "pss": 28864,
+      "anon": 11516,
+      "file": 15472,
       "vram": 0
      },
-     "idle_cpu_pct": 93.19999999999999,
+     "idle_cpu_pct": 46.8,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30425,
-      "anon": 14572,
-      "file": 13977,
+      "pss": 29013,
+      "anon": 11520,
+      "file": 15617,
       "vram": 0
      },
-     "idle_cpu_pct": 96.99999999999999,
+     "idle_cpu_pct": 46.599999999999994,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 31017,
-      "anon": 14580,
-      "file": 14561,
+      "pss": 29031,
+      "anon": 11720,
+      "file": 15435,
       "vram": 0
      },
-     "idle_cpu_pct": 96.39999999999999,
+     "idle_cpu_pct": 46.6,
      "processes": 1
     },
     {
      "memory_kb": {
-      "pss": 30854,
-      "anon": 14588,
-      "file": 14390,
+      "pss": 28606,
+      "anon": 11520,
+      "file": 15210,
       "vram": 0
      },
-     "idle_cpu_pct": 95.39999999999999,
+     "idle_cpu_pct": 45.2,
      "processes": 1
     }
    ]
@@ -8117,9 +8117,9 @@
    "table": [
     {
      "memory_kb": {
-      "pss": 25459,
-      "anon": 7636,
-      "file": 15947,
+      "pss": 25537,
+      "anon": 5932,
+      "file": 17729,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8127,9 +8127,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25897,
-      "anon": 7636,
-      "file": 16385,
+      "pss": 25104,
+      "anon": 5936,
+      "file": 17292,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8137,9 +8137,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25499,
-      "anon": 7632,
-      "file": 15991,
+      "pss": 25195,
+      "anon": 5936,
+      "file": 17383,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8147,9 +8147,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25800,
-      "anon": 7636,
-      "file": 16288,
+      "pss": 24920,
+      "anon": 5936,
+      "file": 17108,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8157,9 +8157,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25690,
-      "anon": 7636,
-      "file": 16178,
+      "pss": 24886,
+      "anon": 5936,
+      "file": 17074,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8167,9 +8167,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25611,
-      "anon": 7676,
-      "file": 16059,
+      "pss": 25228,
+      "anon": 5936,
+      "file": 17416,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8177,9 +8177,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25887,
-      "anon": 7632,
-      "file": 16379,
+      "pss": 25254,
+      "anon": 5932,
+      "file": 17446,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8187,9 +8187,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25877,
-      "anon": 7640,
-      "file": 16361,
+      "pss": 25292,
+      "anon": 5940,
+      "file": 17476,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8197,9 +8197,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25671,
-      "anon": 7640,
-      "file": 16155,
+      "pss": 25039,
+      "anon": 5936,
+      "file": 17227,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8207,9 +8207,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25482,
-      "anon": 7636,
-      "file": 15970,
+      "pss": 25288,
+      "anon": 5940,
+      "file": 17472,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8217,9 +8217,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25643,
-      "anon": 7636,
-      "file": 16131,
+      "pss": 25107,
+      "anon": 5940,
+      "file": 17291,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8227,9 +8227,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25694,
-      "anon": 7636,
-      "file": 16182,
+      "pss": 25295,
+      "anon": 5936,
+      "file": 17483,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8237,9 +8237,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25476,
-      "anon": 7680,
-      "file": 15920,
+      "pss": 25329,
+      "anon": 5936,
+      "file": 17517,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8247,9 +8247,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25554,
-      "anon": 7680,
-      "file": 15998,
+      "pss": 24872,
+      "anon": 5940,
+      "file": 17056,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8257,9 +8257,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25752,
-      "anon": 7632,
-      "file": 16244,
+      "pss": 24911,
+      "anon": 5936,
+      "file": 17099,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8267,9 +8267,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25500,
-      "anon": 7640,
-      "file": 15984,
+      "pss": 24980,
+      "anon": 5940,
+      "file": 17164,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8277,9 +8277,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25667,
-      "anon": 7636,
-      "file": 16155,
+      "pss": 24892,
+      "anon": 5940,
+      "file": 17076,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8287,9 +8287,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25895,
-      "anon": 7636,
-      "file": 16383,
+      "pss": 25185,
+      "anon": 5936,
+      "file": 17373,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8297,9 +8297,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25788,
-      "anon": 7640,
-      "file": 16272,
+      "pss": 25301,
+      "anon": 5932,
+      "file": 17493,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8307,9 +8307,9 @@
     },
     {
      "memory_kb": {
-      "pss": 25694,
-      "anon": 7640,
-      "file": 16178,
+      "pss": 24946,
+      "anon": 5936,
+      "file": 17134,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8321,9 +8321,9 @@
    "table": [
     {
      "memory_kb": {
-      "pss": 28119,
-      "anon": 9968,
-      "file": 16275,
+      "pss": 27733,
+      "anon": 8332,
+      "file": 17525,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8331,9 +8331,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27915,
-      "anon": 9972,
-      "file": 16067,
+      "pss": 27398,
+      "anon": 8216,
+      "file": 17306,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8341,9 +8341,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28012,
-      "anon": 9972,
-      "file": 16164,
+      "pss": 27440,
+      "anon": 8216,
+      "file": 17348,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8351,9 +8351,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28218,
-      "anon": 9968,
-      "file": 16374,
+      "pss": 27375,
+      "anon": 8216,
+      "file": 17283,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8361,9 +8361,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28236,
-      "anon": 9968,
-      "file": 16392,
+      "pss": 27440,
+      "anon": 8220,
+      "file": 17344,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8371,9 +8371,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27949,
-      "anon": 9972,
-      "file": 16101,
+      "pss": 27504,
+      "anon": 8220,
+      "file": 17408,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8381,9 +8381,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28007,
-      "anon": 9968,
-      "file": 16163,
+      "pss": 27423,
+      "anon": 8216,
+      "file": 17331,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8391,9 +8391,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28119,
-      "anon": 9972,
-      "file": 16271,
+      "pss": 27297,
+      "anon": 8216,
+      "file": 17205,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8401,9 +8401,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28010,
-      "anon": 9972,
-      "file": 16162,
+      "pss": 27428,
+      "anon": 8220,
+      "file": 17332,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8411,9 +8411,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27846,
-      "anon": 9976,
-      "file": 15994,
+      "pss": 27737,
+      "anon": 8220,
+      "file": 17641,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8421,9 +8421,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27924,
-      "anon": 9972,
-      "file": 16076,
+      "pss": 27510,
+      "anon": 8224,
+      "file": 17410,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8431,9 +8431,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28019,
-      "anon": 9976,
-      "file": 16167,
+      "pss": 27444,
+      "anon": 8216,
+      "file": 17352,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8441,9 +8441,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28165,
-      "anon": 9996,
-      "file": 16293,
+      "pss": 27274,
+      "anon": 8216,
+      "file": 17182,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8451,9 +8451,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27923,
-      "anon": 9972,
-      "file": 16075,
+      "pss": 27490,
+      "anon": 8216,
+      "file": 17398,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8461,9 +8461,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27995,
-      "anon": 9968,
-      "file": 16151,
+      "pss": 27409,
+      "anon": 8220,
+      "file": 17313,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8471,9 +8471,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27824,
-      "anon": 9972,
-      "file": 15976,
+      "pss": 27446,
+      "anon": 8216,
+      "file": 17354,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8481,9 +8481,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28143,
-      "anon": 9976,
-      "file": 16291,
+      "pss": 27765,
+      "anon": 8220,
+      "file": 17669,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8491,9 +8491,9 @@
     },
     {
      "memory_kb": {
-      "pss": 28216,
-      "anon": 9968,
-      "file": 16372,
+      "pss": 27506,
+      "anon": 8224,
+      "file": 17406,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8501,9 +8501,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27899,
-      "anon": 9972,
-      "file": 16051,
+      "pss": 27482,
+      "anon": 8224,
+      "file": 17382,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
@@ -8511,9 +8511,9 @@
     },
     {
      "memory_kb": {
-      "pss": 27919,
-      "anon": 9968,
-      "file": 16075,
+      "pss": 27777,
+      "anon": 8216,
+      "file": 17685,
       "vram": 0
      },
      "idle_cpu_pct": 0.0,
