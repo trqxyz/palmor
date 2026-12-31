@@ -496,6 +496,9 @@ pub struct BaseDocument {
     pub(crate) responsive_images: HashMap<NodeId, ResponsiveImage>,
     /// `<img>` elements outside of the document that were asked to load their image
     pub(crate) offscreen_images: HashSet<NodeId>,
+    /// Inline `<svg>`s whose content depends on the size of their box, and the size it is made for
+    #[cfg(feature = "svg")]
+    pub(crate) svgs_with_percentages: HashMap<NodeId, (f32, f32)>,
 
     /// Nodes whose `background-image`/`mask-image` layers need flushing to
     /// dedicated storage on the node because their style changed (populated by
@@ -713,6 +716,8 @@ impl BaseDocument {
             pending_images: HashMap::new(),
             responsive_images: HashMap::new(),
             offscreen_images: HashSet::new(),
+            #[cfg(feature = "svg")]
+            svgs_with_percentages: HashMap::new(),
             pending_style_image_nodes: Vec::new(),
             pending_critical_resources: HashSet::new(),
             controls_to_form: HashMap::new(),
@@ -1545,6 +1550,8 @@ impl BaseDocument {
         self.clear_interaction_state_for_removed_node(node_id);
         self.responsive_images.remove(&node_id);
         self.offscreen_images.remove(&node_id);
+        #[cfg(feature = "svg")]
+        self.svgs_with_percentages.remove(&node_id);
         // A node can be laid out by a node that does not own it, for example an
         // anonymous block, and can outlive it. Clear each `layout_parent` that
         // points here, so no surviving node walks into a freed slot.

@@ -2,6 +2,7 @@
 
 use blitz_dom::DocumentConfig;
 use blitz_html::HtmlDocument;
+use blitz_test_harness::Harness;
 use blitz_traits::shell::{ColorScheme, Viewport};
 
 /// The sizes of the elements that `selector` finds in a page 400 pixels wide
@@ -76,4 +77,36 @@ fn buttons_are_as_wide_as_their_content() {
     }
     assert_eq!(button("display:block;width:100%"), 400.0);
     assert_eq!(button("display:block;justify-self:stretch"), 400.0);
+}
+
+#[test]
+fn percentages_in_an_svg_refer_to_its_box() {
+    let mut page = Harness::from_html(
+        "<!DOCTYPE html><style>body { margin: 0 } svg { display: block; width: 50%; height: 80px }
+        </style><div id=box style='width: 400px'><svg><rect width='50%' height='100%' /></svg>
+        </div><svg id=second width=30 height=20 style='width: 60px; height: 40px'>
+        <rect width='100%' height='100%' /></svg>",
+    );
+    page.pump();
+    // The right and bottom end of what is drawn
+    let end = |page: &Harness<HtmlDocument>, selector: &str| {
+        let id = page.doc.query_selector(selector).unwrap().unwrap();
+        let element = page.doc.get_node(id).unwrap().element_data().unwrap();
+        let bounds = element
+            .svg_data()
+            .unwrap()
+            .root()
+            .abs_bounding_box()
+            .unwrap();
+        (bounds.right(), bounds.bottom())
+    };
+    assert_eq!(end(&page, "#box svg"), (100.0, 80.0));
+    assert_eq!(end(&page, "#second"), (60.0, 40.0));
+
+    let id = page.doc.query_selector("#box").unwrap().unwrap();
+    let style =
+        markup5ever::QualName::new(None, markup5ever::ns!(), markup5ever::local_name!("style"));
+    page.doc.mutate().set_attribute(id, style, "width: 600px");
+    page.pump();
+    assert_eq!(end(&page, "#box svg"), (150.0, 80.0));
 }

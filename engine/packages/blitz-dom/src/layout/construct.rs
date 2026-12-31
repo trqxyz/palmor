@@ -512,6 +512,15 @@ fn collect_layout_children_with_wrap(
                 Some((&doc.url, &doc.image_cache)),
             ) {
                 Ok(svg) => {
+                    let has_percentages =
+                        svg.viewbox_aspect_ratio().is_none() && outer_html.contains('%');
+                    if has_percentages {
+                        // Its box is not known yet
+                        doc.svgs_with_percentages
+                            .insert(container_node_id, (0.0, 0.0));
+                    } else {
+                        doc.svgs_with_percentages.remove(&container_node_id);
+                    }
                     doc.get_node_mut(container_node_id)
                         .unwrap()
                         .element_data_mut()

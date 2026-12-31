@@ -30,6 +30,8 @@ struct SerializeOpts {
     computed_svg_style: bool,
     /// Leave out the root element's `transform` attribute, which is applied as a CSS transform
     skip_root_transform: bool,
+    /// Write this as the `width` and `height` of the root instead of its own
+    root_size: Option<(f32, f32)>,
     /// Leave the root background to CSS box painting rather than usvg
     skip_root_background: bool,
 }
@@ -42,6 +44,7 @@ impl SerializeOpts {
             xml_namespaces: false,
             computed_svg_style: false,
             skip_root_transform: false,
+            root_size: None,
             skip_root_background: false,
         }
     }
@@ -189,6 +192,17 @@ impl Node {
     /// computed `color` made available to usvg's `currentColor` resolution.
     #[cfg(feature = "svg")]
     pub fn svg_source(&self) -> String {
+        self.svg_source_with(None)
+    }
+
+    /// [`Self::svg_source`] with the size of its box in place of the `width` and `height` that the
+    /// `<svg>` declares
+    #[cfg(feature = "svg")]
+    pub(crate) fn svg_source_of_size(&self, width: f32, height: f32) -> String {
+        self.svg_source_with(Some((width, height)))
+    }
+
+    fn svg_source_with(&self, root_size: Option<(f32, f32)>) -> String {
         let mut output = String::new();
         let opts = SerializeOpts {
             style: OutputStyle::Normal,
@@ -196,6 +210,7 @@ impl Node {
             xml_namespaces: true,
             computed_svg_style: true,
             skip_root_transform: true,
+            root_size,
             skip_root_background: true,
         };
         self.write_outer_html_in_style(&mut output, opts, 0);
@@ -305,11 +320,22 @@ impl Node {
                     extra_style.push_str("background-color:initial!important");
                 }
 
+                let root_size = opts.root_size.filter(|_| nesting == 0);
+                if let Some((width, height)) = root_size {
+                    writer.push_str(&format!(" width=\"{width}\" height=\"{height}\""));
+                }
+
                 let mut declared_prefixes = Vec::new();
                 for attr in data.attrs() {
                     if opts.skip_root_transform
                         && nesting == 0
                         && attr.name.expanded() == nsname!("transform")
+                    {
+                        continue;
+                    }
+                    if root_size.is_some()
+                        && (attr.name.expanded() == nsname!("width")
+                            || attr.name.expanded() == nsname!("height"))
                     {
                         continue;
                     }

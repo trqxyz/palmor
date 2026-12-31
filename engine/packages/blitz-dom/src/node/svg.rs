@@ -22,6 +22,8 @@ pub struct SvgIntrinsicDimensions {
     /// Whether the root declared a `viewBox` with a zero width or height,
     /// which disables rendering of the element per the SVG spec.
     pub degenerate_view_box: bool,
+    /// The size of the picture that they result in
+    pub resolved: (f32, f32),
 }
 
 impl SvgIntrinsicDimensions {
@@ -62,6 +64,7 @@ impl SvgIntrinsicDimensions {
             view_box,
             preserve_aspect_ratio,
             degenerate_view_box,
+            resolved: (0.0, 0.0),
         }
     }
 }
@@ -111,9 +114,13 @@ impl SvgImageData {
         let doc = roxmltree::Document::parse_with_options(text, xml_options)
             .map_err(usvg::Error::ParsingFailed)?;
         let tree = usvg::Tree::from_xmltree(&doc, options, resolvers)?;
+        let size = tree.size();
         Ok(Self {
             tree: Arc::new(tree),
-            intrinsic_dimensions: SvgIntrinsicDimensions::from_xmltree(&doc),
+            intrinsic_dimensions: SvgIntrinsicDimensions {
+                resolved: (size.width(), size.height()),
+                ..SvgIntrinsicDimensions::from_xmltree(&doc)
+            },
         })
     }
 
@@ -125,7 +132,7 @@ impl SvgImageData {
             .intrinsic_dimensions
             .width
             .is_some_and(|len| len.unit != LengthUnit::Percent);
-        declared.then(|| self.tree.size().width())
+        declared.then_some(self.intrinsic_dimensions.resolved.0)
     }
 
     /// The intrinsic height in CSS px, present only when the root `<svg>`
@@ -136,7 +143,7 @@ impl SvgImageData {
             .intrinsic_dimensions
             .height
             .is_some_and(|len| len.unit != LengthUnit::Percent);
-        declared.then(|| self.tree.size().height())
+        declared.then_some(self.intrinsic_dimensions.resolved.1)
     }
 
     /// The aspect ratio of the root `<svg>`'s `viewBox`, if it declares one.
