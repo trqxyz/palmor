@@ -2,8 +2,8 @@
 
 use crate::events::JsEventHandler;
 use crate::runtime::{
-    Entry, FetchRequest, GEOMETRY_JS, LogLevel, STYLESHEETS_JS, Shared, WindowCommand, eval_script,
-    run_script,
+    CANVAS_JS, Entry, FetchRequest, GEOMETRY_JS, LogLevel, STYLESHEETS_JS, Shared, WindowCommand,
+    eval_script, run_script,
 };
 use crate::value::{Args, buffer_bytes, bytes_of, to_json};
 use base64::Engine as _;
@@ -74,7 +74,7 @@ impl<'js> IntoJs<'js> for MaybeId {
 }
 
 /// `None` becomes `null` (rquickjs maps it to `undefined`)
-struct OrNull<T>(Option<T>);
+pub(crate) struct OrNull<T>(pub Option<T>);
 
 impl<'js, T: IntoJs<'js>> IntoJs<'js> for OrNull<T> {
     fn into_js(self, ctx: &Ctx<'js>) -> Result<Value<'js>> {
@@ -462,12 +462,15 @@ macro_rules! natives {
     };
 }
 
+pub(crate) use natives;
+
 pub(crate) fn table<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>) -> Result<Object<'js>> {
     let t = Object::new(ctx.clone())?;
     tree(ctx, shared, &t)?;
     layout(ctx, shared, &t)?;
     styles(ctx, shared, &t)?;
     platform(ctx, shared, &t)?;
+    crate::canvas::table(ctx, shared, &t)?;
     Ok(t)
 }
 
@@ -1087,7 +1090,11 @@ fn platform<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result
     natives! { t, ctx, shared;
         install = |s, ctx: Ctx<'js>, entry: Object<'js>| { *s.entry.borrow_mut() = Some(Entry::save(&ctx, entry)); };
         evalInternal = |s, ctx: Ctx<'_>, name: String| {
-            let code = if name == "geometry" { GEOMETRY_JS } else { STYLESHEETS_JS };
+            let code = match &*name {
+                "geometry" => GEOMETRY_JS,
+                "canvas" => CANVAS_JS,
+                _ => STYLESHEETS_JS,
+            };
             eval_script(&ctx, &s, code, &format!("palmor:{name}"));
         };
         listen = |s, kind: String| { s.listened.borrow_mut().insert(kind); };

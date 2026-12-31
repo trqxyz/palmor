@@ -405,6 +405,14 @@ impl Document for PalmorDocument {
     }
 
     fn resolve_and_settle(&mut self, now: Timestamp, waker: Option<&Waker>) {
+        self.resolve_until_settled(now, waker);
+        #[cfg(feature = "js")]
+        self.js.show_canvases();
+    }
+}
+
+impl PalmorDocument {
+    fn resolve_until_settled(&mut self, now: Timestamp, waker: Option<&Waker>) {
         if let Clock::Virtual(clock) = &self.clock {
             clock.set(now.since_origin());
             self.run_timers();

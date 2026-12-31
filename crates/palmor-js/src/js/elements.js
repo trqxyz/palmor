@@ -350,7 +350,18 @@ tag("HTMLImageElement", "img", {
 mixin(g.HTMLImageElement, mediaSize); mixin(g.HTMLImageElement, srcAttr);
 g.Image = function (w, h) { const i = document.createElement("img"); if (w !== undefined) i.width = w; if (h !== undefined) i.height = h; return i; };
 g.Image.prototype = g.HTMLImageElement.prototype;
-tag("HTMLCanvasElement", "canvas", { getContext() { n.warnOnce("canvas.getContext is not supported: it returns null"); return null; }, toDataURL() { return "data:,"; } }, { num: [["width", 300], ["height", 150]] });
+const canvasSize = (name, start) => ({ get() { const v = this.getAttribute(name), i = /^\s*\+?\d+/.test(v ?? "") ? parseInt(v, 10) : start; return i; }, set(v) { this.setAttribute(name, Math.max(0, Math.trunc(v) || 0)); }, enumerable: true, configurable: true });
+tag("HTMLCanvasElement", "canvas", {
+    getContext(kind, options) {
+        if (kind !== "2d") { n.warnOnce(`canvas.getContext("${kind}") is not supported: it returns null`); return null; }
+        return (this.$context ??= new g.CanvasRenderingContext2D(this, options));
+    },
+    // A new size clears the canvas, also if it is the same as before
+    setAttribute(name, value) { g.HTMLElement.prototype.setAttribute.call(this, name, value); if (/^(width|height)$/i.test(name)) this.$context?.reset(); },
+    toDataURL() { return this.width && this.height ? (this.getContext("2d"), n.blobUrl("image/png", (n.canvasFlush(), n.canvasPng(this.$)))) : "data:,"; },
+    toBlob(f) { const b = this.width && this.height ? (this.getContext("2d"), n.canvasFlush(), new g.Blob([n.canvasPng(this.$)], { type: "image/png" })) : null; setTimeout(() => f(b), 0); },
+});
+Object.defineProperties(g.HTMLCanvasElement.prototype, { width: canvasSize("width", 300), height: canvasSize("height", 150) });
 tag("HTMLIFrameElement", "iframe", { get contentWindow() { return null; }, get contentDocument() { return null; } }, { str: ["name", "srcdoc", "allow"] }); mixin(g.HTMLIFrameElement, srcAttr);
 const HTMLMediaElement = tag("HTMLMediaElement", "", { play() { return Promise.reject(new DOMException("Media playback is not supported", "NotSupportedError")); }, pause() {}, load() {}, canPlayType() { return ""; }, get paused() { return true; }, get duration() { return NaN; }, get currentTime() { return 0; }, set currentTime(_) {} }, { bool: ["autoplay", "loop", "controls"] });
 g.HTMLVideoElement = TAGS.video = class HTMLVideoElement extends HTMLMediaElement {}; g.HTMLAudioElement = TAGS.audio = class HTMLAudioElement extends HTMLMediaElement {}; mixin(HTMLMediaElement, srcAttr);

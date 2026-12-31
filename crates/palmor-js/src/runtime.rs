@@ -32,6 +32,7 @@ pub(crate) const STYLESHEETS_JS: &str = concat!(
     include_str!("js/stylesheets.js"),
     "\n})();\n"
 );
+pub(crate) const CANVAS_JS: &str = include_str!("js/canvas.js");
 pub(crate) const GEOMETRY_JS: &str = include_str!("js/geometry.js");
 const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow, fs, dialog, notify, run, list } = p;\nexport default p;\n";
 
@@ -207,6 +208,7 @@ pub(crate) struct Shared {
     /// Changes made by native code that the prelude has not seen yet
     pub removed: RefCell<Vec<NodeId>>,
     pub inserted: RefCell<Vec<NodeId>>,
+    pub canvases: RefCell<crate::canvas::Canvases>,
 }
 
 /// The functions that the prelude exports to Rust
@@ -410,6 +412,7 @@ impl JsRuntime {
             entry: RefCell::default(),
             removed: RefCell::default(),
             inserted: RefCell::default(),
+            canvases: RefCell::default(),
         });
         runtime.set_loader(ModuleResolver(shared.clone()), ModuleLoader(shared.clone()));
         let context = Context::full(&runtime).expect("QuickJS context");
@@ -582,6 +585,15 @@ impl JsRuntime {
     pub fn run_frame(&mut self) {
         self.shared.wants_frame.set(false);
         self.call_entry("frame", self.shared.clock.now().as_secs_f64() * 1000.0);
+    }
+
+    /// Show what the page has drawn. Call after layout, before painting.
+    pub fn show_canvases(&mut self) {
+        if !self.shared.canvases.borrow().is_empty() {
+            self.call_entry("canvasFlush", ());
+            let mut doc = self.shared.doc.borrow_mut();
+            self.shared.canvases.borrow_mut().show(&mut doc);
+        }
     }
 
     /// Deliver resize and intersection observations. Call after layout.

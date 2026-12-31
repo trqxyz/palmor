@@ -757,3 +757,120 @@ fn collections_follow_classes() {
     p.run("const found = document.getElementsByClassName('a'), counts = [found.length]; y.classList.add('a'); counts.push(found.length); x.removeAttribute('class'); counts.push(found.length); y.className = ''; counts.push(found.length)");
     p.eq("counts", json!([1, 2, 1, 0]));
 }
+
+const CANVAS: &str = "<canvas id=c width=40 height=30></canvas>";
+/// `at(x, y)`: the colour of a pixel
+const AT: &str = "const x = c.getContext('2d'); const at = (a, b) => [...x.getImageData(a, b, 1, 1).data]; const thrown = (f) => { try { f(); return 'ok'; } catch (e) { return e.name; } }";
+
+#[test]
+fn canvas_draws_and_reads_pixels() {
+    let mut p = page(CANVAS);
+    p.run(AT);
+    p.eq("[c.width, c.height, c.offsetWidth, c.getContext('2d') === x, x.canvas === c, x instanceof CanvasRenderingContext2D, c.getContext('webgl')]", json!([40, 30, 40, true, true, true, null]));
+    p.run("x.fillStyle = 'red'; x.fillRect(0, 0, 10, 10); x.translate(20, 0); x.fillStyle = 'rgb(0 0 255 / 50%)'; x.fillRect(0, 0, 5, 5)");
+    p.eq("at(5, 5)", json!([255, 0, 0, 255]));
+    p.eq("at(22, 2)", json!([0, 0, 255, 128]));
+    p.eq("at(12, 2)", json!([0, 0, 0, 0]));
+    // A path keeps the transform with which it was made
+    p.run("x.resetTransform(); x.fillStyle = '#0f0'; x.beginPath(); x.translate(10, 10); x.moveTo(0, 0); x.lineTo(10, 0); x.lineTo(10, 10); x.lineTo(0, 10); x.setTransform(1, 0, 0, 1, 0, 0); x.fill()");
+    p.eq("at(15, 15)", json!([0, 255, 0, 255]));
+    p.eq(
+        "[x.isPointInPath(15, 15), x.isPointInPath(5, 5), x.isPointInStroke(15, 10)]",
+        json!([true, false, true]),
+    );
+    p.run("x.save(); x.beginPath(); x.rect(0, 0, 5, 5); x.clip(); x.clearRect(0, 0, 40, 30); x.restore()");
+    p.eq(
+        "[at(2, 2), at(7, 7)]",
+        json!([[0, 0, 0, 0], [255, 0, 0, 255]]),
+    );
+    // Any new size clears it, also the same one
+    p.run("x.lineWidth = 7; c.width = 40");
+    p.eq(
+        "[at(7, 7), x.lineWidth, x.fillStyle]",
+        json!([[0, 0, 0, 0], 1, "#000000"]),
+    );
+}
+
+#[test]
+fn canvas_state_is_checked() {
+    let mut p = page(CANVAS);
+    p.run(AT);
+    p.run("x.fillStyle = 'rgba(1, 2, 3, 0.5)'; x.strokeStyle = 'nonsense'; x.globalAlpha = 2; x.lineWidth = -1; x.lineCap = 'x'; x.globalCompositeOperation = 'x'; x.font = 'x'; x.setLineDash([1, 2, 3])");
+    p.eq("[x.fillStyle, x.strokeStyle, x.globalAlpha, x.lineWidth, x.lineCap, x.globalCompositeOperation, x.font, x.getLineDash()]", json!(["rgba(1, 2, 3, 0.5)", "#000000", 1, 1, "butt", "source-over", "10px sans-serif", [1, 2, 3, 1, 2, 3]]));
+    p.run("x.save(); x.fillStyle = 'red'; x.font = 'italic bold 20px/2 \"A B\", serif'; x.scale(2, 3)");
+    p.eq(
+        "[x.fillStyle, x.font, x.getTransform().a, x.getTransform().d]",
+        json!(["#ff0000", "italic bold 20px \"A B\", serif", 2, 3]),
+    );
+    p.run("x.restore()");
+    p.eq(
+        "[x.fillStyle, x.font, x.getTransform().a]",
+        json!(["rgba(1, 2, 3, 0.5)", "10px sans-serif", 1]),
+    );
+    p.eq("[thrown(() => x.arc(0, 0, -1, 0, 1)), thrown(() => x.getImageData(0, 0, 0, 1)), thrown(() => x.createLinearGradient(0, 0, 1, NaN)), thrown(() => x.drawImage({}, 0, 0)), thrown(() => x.createLinearGradient(0, 0, 1, 1).addColorStop(2, 'red'))]", json!(["IndexSizeError", "IndexSizeError", "TypeError", "TypeError", "IndexSizeError"]));
+}
+
+#[test]
+fn canvas_gradients_patterns_images_and_paths() {
+    let mut p = page(CANVAS);
+    p.run(AT);
+    p.run("const g = x.createLinearGradient(0, 0, 40, 0); g.addColorStop(0, 'red'); g.addColorStop(0.5, 'red'); g.addColorStop(0.5, 'blue'); x.fillStyle = g; x.fillRect(0, 0, 40, 30)");
+    p.eq(
+        "[at(5, 5), at(30, 5)]",
+        json!([[255, 0, 0, 255], [0, 0, 255, 255]]),
+    );
+    // A canvas on another, and the change after it
+    p.run("const small = new OffscreenCanvas(2, 1), y = small.getContext('2d'); y.fillStyle = '#0f0'; y.fillRect(0, 0, 1, 1); x.clearRect(0, 0, 40, 30); x.drawImage(small, 0, 0); y.fillStyle = 'red'; y.fillRect(0, 0, 1, 1); x.drawImage(small, 10, 0, 20, 10)");
+    p.eq(
+        "[at(0, 0), at(1, 0), at(12, 5), at(28, 5)]",
+        json!([
+            [0, 255, 0, 255],
+            [0, 0, 0, 0],
+            [255, 0, 0, 255],
+            [0, 0, 0, 0]
+        ]),
+    );
+    p.run("x.clearRect(0, 0, 40, 30); x.fillStyle = x.createPattern(small, 'repeat'); x.fillRect(0, 0, 40, 30)");
+    p.eq(
+        "[at(10, 9), at(11, 9)]",
+        json!([[255, 0, 0, 255], [0, 0, 0, 0]]),
+    );
+    p.run("x.clearRect(0, 0, 40, 30); x.fillStyle = 'blue'; const a = new Path2D('M0 0h10v10h-10z'), b = new Path2D(); b.addPath(a, { e: 20 }); b.rect(0, 20, 5, 5); x.fill(b)");
+    p.eq(
+        "[at(5, 5)[3], at(25, 5)[3], at(2, 22)[3], x.isPointInPath(b, 25, 5)]",
+        json!([0, 255, 255, true]),
+    );
+    p.run("const d = new ImageData(new Uint8ClampedArray([1, 2, 3, 255, 4, 5, 6, 255]), 2); x.putImageData(d, 30, 20)");
+    p.eq(
+        "[at(30, 20), at(31, 20)]",
+        json!([[1, 2, 3, 255], [4, 5, 6, 255]]),
+    );
+    p.eq(
+        "c.toDataURL().slice(0, 30)",
+        "data:image/png;base64,iVBORw0K",
+    );
+}
+
+#[test]
+fn canvas_text_has_a_size() {
+    let mut p = page(CANVAS);
+    p.run(AT);
+    p.run("x.font = '20px sans-serif'; const m = x.measureText('Hxg'), wide = x.measureText('HxgHxg'); x.textAlign = 'center'; const middle = x.measureText('Hxg'); x.fillText('HHHH', 20, 20)");
+    p.eq("[m.width > 20, Math.abs(wide.width - 2 * m.width) < 2, m.actualBoundingBoxAscent > 10, m.actualBoundingBoxDescent > 2, m.fontBoundingBoxAscent >= m.actualBoundingBoxAscent, middle.actualBoundingBoxLeft > 10]", json!([true, true, true, true, true, true]));
+    p.eq(
+        "x.getImageData(0, 0, 40, 30).data.some((v) => v > 200)",
+        true,
+    );
+}
+
+#[test]
+fn many_canvas_operations_stay_in_order() {
+    let mut p = page(CANVAS);
+    p.run(AT);
+    // More than one list of operations, and two canvases in turn
+    p.run("const o = new OffscreenCanvas(40, 30).getContext('2d'); for (let i = 0; i < 5000; i++) { x.fillStyle = `rgb(${i % 256}, 0, 0)`; x.fillRect(0, 0, 40, 30); if (i % 1000 === 0) o.fillRect(i / 1000, 0, 1, 1); }");
+    p.eq(
+        "[at(3, 3), o.getImageData(0, 0, 6, 1).data.filter((v) => v === 255).length]",
+        json!([[4999 % 256, 0, 0, 255], 5]),
+    );
+}

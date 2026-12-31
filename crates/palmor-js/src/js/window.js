@@ -159,6 +159,8 @@ const lazy = (names, load) => {
 };
 lazy(["CSSStyleSheet", "StyleSheet", "StyleSheetList", "CSSRule", "CSSRuleList", "CSSStyleRule", "CSSMediaRule", "CSSKeyframesRule", "CSSKeyframeRule", "CSSSupportsRule", "CSSFontFaceRule", "CSSImportRule", "CSSLayerBlockRule", "CSSContainerRule", "CSSGroupingRule", "CSSPropertyRule", "MediaList"], () => cssom());
 lazy(["DOMPoint", "DOMPointReadOnly", "DOMRect", "DOMRectReadOnly", "DOMRectList", "DOMQuad", "DOMMatrix", "DOMMatrixReadOnly", "WebKitCSSMatrix", "SVGMatrix"], () => { g.__blitz_parse_transform = n.parseTransform; n.evalInternal("geometry"); });
+lazy(["CanvasRenderingContext2D", "CanvasGradient", "CanvasPattern", "TextMetrics", "ImageData", "Path2D", "ImageBitmap", "OffscreenCanvas", "createImageBitmap"], () => { g.__blitz_canvas = n; n.evalInternal("canvas"); delete g.__blitz_canvas; });
+n.canvasFlush = () => {};
 g.CSS = {
     supports: (a, b) => n.cssSupports(String(a), b === undefined ? null : String(b)),
     registerProperty(d) { const e = n.registerProperty(String(d.name), d.syntax ?? "*", !!d.inherits, d.initialValue ?? null); if (e) throw new DOMException(e[1], e[0]); },
@@ -540,7 +542,7 @@ n.install({
         for (const id of inserted) if (n.connected(id)) parsed(wrap(n.parent(id)), [id]);
     },
     navigate,
-    timer: fireTimer, frame: runFrame, afterLayout, resized, settle, receive, checkMedia,
+    timer: fireTimer, frame: runFrame, canvasFlush: () => n.canvasFlush(), afterLayout, resized, settle, receive, checkMedia,
     fail(what, error) { reportError(error); },
     namedGlobals() { for (const id of n.queryAll(document.$, "[id]")) { const k = n.attr(id, "id"); if (k && !(k in g)) Object.defineProperty(g, k, { get: () => document.getElementById(k), set(v) { Object.defineProperty(g, k, { value: v, writable: true, configurable: true, enumerable: true }); }, configurable: true }); } },
 });
