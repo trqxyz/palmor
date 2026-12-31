@@ -16,7 +16,7 @@ wasm = ["dep:palmor-wasm"]
 palmor-wasm = { path = "../palmor-wasm", optional = true }
 palmor-media = { path = "../palmor-media", optional = true }
 palmor-canvas = { path = "../palmor-canvas" }
-blitz-dom = { workspace = true, features = ["file-input"] }
+blitz-dom = { workspace = true, features = ["file-input", "svg"] }
 blitz-traits = { workspace = true }
 markup5ever = "0.40"
 style = { version = "0.26", package = "stylo" }

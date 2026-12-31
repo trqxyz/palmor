@@ -481,7 +481,12 @@ mixin(HTMLElement, { showPopover() { popover(this, true); }, hidePopover() { pop
 class SVGElement extends Element { get ownerSVGElement() { return this.parentNode?.closest?.("svg") ?? null; } get className() { return { baseVal: this.getAttribute("class") ?? "", animVal: this.getAttribute("class") ?? "" }; } set className(v) { this.setAttribute("class", v); } }
 mixin(SVGElement, htmlOrSvg);
 defineHandlers(SVGElement.prototype, HANDLERS);
-class SVGGraphicsElement extends SVGElement { getBBox() { const r = n.rect(this.$); const p = n.rect((this.ownerSVGElement ?? this).$); return { x: r[0] - p[0], y: r[1] - p[1], width: r[2], height: r[3] }; } }
+class SVGGraphicsElement extends SVGElement {
+  getBBox() { const [x, y, width, height] = n.svgBox(this.$); return new DOMRect(x, y, width, height); }
+  getScreenCTM() { return new DOMMatrix(n.svgMatrix(this.$)); }
+  getCTM() { const root = outerSvg(this); const r = n.rect(root.$); return new DOMMatrix([1, 0, 0, 1, -r[0], -r[1]]).multiply(this.getScreenCTM()); }
+}
+const outerSvg = (el) => { let svg = el; for (let up = el; up; up = up.ownerSVGElement) svg = up; return svg; };
 class SVGSVGElement extends SVGGraphicsElement {}
 class SVGGeometryElement extends SVGGraphicsElement { getTotalLength() { return n.pathLength(this.$); } getPointAtLength(d) { const [x, y] = n.pathPoint(this.$, Number(d)); return { x, y }; } }
 class SVGPathElement extends SVGGeometryElement {}

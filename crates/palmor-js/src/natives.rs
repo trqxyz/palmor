@@ -243,49 +243,6 @@ fn utf16_to_byte(text: &str, offset: usize) -> usize {
     text.len()
 }
 
-/// The outline of an SVG shape element in user units
-fn svg_path(doc: &BaseDocument, id: NodeId) -> kurbo::BezPath {
-    let num = |k| {
-        attr(doc, id, k)
-            .and_then(|v| v.trim().trim_end_matches("px").parse::<f64>().ok())
-            .unwrap_or(0.0)
-    };
-    let name = doc
-        .get_node(id)
-        .and_then(|n| n.element_data())
-        .map(|e| e.name.local.to_string());
-    match name.as_deref() {
-        Some("path") => {
-            kurbo::BezPath::from_svg(&attr(doc, id, "d").unwrap_or_default()).unwrap_or_default()
-        }
-        Some("rect") => kurbo::Rect::new(
-            num("x"),
-            num("y"),
-            num("x") + num("width"),
-            num("y") + num("height"),
-        )
-        .to_rounded_rect(num("rx").max(num("ry")))
-        .to_path(0.1),
-        Some("circle") => kurbo::Circle::new((num("cx"), num("cy")), num("r")).to_path(0.01),
-        Some("ellipse") => {
-            kurbo::Ellipse::new((num("cx"), num("cy")), (num("rx"), num("ry")), 0.0).to_path(0.01)
-        }
-        Some("line") => {
-            kurbo::Line::new((num("x1"), num("y1")), (num("x2"), num("y2"))).to_path(0.1)
-        }
-        Some("polyline" | "polygon") => {
-            let points = attr(doc, id, "points").unwrap_or_default();
-            let close = if name.as_deref() == Some("polygon") {
-                "Z"
-            } else {
-                ""
-            };
-            kurbo::BezPath::from_svg(&format!("M{points}{close}")).unwrap_or_default()
-        }
-        _ => kurbo::BezPath::new(),
-    }
-}
-
 fn path_point(path: &kurbo::BezPath, mut distance: f64) -> kurbo::Point {
     let mut last = kurbo::Point::ZERO;
     for segment in path.segments() {
@@ -817,8 +774,20 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
             let raster = doc.get_node(id.0).and_then(|n| n.element_data()).and_then(|e| e.raster_image_data());
             raster.map_or(vec![0, 0], |r| vec![r.width, r.height])
         };
-        pathLength = |s, id: Id| svg_path(&s.doc.borrow(), id.0).perimeter(1e-3);
-        pathPoint = |s, id: Id, d: f64| { let p = path_point(&svg_path(&s.doc.borrow(), id.0), d); vec![p.x, p.y] };
+        svgBox = |s, id: Id| {
+            let mut doc = s.doc.borrow_mut();
+            doc.resolve_at_frame_time();
+            let b = doc.svg_bounding_box(id.0).unwrap_or_default();
+            vec![b.x0, b.y0, b.width(), b.height()]
+        };
+        // From the user units of the element to the window
+        svgMatrix = |s, id: Id| {
+            let mut doc = s.doc.borrow_mut();
+            doc.resolve_at_frame_time();
+            doc.svg_to_client(id.0).unwrap_or_default().as_coeffs().to_vec()
+        };
+        pathLength = |s, id: Id| s.doc.borrow().svg_shape(id.0).perimeter(1e-3);
+        pathPoint = |s, id: Id, d: f64| { let p = path_point(&s.doc.borrow().svg_shape(id.0), d); vec![p.x, p.y] };
         rangeRects = |s, a: Id, from: usize, b: Id, to: usize| {
             // Character precision is not available: use the boxes of the containers
             let mut doc = s.doc.borrow_mut();

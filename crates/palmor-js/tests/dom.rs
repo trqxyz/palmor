@@ -1019,3 +1019,18 @@ fn scripts_say_when_they_are_ready() {
     p.eq("log", json!(["load", 7, "error"]));
     p.eq("document.documentElement.scrollHeight", 600);
 }
+
+#[test]
+fn svg_shapes_have_boxes() {
+    let mut p = page(
+        "<svg style='position:absolute; left:10px; top:20px; width:200px; height:100px' viewBox='0 0 100 50'><g id=g transform='translate(10 0)'><rect id=r x=10 y=5 width=20 height=10 /></g></svg>",
+    );
+    p.run(
+        "const box = (r) => [r.x, r.y, r.width, r.height]; const r = document.querySelector('#r');",
+    );
+    p.eq("box(r.getBBox())", json!([10, 5, 20, 10]));
+    p.eq("box(r.getBoundingClientRect())", json!([50, 30, 40, 20]));
+    p.eq("box(g.getBBox())", json!([10, 5, 20, 10]));
+    p.eq("const m = r.getCTM(); [m.a, m.e, m.f]", json!([2, 20, 0]));
+    p.eq("r.getScreenCTM().e", 30);
+}
