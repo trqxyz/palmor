@@ -176,7 +176,7 @@ To repeat the measurements: `bench/run.sh`. The raw data is in [`bench/results`]
 
 ## Limits
 
-- No Shadow DOM or Web Workers. With `perspective`, 3D transforms keep parallel edges parallel. WebGL works on Linux only. Video has no built-in controls. Full list (in Russian): [docs/COMPAT.md](docs/COMPAT.md).
+- No Shadow DOM or Web Workers. WebGL works on Linux only. Video has no built-in controls. Full list (in Russian): [docs/COMPAT.md](docs/COMPAT.md).
 - Some pages look slightly different than in Chromium: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) (in Russian).
 - Bundle npm packages into one file, for example with Vite or esbuild.
 - Large tables with every row in the page are heavy: 10,000 rows take more than 200 MB. Use `list` for them.
