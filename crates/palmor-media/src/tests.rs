@@ -32,9 +32,18 @@ fn shows_the_first_picture_before_the_start() {
 }
 
 #[test]
+fn decodes_every_picture() {
+    let mut film = Video::open(FILM.into()).ok().unwrap();
+    let mut times = Vec::new();
+    while let Some(frames) = film.next() {
+        times.extend(frames.iter().map(|f| (f.time * 25.0).round() as u32));
+    }
+    assert_eq!(times, (0..50).collect::<Vec<_>>());
+}
+
+#[test]
 fn plays_in_order_and_ends() {
     let (player, woken) = open(FILM);
-    // At its own speed: a busy machine is late for some of the pictures of a faster one
     player.play();
     let start = Instant::now();
     let mut times = Vec::new();
@@ -43,7 +52,7 @@ fn plays_in_order_and_ends() {
         times.extend(player.take_frame().map(|f| f.time));
     }
     assert!(times.is_sorted(), "{times:?}");
-    assert!(times.len() > 30, "{times:?}");
+    // How many of them are in time depends on the machine, see `decodes_every_picture`
     assert!((times.last().unwrap() - 1.96).abs() < 0.001, "{times:?}");
     let seconds = start.elapsed().as_secs_f64();
     assert!((1.95..2.4).contains(&seconds), "{seconds}");
