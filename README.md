@@ -144,7 +144,7 @@ In Rust: `cx.query("#rows").list(10_000, |i| format!("<li>Item {i}</li>"))`.
 
 ### Package it
 
-`palmor build` puts packages into `dist/`: a `.deb` and a `.tar.gz` on Linux, an `.app` in a `.zip` on macOS, a `.zip` on Windows. The macOS app is not signed. `palmor check` runs the app without a window and reports errors.
+`palmor build` makes the program as small as possible and puts packages into `dist/`: a `.deb` and a `.tar.gz` on Linux, an `.app` in a `.zip` on macOS, a `.zip` on Windows. The macOS app is not signed. `palmor check` runs the app without a window and reports errors.
 
 If you do not start with `palmor new`, copy the `[patch.crates-io]` section of a new app into your `Cargo.toml`: palmor uses fixed versions of several libraries.
 
@@ -156,7 +156,7 @@ If you do not start with `palmor new`, copy the `[patch.crates-io]` section of a
 | `cpu` | yes | Drawing on the CPU: less memory, faster start |
 | `gpu` | no | Drawing on the GPU |
 | `accessibility` | yes | Screen readers. On Linux it adds about 3 MB to the program |
-| `http` | no | `fetch`, images and styles from the network |
+| `http` | no | `fetch`, `WebSocket`, `EventSource`, images and styles from the network |
 | `media` | no | `<audio>` and `<video>`: MP3, AAC, FLAC, Vorbis, WAV, H.264 in MP4. Linux needs `libasound2-dev` or `alsa-lib` to build it |
 | `webgl` | yes | WebGL 1 and 2 in `<canvas>`, drawn by the graphics card. Linux only, `getContext` returns `null` elsewhere |
 | `wasm` | no | `WebAssembly`, compiled to machine code. Adds about 14 MB |

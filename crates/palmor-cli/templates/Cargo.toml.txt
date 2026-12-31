@@ -23,9 +23,8 @@ debug = "line-tables-only"
 opt-level = 2
 debug = false
 
+# Builds in a second after a change. `palmor build` takes the time to make the program smaller.
 [profile.release]
-lto = "fat"
-codegen-units = 1
 strip = true
 
 # Fixes that palmor needs and that are not released yet

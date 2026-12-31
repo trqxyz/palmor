@@ -117,6 +117,10 @@ fn compile(cargo: &[String]) -> Result<App, String> {
             "build",
             "--release",
             "--message-format=json-render-diagnostics",
+            // A quarter smaller. Takes a minute longer, so the app does not do it for every
+            // `cargo build --release`.
+            "--config=profile.release.lto='fat'",
+            "--config=profile.release.codegen-units=1",
         ])
         .args(cargo)
         .stderr(std::process::Stdio::inherit())

@@ -353,7 +353,7 @@ fn watch(dir: std::path::PathBuf, handle: AppHandle) {
     std::thread::spawn(move || {
         let mut seen = fingerprint(&dir);
         loop {
-            std::thread::sleep(Duration::from_millis(250));
+            std::thread::sleep(Duration::from_millis(100));
             let now = fingerprint(&dir);
             if now != seen {
                 // Editors and bundlers write in several steps: wait until it is quiet
