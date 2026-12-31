@@ -3,6 +3,7 @@
 use blitz_dom::{BaseDocument, DocumentConfig};
 use blitz_html::{HtmlDocument, HtmlProvider};
 use blitz_traits::shell::{ColorScheme, Viewport};
+use blitz_traits::time::Timestamp;
 use palmor_js::{
     Args, Clock, FetchRequest, FetchResponse, Host, JsRuntime, LogLevel, Reply, RuntimeOptions,
 };
@@ -26,6 +27,7 @@ impl Host for TestHost {
             "/math.js" => Ok(
                 "export const twice = (x) => x * 2; export const here = import.meta.url;".into(),
             ),
+            "/lib.js" => Ok("window.lib = 7".into()),
             path => Err(format!("{path} not found")),
         }
     }
@@ -109,7 +111,9 @@ impl Page {
     }
     fn frame(&mut self) {
         self.js.run_frame();
-        self.doc.borrow_mut().resolve_at_frame_time();
+        self.doc
+            .borrow_mut()
+            .resolve_frame(Timestamp::from_duration(self.now.get()));
         self.js.flush_events();
         self.js.after_layout();
         assert_eq!(self.js.take_errors(), Vec::<String>::new());
@@ -918,4 +922,99 @@ fn web_assembly_works_both_ways() {
     );
     // Many values of the page do not pile up
     p.run("for (let i = 0; i < 20000; i++) e.same({ i })");
+}
+
+/// The expected values come from Node 22 with the full ICU library
+#[test]
+fn formats_for_languages() {
+    let mut p = page("");
+    p.eq(
+        "[(1234567.891).toLocaleString('en-US'), (1234.5).toLocaleString('de'), (1234.5).toLocaleString('es'), (0.256).toLocaleString('fr', { style: 'percent' }), (1.005).toLocaleString('en', { maximumFractionDigits: 2 }), 12345678901234567890n.toLocaleString('en')]",
+        json!(["1,234,567.891", "1.234,5", "1234,5", "26\u{a0}%", "1.01", "12,345,678,901,234,567,890"]),
+    );
+    p.eq(
+        "[[-1234.5, 'en-US', 'USD'], [5, 'ru', 'UAH'], [-5, 'nl', 'EUR'], [1500, 'ja', 'JPY']].map(([v, l, currency]) => v.toLocaleString(l, { style: 'currency', currency }))",
+        json!(["-$1,234.50", "5,00\u{a0}₴", "€\u{a0}-5,00", "￥1,500"]),
+    );
+    p.eq(
+        "[999, 1234, 999999, 25e6].map((v) => new Intl.NumberFormat('en', { notation: 'compact' }).format(v))",
+        json!(["999", "1.2K", "1M", "25M"]),
+    );
+    p.run("const d = new Date(Date.UTC(2026, 11, 31, 15, 4, 5)), f = (l, o) => new Intl.DateTimeFormat(l, { timeZone: 'UTC', ...o }).format(d)");
+    p.eq(
+        "[f('en-US'), f('en-US', { dateStyle: 'full', timeStyle: 'short' }), f('ru', { dateStyle: 'long' }), f('ru', { month: 'long' }), f('de', { dateStyle: 'short' }), f('en-GB', { weekday: 'short', day: '2-digit', month: 'short' }), f('ja', { dateStyle: 'medium' })]",
+        json!(["12/31/2026", "Thursday, December 31, 2026 at 3:04 PM", "31 декабря 2026 г.", "декабрь", "31.12.26", "Thu 31 Dec", "2026/12/31"]),
+    );
+    p.eq(
+        "[new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-1, 'day'), new Intl.RelativeTimeFormat('ru').format(-3, 'hours'), new Intl.ListFormat('en').format(['a', 'b', 'c']), new Intl.PluralRules('uk').select(22), ['b', 'á', 'a', 'B', 'z10', 'z9'].sort(new Intl.Collator('en', { numeric: true }).compare).join(), [...new Intl.Segmenter().segment('a👨‍👩‍👧é')].length]",
+        json!(["yesterday", "3 часа назад", "a, b, and c", "few", "a,á,b,B,z9,z10", 3]),
+    );
+    p.eq(
+        "[typeof Intl.DateTimeFormat().resolvedOptions().timeZone, Intl.NumberFormat('de-AT').resolvedOptions().locale, new Date(NaN).toLocaleString()]",
+        json!(["string", "de-AT", "Invalid Date"]),
+    );
+}
+
+#[test]
+fn cookies_live_until_the_end() {
+    let mut p = page("");
+    p.run("document.cookie = 'a=1; path=/'; document.cookie = 'b=x=y; max-age=100'; document.cookie = 'c=3'; document.cookie = 'c=; expires=Thu, 01 Jan 1970 00:00:00 GMT'; document.cookie = 'a=2'");
+    p.eq("document.cookie", json!("a=2; b=x=y"));
+}
+
+#[test]
+fn xml_http_request() {
+    let mut p = page("");
+    p.run("const log = [], x = new XMLHttpRequest(); x.open('POST', 'https://allowed.test/x'); x.setRequestHeader('X-B', 'b'); x.responseType = 'json'; x.onreadystatechange = () => log.push(x.readyState); x.onload = () => log.push([x.status, x.response.a, x.getResponseHeader('x-a')]); x.onloadend = () => log.push('end'); const form = new FormData(); form.append('name', 'Ada'); form.append('file', new File(['hi'], 'a.txt', { type: 'text/plain' })); x.send(form)");
+    let call = p.host.pending.borrow_mut().pop().unwrap();
+    let response = FetchResponse {
+        status: 200,
+        url: "https://allowed.test/x".into(),
+        headers: vec![("x-a".into(), "1".into())],
+        body: b"{\"a\":5}".to_vec(),
+    };
+    p.js.settle_fetch(call, Ok(response));
+    p.eq("log", json!([2, 3, 4, [200, 5, "1"], "end"]));
+    p.run("log.length = 0; const y = new XMLHttpRequest(); y.open('GET', 'https://denied.test/'); y.onerror = () => log.push('error', y.status); y.send()");
+    p.eq("log", json!(["error", 0]));
+}
+
+#[test]
+fn animates_from_scripts() {
+    let mut p = page("<div id=box style='width: 100px; height: 10px'></div>");
+    p.frame();
+    p.run("const log = [], a = box.animate([{ opacity: 0, backgroundColor: 'red' }, { opacity: 1, backgroundColor: 'red' }], { duration: 1000, easing: 'linear' }); a.onfinish = () => log.push('finish'); a.finished.then((x) => log.push(x === a))");
+    p.frame();
+    p.advance(500);
+    p.frame();
+    p.eq(
+        "[Math.round(getComputedStyle(box).opacity * 10), Math.round(a.currentTime), a.playState, box.getAnimations().length, document.getAnimations()[0] === a]",
+        json!([5, 500, "running", 1, true]),
+    );
+    p.advance(600);
+    p.frame();
+    p.eq("[getComputedStyle(box).opacity, a.playState, log.sort().join(), box.getAnimations().length, box.getAttribute('style'), document.querySelectorAll('head style').length]", json!(["1", "finished", "finish,true", 0, "width: 100px; height: 10px;", 1]));
+    // The end stays with `forwards`, pause holds, cancel takes everything away
+    p.run(
+        "const b = box.animate({ width: ['100px', '200px'] }, { duration: 100, fill: 'forwards' })",
+    );
+    p.advance(150);
+    p.frame();
+    p.eq("box.offsetWidth", 200);
+    p.run("b.cancel(); const c = box.animate({ width: '300px' }, 1000); c.pause(); c.currentTime = 500");
+    p.frame();
+    p.advance(5000);
+    p.frame();
+    p.eq("[box.offsetWidth, c.playState]", json!([200, "paused"]));
+    p.run("c.cancel()");
+    p.frame();
+    p.eq("[box.offsetWidth, c.playState]", json!([100, "idle"]));
+}
+
+#[test]
+fn scripts_say_when_they_are_ready() {
+    let mut p = page("<div style='height: 10px'></div>");
+    p.run("const log = []; for (const src of ['/lib.js', '/missing.js']) { const s = document.createElement('script'); s.onload = () => log.push('load', window.lib); s.onerror = () => log.push('error'); s.src = src; document.body.append(s); }");
+    p.eq("log", json!(["load", 7, "error"]));
+    p.eq("document.documentElement.scrollHeight", 600);
 }

@@ -1,5 +1,6 @@
 // Document, window, observers and the non-DOM web APIs.
 
+const cookies = new Map();
 class Document extends Node {
     get nodeType() { return 9; }
     get nodeName() { return "#document"; }
@@ -22,8 +23,14 @@ class Document extends Node {
     get URL() { return location.href; }
     get documentURI() { return location.href; }
     get referrer() { return ""; }
-    get cookie() { return ""; }
-    set cookie(_) { n.warnOnce("document.cookie is not supported: use localStorage"); }
+    // Kept until the app closes. Nothing is sent to servers.
+    get cookie() { const now = Date.now(); for (const [k, c] of cookies) if (c.until <= now) cookies.delete(k); return [...cookies].map(([k, c]) => (k ? `${k}=${c.value}` : c.value)).join("; "); }
+    set cookie(text) {
+        const [pair, ...rest] = String(text).split(";").map((s) => s.trim()), at = pair.indexOf("="), name = at < 0 ? "" : pair.slice(0, at).trim(); let until = Infinity;
+        for (const r of rest) { const [k, v = ""] = r.split("="); if (/^expires$/i.test(k)) { const d = Date.parse(v.replace(/-/g, " ")); if (!Number.isNaN(d) && until === Infinity) until = d; } if (/^max-age$/i.test(k)) until = Number(v) > 0 ? Date.now() + v * 1000 : 0; }
+        cookies.set(name, { value: pair.slice(at + 1).trim(), until });
+    }
+    getAnimations() { return n.web?.animations() ?? []; }
     get location() { return location; }
     get scrollingElement() { return this.documentElement; }
     get styleSheets() { return cssom().styleSheets(); }
@@ -161,6 +168,16 @@ lazy(["CSSStyleSheet", "StyleSheet", "StyleSheetList", "CSSRule", "CSSRuleList",
 lazy(["DOMPoint", "DOMPointReadOnly", "DOMRect", "DOMRectReadOnly", "DOMRectList", "DOMQuad", "DOMMatrix", "DOMMatrixReadOnly", "WebKitCSSMatrix", "SVGMatrix"], () => { g.__blitz_parse_transform = n.parseTransform; n.evalInternal("geometry"); });
 lazy(["CanvasRenderingContext2D", "CanvasGradient", "CanvasPattern", "TextMetrics", "ImageData", "Path2D", "ImageBitmap", "OffscreenCanvas", "createImageBitmap"], () => { g.__blitz_canvas = n; n.evalInternal("canvas"); delete g.__blitz_canvas; });
 n.canvasFlush = () => {};
+// Languages: the methods of numbers, dates and texts work without `Intl` being loaded before
+const intl = () => { if (!intl.shared) { delete g.Intl; g.__blitz_intl = { data: JSON.parse(n.intlData()), language: n.language(), warn: n.warnOnce }; n.evalInternal("intl"); intl.shared = g.__blitz_intl.shared; delete g.__blitz_intl; } return intl.shared; };
+lazy(["Intl"], intl);
+const method = (C, name, f) => Object.defineProperty(C.prototype, name, { value: { [name](...a) { return f(this, ...a); } }[name], writable: true, configurable: true });
+for (const C of [Number, BigInt]) method(C, "toLocaleString", (v, l, o) => intl()("N", l, o).format(v.valueOf()));
+for (const [name, ...need] of [["toLocaleString", "any", "both"], ["toLocaleDateString", "date", "date"], ["toLocaleTimeString", "time", "time"]]) method(Date, name, (d, l, o) => (Number.isNaN(+d) ? "Invalid Date" : intl()("D", l, o, ...need).format(d)));
+method(String, "localeCompare", (s, other, l, o) => intl()("C", l, o).compare(s, other));
+const web = () => { if (!n.web) { n.webParts = { EventTarget, ProgressEvent, Event, defineHandlers }; g.__blitz_web = n; n.evalInternal("web"); delete g.__blitz_web; } return n.web; };
+lazy(["Animation", "KeyframeEffect", "XMLHttpRequest"], web);
+Object.assign(Element.prototype, { animate(frames, o) { return web().animate(this, frames, o); }, getAnimations(o) { return n.web?.animations(this, o?.subtree) ?? []; } });
 if (n.hasWasm()) lazy(["WebAssembly"], () => { g.__blitz_wasm = n.wasm(); n.evalInternal("wasm"); delete g.__blitz_wasm; });
 g.CSS = {
     supports: (a, b) => n.cssSupports(String(a), b === undefined ? null : String(b)),
@@ -399,7 +416,13 @@ g.fetch = async (input, init) => {
     const r = new Request(input, init);
     r.signal?.throwIfAborted();
     let body = r.body;
-    if (body instanceof FormData || body instanceof URLSearchParams) { body = new URLSearchParams([...body]).toString(); if (!r.headers.has("content-type")) r.headers.set("content-type", "application/x-www-form-urlencoded"); }
+    if (body instanceof URLSearchParams) { body = body.toString(); if (!r.headers.has("content-type")) r.headers.set("content-type", "application/x-www-form-urlencoded;charset=UTF-8"); }
+    if (body instanceof FormData) {
+        const mark = `----palmor${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`, quote = (s) => s.replace(/\r?\n|\r/g, "%0D%0A").replace(/"/g, "%22"), parts = [];
+        for (const [k, v] of body) { const file = v instanceof Blob; parts.push(`--${mark}\r\nContent-Disposition: form-data; name="${quote(k)}"${file ? `; filename="${quote(v.name ?? "blob")}"\r\nContent-Type: ${v.type || "application/octet-stream"}` : ""}\r\n\r\n`, file ? v : v.replace(/\r?\n|\r/g, "\r\n"), "\r\n"); }
+        body = new Blob([...parts, `--${mark}--\r\n`]); r.headers.set("content-type", `multipart/form-data; boundary=${mark}`);
+    }
+    if (body instanceof Blob && body.type && !r.headers.has("content-type")) r.headers.set("content-type", body.type);
     const buf = body === null ? null : bufferOf(typeof body === "string" ? new TextEncoder().encode(body) : body instanceof Blob ? body.$b : body);
     const call = pending((id) => n.fetch(id, r.url, r.method, [...r.headers].flat(), buf));
     const res = await (r.signal ? Promise.race([call, new Promise((_, no) => r.signal.addEventListener("abort", () => no(r.signal.reason), { once: true }))]) : call).catch((e) => { throw r.signal?.aborted ? r.signal.reason : new TypeError("Failed to fetch: " + e.message); });
@@ -526,6 +549,7 @@ n.install({
     dispatch(chain, type, kind, flags, time, nums, strs) {
         // The page itself scrolls: the document is the target, and the event bubbles to the window
         if ((type === "scroll" || type === "scrollend") && chain.length === 1 && chain[0] === document.documentElement?.$) { chain = [document.$]; flags |= 1; }
+        if (n.web && type.startsWith("animation") && strs[0].startsWith("palmor-animate-")) return [0, null];
         const e = KINDS[kind](type, nums, strs);
         e.bubbles = !!(flags & 1); e.cancelable = !!(flags & 2); e.isTrusted = !!(flags & 4); e.timeStamp = time;
         e.$t = chain.length ? chain[0] : g;
@@ -537,6 +561,7 @@ n.install({
         return [(e.$f & 1) | (e.$f & 6 ? 2 : 0) | (ran ? 4 : 0), copied];
     },
     documentEvent(type) { const e = new Event(type, { bubbles: true }); document.dispatchEvent(e); },
+    scriptEvent(type, id) { wrap(id).dispatchEvent(new Event(type)); },
     windowEvent(type) { g.dispatchEvent(new Event(type)); },
     nativeChanges(removed, inserted) {
         for (const id of removed) detached(null, id, true);

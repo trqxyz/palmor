@@ -765,7 +765,14 @@ fn layout<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result<(
             let is_root = doc.try_root_element().is_some_and(|r| r.id == id.0);
             let Some(node) = doc.get_node(id.0) else { return vec![0.0; 4] };
             let at = if is_root { doc.viewport_scroll() } else { *node.scroll_offset() };
-            vec![at.x, at.y, node.scroll_width().round() as f64, node.scroll_height().round() as f64]
+            let (mut w, mut h) = (node.scroll_width(), node.scroll_height());
+            // The page is at least as large as the window
+            if is_root {
+                let (width, height) = doc.viewport().logical_size();
+                let bars = node.final_layout().scrollbar_size;
+                (w, h) = (w.max(width - bars.width), h.max(height - bars.height));
+            }
+            vec![at.x, at.y, w.round() as f64, h.round() as f64]
         };
         scrollTo = |s, id: MaybeId, x: f64, y: f64, mode: String| {
             let mut doc = s.doc.borrow_mut();
@@ -1095,12 +1102,15 @@ fn platform<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result
             let code = match &*name {
                 "geometry" => GEOMETRY_JS,
                 "canvas" => CANVAS_JS,
+                "intl" => include_str!("js/intl.js"),
+                "web" => include_str!("js/web.js"),
                 #[cfg(feature = "wasm")]
                 "wasm" => crate::runtime::WASM_JS,
                 _ => STYLESHEETS_JS,
             };
             eval_script(&ctx, &s, code, &format!("palmor:{name}"));
         };
+        intlData = |_s| include_str!("js/intl-data.json");
         // The functions for `wasm.js`, or null without the feature
         wasm = |s, ctx: Ctx<'js>| as Result<Value<'js>> => {
             #[cfg(feature = "wasm")]

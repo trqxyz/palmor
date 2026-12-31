@@ -17,6 +17,7 @@
 | `openh264` и OpenH264 от Cisco (видео) | BSD-2-Clause | только с `media`. Собирается из исходников, поэтому патентная лицензия Cisco на готовые файлы не действует: распространяя программу с H.264, проверьте патентные условия своей страны |
 | `re_mp4` | MIT | только с `media` |
 | `wasmtime` | Apache-2.0 WITH LLVM-exception | только с возможностью `wasm` |
+| Данные о языках для `Intl` (`crates/palmor-js/src/js/intl-data.json`) | Unicode License v3 | из Unicode CLDR, создаёт `tools/intl-data.mjs` |
 | Компоненты для тестов (`tests/pages/components/src`) | MIT | в программы не попадают, список в [SOURCES.md](../tests/pages/SOURCES.md) |
 | Шрифты для тестов (`tests/pages/fonts`) | OFL-1.1 | в программы не попадают |
 

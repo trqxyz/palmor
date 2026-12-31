@@ -745,6 +745,14 @@ pub(crate) fn eval_script(ctx: &Ctx<'_>, shared: &Shared, code: &str, name: &str
 }
 
 /// Run one `<script>` element
+/// Tell the `<script>` that its file has been run, or why not
+fn script_event(ctx: &Ctx<'_>, shared: &Shared, name: &str, id: NodeId) {
+    if let Some(f) = shared.entry_fn(ctx, "scriptEvent") {
+        shared.catch(ctx, f.call::<_, ()>((name, natives::Id(id))));
+        shared.drain_jobs(ctx);
+    }
+}
+
 pub(crate) fn run_script(ctx: &Ctx<'_>, shared: &Shared, id: NodeId) {
     let (src, text, is_module) = {
         let doc = shared.doc.borrow();
@@ -756,13 +764,17 @@ pub(crate) fn run_script(ctx: &Ctx<'_>, shared: &Shared, id: NodeId) {
             node.attr(local_name!("type")) == Some("module"),
         )
     };
+    let from_file = src.is_some();
     let (code, name) = match src {
         None => (text, shared.base_url.to_string()),
         Some(src) => {
             let loaded = shared.base_url.join(&src).map_err(|e| e.to_string());
             match loaded.and_then(|url| Ok((shared.host.load_script(&url)?, url.to_string()))) {
                 Ok(script) => script,
-                Err(e) => return shared.report(format!("cannot load script {src}: {e}")),
+                Err(e) => {
+                    shared.report(format!("cannot load script {src}: {e}"));
+                    return script_event(ctx, shared, "error", id);
+                }
             }
         }
     };
@@ -789,4 +801,7 @@ pub(crate) fn run_script(ctx: &Ctx<'_>, shared: &Shared, id: NodeId) {
         shared.current_script.set(None);
     }
     shared.drain_jobs(ctx);
+    if from_file {
+        script_event(ctx, shared, "load", id);
+    }
 }

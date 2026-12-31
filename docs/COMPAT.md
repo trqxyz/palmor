@@ -4,7 +4,7 @@
 
 ## Работает
 
-DOM и события (захват, всплытие, делегирование, `AbortSignal`), формы, `classList`, `dataset`, `style`, CSSOM, `getComputedStyle`, геометрия и прокрутка, `MutationObserver`, `ResizeObserver`, `IntersectionObserver`, `matchMedia`, Custom Elements без Shadow DOM, модули ES, таймеры, `requestAnimationFrame`, `fetch` (с разрешением), `URL`, `TextEncoder`, `Blob`, `FormData`, `structuredClone`, `crypto.getRandomValues`, `localStorage`, `history` и `location.hash`.
+DOM и события (захват, всплытие, делегирование, `AbortSignal`), формы, `classList`, `dataset`, `style`, CSSOM, `getComputedStyle`, геометрия и прокрутка, `MutationObserver`, `ResizeObserver`, `IntersectionObserver`, `matchMedia`, Custom Elements без Shadow DOM, модули ES, таймеры, `requestAnimationFrame`, `fetch` и `XMLHttpRequest` (с разрешением), `Intl` и `toLocaleString`, `element.animate`, `document.cookie`, `URL`, `TextEncoder`, `Blob`, `FormData`, `structuredClone`, `crypto.getRandomValues`, `localStorage`, `history` и `location.hash`.
 
 Коллекции `children`, `childNodes`, `getElementsBy…` живые, как в браузере, `querySelectorAll` возвращает снимок.
 
@@ -12,7 +12,7 @@ DOM и события (захват, всплытие, делегировани�
 
 **Окна поверх страницы.** `<dialog>` с `showModal()`, `::backdrop` и недоступностью остальной страницы; `popover`.
 
-**CSS.** Flexbox, Grid с `subgrid`, таблицы (`caption`, `rowspan`, схлопнутые рамки), `position: sticky`, container queries, `:has()`, `:focus-visible`, счётчики, `-webkit-line-clamp`, `text-overflow`, `tab-size`, все встроенные стили списков, `filter` и `backdrop-filter`, маски, `clip-path`, режимы смешивания, motion path (`offset-*`), 2D-преобразования, переходы и анимации, SVG внутри страницы со стилями документа.
+**CSS.** Flexbox, Grid с `subgrid`, таблицы (`caption`, `rowspan`, схлопнутые рамки), `position: sticky`, container queries, `:has()`, `:focus-visible`, счётчики, `-webkit-line-clamp`, `text-overflow`, `text-wrap: balance`, `tab-size`, все встроенные стили списков, `filter` и `backdrop-filter`, маски, `clip-path`, режимы смешивания, motion path (`offset-*`), 2D-преобразования, переходы и анимации, SVG внутри страницы со стилями документа.
 
 **Canvas 2D.** Контуры, текст, картинки, градиенты, узоры, тени, режимы смешивания, пиксели, `Path2D`, `ImageData`, `OffscreenCanvas`, `toDataURL`, `toBlob`.
 
@@ -28,10 +28,8 @@ DOM и события (захват, всплытие, делегировани�
 |---|---|---|
 | Shadow DOM | `attachShadow` отсутствует | обычные элементы |
 | WebGL, WebGPU | `getContext` возвращает `null` | Canvas 2D, SVG, CSS |
-| Кнопки видео (`controls`), `poster`, WebM, HEVC | видео без кнопок; файл не проигрывается, приходит `error` | свои кнопки, H.264 в MP4 |
+| Кнопки видео (`controls`), WebM, HEVC | видео без кнопок; файл не проигрывается, приходит `error` | свои кнопки, H.264 в MP4 |
 | `ctx.filter`, SVG в `drawImage` | ничего не делают | CSS-фильтр на `<canvas>`, PNG |
-| Web Animations (`element.animate`) | метода нет | CSS-анимации и переходы, `requestAnimationFrame` |
-| `Intl`, `toLocaleString` с языком | `Intl` не определён | команда на Rust |
 | Web Workers, Service Workers | не определены | команды на Rust: они и так выполняются в отдельных потоках |
 | WebSocket, EventSource | не определены | команда на Rust и события `emit` |
 | `import "react"` без пути | понятная ошибка | сборщик (Vite, esbuild) |
@@ -43,7 +41,10 @@ DOM и события (захват, всплытие, делегировани�
 - `alert`, `confirm`, `prompt` пишут предупреждение в журнал и ничего не показывают.
 - `MutationObserver` не видит изменений, сделанных из Rust.
 - `navigator.clipboard.writeText` работает, `readText` отклоняется: текст приходит только с событием `paste`.
-- `document.cookie` всегда пуст.
+- `document.cookie` живёт до закрытия программы и на серверы не отправляется.
+- `element.animate` не умеет `composite: "add"`. Конец анимации отсчитывает таймер.
+- `Intl` знает 17 языков (английский, немецкий, испанский, французский, итальянский, нидерландский, польский, португальский, русский, украинский, турецкий, чешский, шведский, японский, китайский, корейский), остальные пишутся как английский. Часовые пояса: местный, UTC и смещения вида `+02:00`.
+- `XMLHttpRequest` работает только асинхронно.
 - `form.submit()` не отправляет форму: обрабатывайте событие `submit`.
 - `document.startViewTransition` сразу вызывает функцию, без анимации.
 - `Range.getClientRects` возвращает прямоугольники содержащих элементов, а не отдельных символов.
