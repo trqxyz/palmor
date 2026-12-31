@@ -976,6 +976,10 @@ fn determine_available_space(
         Some(node_height) => {
             AvailableSpace::Definite((node_height - constants.content_box_inset.vertical_axis_sum()).max(0.0))
         }
+        // The min-content height of a box is its max-content height, so a column doesn't wrap where it can
+        None if constants.is_column && outer_available_space.height == AvailableSpace::MinContent => {
+            AvailableSpace::MaxContent
+        }
         None => outer_available_space.height.maybe_sub(constants.content_box_inset.vertical_axis_sum()).maybe_max(0.0),
     };
 

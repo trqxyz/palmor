@@ -349,6 +349,12 @@ pub(super) fn track_sizing_algorithm<Tree: LayoutPartialTree>(
         }
     };
 
+    // A grid that is sized to its content (fit-content) is not wider than the space it is in, unless its min-content size is.
+    let flexible_max_size = match available_grid_space.get(axis) {
+        AvailableSpace::Definite(space) if axis == AbstractAxis::Inline => axis_max_size.maybe_min(space).or(Some(space)),
+        _ => axis_max_size,
+    };
+
     // 11.7. Expand Flexible Tracks
     // This step sizes flexible tracks using the largest value it can assign to an fr without exceeding the available space.
     expand_flexible_tracks(
@@ -358,7 +364,7 @@ pub(super) fn track_sizing_algorithm<Tree: LayoutPartialTree>(
         other_axis_tracks,
         items,
         axis_min_size,
-        axis_max_size,
+        flexible_max_size,
         axis_available_space_for_expansion,
         inner_node_size,
         get_track_size_estimate,
