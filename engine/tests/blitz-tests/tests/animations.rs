@@ -387,7 +387,10 @@ fn cancelled_animation_leaves_no_values() {
     let widths = |doc: &HtmlDocument| {
         let node = doc.get_node(id).unwrap();
         let before = doc.get_node(node.before().unwrap()).unwrap();
-        (node.final_layout().size.width, before.final_layout().size.width)
+        (
+            node.final_layout().size.width,
+            before.final_layout().size.width,
+        )
     };
     doc.resolve_at_time_origin();
     doc.resolve_frame(Timestamp::from_duration(Duration::from_secs(1)));

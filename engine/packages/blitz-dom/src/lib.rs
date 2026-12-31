@@ -97,7 +97,8 @@ pub use basic_shape::basic_shape_to_path;
 pub use cssom::{CssRuleInfo, CssomError};
 pub use layout::table::TableContext;
 pub use resolved_style::{
-    css_property_is_supported, parse_css_color, parse_transform_matrix, resolved_style_property_names,
+    css_property_is_supported, parse_css_color, parse_transform_matrix,
+    resolved_style_property_names,
 };
 pub use stylo_taffy::CopyStyleGetters;
 pub use stylo_to_kurbo::resolve_2d_transform;

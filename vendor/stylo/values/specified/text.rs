@@ -1756,7 +1756,7 @@ pub enum TextWrapMode {
 }
 
 fn text_wrap_style_balance_enabled(_: &ParserContext) -> bool {
-    crate::pref!("layout.css.text-wrap-style.balance.enabled", gecko = true)
+    cfg!(feature = "servo") || crate::pref!("layout.css.text-wrap-style.balance.enabled", gecko = true)
 }
 
 fn text_wrap_style_pretty_enabled(_: &ParserContext) -> bool {

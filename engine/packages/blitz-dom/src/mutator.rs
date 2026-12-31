@@ -54,6 +54,7 @@ pub enum AppendTextErr {
 /// function for borrow-checker reasons.
 enum SpecialOp {
     LoadImage(NodeId),
+    LoadPoster(NodeId),
     LoadIframe(NodeId),
     LoadStylesheet(NodeId),
     UnloadStylesheet(NodeId),
@@ -508,6 +509,8 @@ impl DocumentMutator<'_> {
                 && *attr == local_name!("href"))
         {
             self.load_image(node_id);
+        } else if (tag, attr) == tag_and_attr!("video", "poster") {
+            self.load_poster(node_id);
         } else if (tag, attr) == tag_and_attr!("canvas", "src") {
             self.load_custom_paint_src(node_id);
         } else if (tag, attr) == tag_and_attr!("link", "href")
@@ -1419,6 +1422,7 @@ impl<'doc> DocumentMutator<'doc> {
         for op in ops.drain(0..) {
             match op {
                 SpecialOp::LoadImage(node_id) => self.load_image(node_id),
+                SpecialOp::LoadPoster(node_id) => self.load_poster(node_id),
                 SpecialOp::LoadIframe(node_id) => self.load_iframe(node_id),
                 SpecialOp::LoadStylesheet(node_id) => self.load_linked_stylesheet(node_id),
                 SpecialOp::UnloadStylesheet(node_id) => self.unload_stylesheet(node_id),
@@ -1469,6 +1473,9 @@ impl<'doc> DocumentMutator<'doc> {
                 _ if has_custom_widget => {}
                 "link" => self.eager_op_queue.push(SpecialOp::LoadStylesheet(node_id)),
                 "img" => self.eager_op_queue.push(SpecialOp::LoadImage(node_id)),
+                "video" if element.has_attr(local_name!("poster")) => {
+                    self.eager_op_queue.push(SpecialOp::LoadPoster(node_id))
+                }
                 "image" | "feImage" if cfg!(feature = "svg") && element.name.ns == ns!(svg) => {
                     self.eager_op_queue.push(SpecialOp::LoadImage(node_id))
                 }
@@ -1712,6 +1719,14 @@ impl<'doc> DocumentMutator<'doc> {
     fn load_image(&mut self, target_id: NodeId) {
         let source = self.doc.update_image_source(target_id);
         self.load_image_source(target_id, source.as_ref().map(|source| source.url.as_str()));
+    }
+
+    /// The picture that a `<video>` shows until it has a frame of its own
+    fn load_poster(&mut self, target_id: NodeId) {
+        let element = self.doc.nodes[target_id].element_data();
+        if element.is_some_and(|e| e.raster_image_data().is_none()) {
+            self.load_image(target_id);
+        }
     }
 
     /// Load the image at `url`, which is written as in the attribute it comes from

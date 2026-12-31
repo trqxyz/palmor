@@ -171,6 +171,7 @@ mod text_input_fragments;
 mod text_offset_map;
 mod text_selection_anonymous_block;
 mod text_transform;
+mod text_wrap_balance;
 mod textarea_sync;
 mod top_layer;
 mod touch_action;

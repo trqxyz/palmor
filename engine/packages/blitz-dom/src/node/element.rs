@@ -636,6 +636,8 @@ impl ElementData {
             // usvg resolves `data:` URLs and `#fragment` references itself
             self.svg_href()
                 .filter(|href| !href.starts_with('#') && !is_data_url(href))
+        } else if self.name.local == local_name!("video") {
+            self.attr(local_name!("poster"))
         } else {
             self.attr(local_name!("src"))
         }

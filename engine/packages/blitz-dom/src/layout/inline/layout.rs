@@ -121,6 +121,32 @@ struct PendingFloat {
 #[cfg(feature = "floats")]
 const FIT_TOLERANCE: f32 = 0.001;
 
+/// The smallest width that needs as many lines as `max_advance`. Longer texts than Chromium
+/// balances keep the full width.
+fn balanced_advance(layout: &mut parley::Layout<crate::node::TextBrush>, max_advance: f32) -> f32 {
+    const MAX_LINES: usize = 6;
+    if !max_advance.is_finite() {
+        return max_advance;
+    }
+    layout.break_all_lines(Some(max_advance));
+    let lines = layout.len();
+    if !(2..=MAX_LINES).contains(&lines) {
+        return max_advance;
+    }
+    let mut too_small = layout.calculate_content_widths().min.min(max_advance);
+    let mut enough = max_advance;
+    while enough - too_small > 1.0 {
+        let middle = (enough + too_small) / 2.0;
+        layout.break_all_lines(Some(middle));
+        if layout.len() <= lines {
+            enough = middle;
+        } else {
+            too_small = middle;
+        }
+    }
+    enough
+}
+
 /// Lay out the next line into `slot` (content-box relative, in CSS px)
 #[cfg(feature = "floats")]
 fn set_line_slot(state: &mut BreakerState, slot: &ContentSlot, scale: f32, slack: f32) {
@@ -1009,9 +1035,35 @@ impl LayoutPassState<'_> {
             },
         );
 
+        // `text-wrap: balance` breaks the lines at a smaller width, but aligns them in the full one
+        let balanced = self.nodes[node_id].primary_styles().is_some_and(|s| {
+            s.clone_text_wrap_style() == style::values::computed::TextWrapStyle::Balance
+        });
+        #[cfg(feature = "floats")]
+        let balanced = balanced
+            && block_ctx
+                .find_content_slot(0.0, 0.0, Clear::None, None)
+                .segment_id
+                .is_none()
+            && !inline_layout
+                .boxes
+                .iter()
+                .any(|b| b.kind == InlineLayoutBoxKind::Floated);
+        let line_advance = if balanced {
+            balanced_advance(&mut inline_layout.layout, max_advance)
+        } else {
+            max_advance
+        };
+
         #[cfg(not(feature = "floats"))]
         {
-            inline_layout.layout.break_all_lines(Some(max_advance));
+            let mut breaker = inline_layout.layout.break_lines();
+            breaker.state_mut().set_layout_max_advance(max_advance);
+            breaker.state_mut().set_line_max_advance(line_advance);
+            while breaker.break_next().is_some() {
+                breaker.set_prior_line_width(max_advance);
+            }
+            breaker.finish();
         }
 
         // Out-of-flow candidates bubbled up from this container and its in-flow subtree.
@@ -1039,6 +1091,9 @@ impl LayoutPassState<'_> {
             let state = breaker.state_mut();
             state.set_layout_max_advance(max_advance);
             set_line_slot(state, &line_slot, scale, slack);
+            if balanced {
+                state.set_line_max_advance(line_advance);
+            }
 
             // The state at the start of the current line, which is reverted to when the line
             // needs to be retried lower down (or narrower) to avoid floats.
@@ -1066,6 +1121,9 @@ impl LayoutPassState<'_> {
                             set_line_slot(breaker.state_mut(), &line_slot, scale, slack);
                             line_start_state = has_active_floats.then(|| breaker.state().clone());
                             continue;
+                        }
+                        if balanced {
+                            breaker.set_prior_line_width(max_advance);
                         }
                         line_bottoms[line_count_so_far % 2] = line_break_data.line_y_end;
                         line_count_so_far += 1;
@@ -1095,7 +1153,7 @@ impl LayoutPassState<'_> {
                             set_line_slot(state, &line_slot, scale, slack);
                         } else {
                             state.set_line_x(0.0);
-                            state.set_line_max_advance(max_advance);
+                            state.set_line_max_advance(line_advance);
                         }
 
                         line_start_state = has_active_floats.then(|| breaker.state().clone());
