@@ -26,7 +26,7 @@
 <ul>
 <li>A simple app takes {{value:counter.0:palmor-js}}&nbsp;MB of memory and shows its first frame after {{value:counter.2:palmor-js}}&nbsp;ms. That is {{ratio:counter.0:tauri/palmor-js}} times less memory than Tauri and {{ratio:counter.0:electron/palmor-js}} times less than Electron, and the start is {{ratio:counter.2:tauri/palmor-js}} times faster than Tauri's.</li>
 <li>A table of 10,000 rows made with palmor's <code>list</code> takes {{value:table.0:palmor-list}}&nbsp;MB, because only the visible rows exist. With every row in the page it takes {{value:table.0:palmor-js}}&nbsp;MB, and an update takes {{value:table.3:palmor-js}}&nbsp;ms, longer than in Tauri ({{value:table.3:tauri}}&nbsp;ms).</li>
-<li>palmor loses where a lot is computed in JavaScript, which runs without a JIT, and where a lot moves: it draws on the CPU, so 500 animated elements keep one core busy.</li>
+<li>palmor loses where a lot is computed in JavaScript, which runs without a JIT, and where a lot moves: it draws on the CPU, so 500 animated elements take about half of a core.</li>
 </ul>
 
 <h2 id="frameworks">Frameworks</h2>
@@ -52,7 +52,7 @@
 
 <h2 id="compatibility">Compatibility</h2>
 {{compat}}
-<p>Chromium is on the left, palmor in the middle, the difference on the right. “Small differences” means that the page is usable but a mismatch can be seen.</p>
+<p>Chromium is on the left, palmor in the middle, the difference on the right. “Small differences” means that the page is usable but a mismatch can be seen. The held-out components were opened only once, at the end, and nothing was fixed for them. Both that differ are animations in JavaScript that were caught at another moment: the falling letters of <code>hacker-background</code> are further down, and <code>number-ticker</code> shows 79 instead of 80.</p>
 <div class="gallery">{{gallery}}</div>
 
 <h2 id="method">Method</h2>
