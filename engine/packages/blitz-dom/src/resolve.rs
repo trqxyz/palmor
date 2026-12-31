@@ -242,6 +242,7 @@ impl BaseDocument {
         }
         self.sort_by_depth();
         self.update_sticky_boxes();
+        self.update_paint_indexes();
         timer.record_time("paint_tree");
 
         // Clear all damage and dirty flags, walking only subtrees which are
@@ -335,6 +336,10 @@ impl BaseDocument {
         let mut overflow = Rect::new(0.0, 0.0, w, h);
 
         let layout_children = std::mem::take(self.nodes[node_id].layout_children.get_mut());
+        let child_count = layout_children
+            .as_ref()
+            .map_or(0, |children| children.len());
+        self.mark_for_paint_index(node_id, child_count);
 
         if let Some(ref children) = layout_children {
             for &child_id in children {

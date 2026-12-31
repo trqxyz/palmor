@@ -44,6 +44,8 @@ pub struct NodeTree {
     viewport_scroll: crate::Point<f64>,
     /// See [`Node::projection`]
     pub(crate) projections: HashMap<NodeId, Projection>,
+    /// See [`Node::paint_chunks`]
+    pub(crate) paint_indexes: HashMap<NodeId, crate::layout::paint_index::PaintIndex>,
 }
 
 impl NodeTree {
@@ -53,6 +55,7 @@ impl NodeTree {
             geometry_generation: AtomicU64::new(1),
             viewport_scroll: crate::Point::ZERO,
             projections: HashMap::new(),
+            paint_indexes: HashMap::new(),
         }
     }
 
@@ -108,6 +111,7 @@ impl NodeTree {
     /// Remove the node with the given id, returning it if it was still live.
     pub(crate) fn remove(&mut self, id: NodeId) -> Option<Node> {
         self.projections.remove(&id);
+        self.paint_indexes.remove(&id);
         self.map.remove(to_key(id))
     }
 

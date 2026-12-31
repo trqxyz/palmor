@@ -477,8 +477,10 @@ impl BaseDocument {
             let node = &mut self.nodes[node_id];
             node.flags
                 .set(NodeFlags::PAINTS_ESCAPED_BOXES, paints_escaped_boxes);
+            let child_count = paint_children.len();
             *node.paint_children.borrow_mut() = Some(paint_children);
             *node.layout_children.borrow_mut() = Some(children);
+            self.mark_for_paint_index(node_id, child_count);
         }
 
         let has_blending_descendant =

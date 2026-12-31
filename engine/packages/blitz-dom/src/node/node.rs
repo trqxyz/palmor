@@ -2088,7 +2088,17 @@ impl Node {
         }
 
         // Call `.hit()` on each child in turn. If any return `Some` then return that value. Else return `Some(self.id).
-        for child_id in self.paint_children.borrow().iter().flatten().rev() {
+        let paint_children = self.paint_children.borrow();
+        let is_near = |bounds: Option<KurboRect>| {
+            let (x, y) = (f64::from(x) * scale, f64::from(y) * scale);
+            bounds.is_none_or(|bounds| bounds.inflate(1.0, 1.0).contains((x, y)))
+        };
+        let near_children = self
+            .paint_chunks(paint_children.as_deref().unwrap_or_default())
+            .rev()
+            .filter(|(bounds, _)| is_near(*bounds))
+            .flat_map(|(_, chunk)| chunk.iter().rev());
+        for child_id in near_children {
             let Some(child) = self.tree().get(*child_id) else {
                 continue;
             };

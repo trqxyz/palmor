@@ -556,6 +556,8 @@ pub(crate) struct DocumentScratch {
     /// used while the paint tree is built.
     pub(crate) escaped_boxes: HashMap<NodeId, Vec<NodeId>>,
     pub(crate) escaped_boxes_seen: HashSet<NodeId>,
+    /// Nodes whose paint index is out of date. Filled and emptied in one resolve.
+    pub(crate) crowded: Vec<NodeId>,
 }
 
 bitflags! {

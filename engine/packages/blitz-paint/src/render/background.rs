@@ -6,6 +6,8 @@ use anyrender::{AntiAliasing, NonUniformRoundedRect, PaintScene};
 use blitz_dom::CopyStyleGetters;
 use blitz_dom::NodeId;
 use blitz_dom::node::{ImageData, ImageResourceData, SpecialElementData};
+use std::cell::LazyCell;
+
 use kurbo::{self, Affine, Point, Rect, Shape, Size, Vec2};
 use peniko::{self, BlendMode, Compose, Fill, Mix};
 use style::{
@@ -391,7 +393,7 @@ impl ElementCx<'_, '_> {
     /// These backgrounds are only painted behind the table's cells (not in the
     /// `border-spacing` between them, nor where a row has no cell), so they are
     /// painted cell by cell.
-    pub(super) fn draw_table_row_backgrounds(&self, scene: &mut impl PaintScene) {
+    pub(super) fn draw_table_row_backgrounds(&self, scene: &mut impl PaintScene, clip_rect: Rect) {
         let SpecialElementData::TableRoot(table) = &self.element.special_data else {
             return;
         };
@@ -419,21 +421,15 @@ impl ElementCx<'_, '_> {
                 ]
             })
             .collect();
-        let row_colors: Vec<[Option<Color>; 2]> = table
-            .rows
-            .iter()
-            .map(|row| {
+        let row_color = |row: u16| -> [Option<Color>; 2] {
+            let row = table.rows.get(row as usize);
+            row.map_or([None, None], |row| {
                 [
                     row.group.and_then(background_color),
                     background_color(row.node_id),
                 ]
             })
-            .collect();
-        let has_color =
-            |colors: &[[Option<Color>; 2]]| colors.iter().flatten().any(Option::is_some);
-        if !has_color(&column_colors) && !has_color(&row_colors) {
-            return;
-        }
+        };
 
         let cell_rect = |cell_id: NodeId| -> Option<Rect> {
             let layout = self.context.dom.get_node(cell_id)?.final_layout();
@@ -450,37 +446,69 @@ impl ElementCx<'_, '_> {
         // the borders around it. The gutter is split on a whole pixel so that the
         // backgrounds of adjacent cells tile exactly.
         let collapsed = table.border_collapse == BorderCollapse::Collapse;
-        let (gutter, bounds) = if collapsed {
+        let gutter = if collapsed {
             let gap = table
                 .style
                 .gap
                 .map(|gap| gap.map_or(0.0, |gap| gap.into_raw().value() as f64));
-            let bounds = table
+            Size::new(gap.width, gap.height)
+        } else {
+            Size::ZERO
+        };
+        let bounds = LazyCell::new(|| {
+            let mut rects = table
                 .cells
                 .iter()
-                .filter_map(|cell| cell_rect(cell.node_id))
-                .reduce(|a, b| a.union(b));
-            (Size::new(gap.width, gap.height), bounds)
-        } else {
-            (Size::ZERO, None)
-        };
+                .filter_map(|cell| cell_rect(cell.node_id));
+            let first = rects.next().filter(|_| collapsed)?;
+            Some(rects.fold(first, |a, b| a.union(b)))
+        });
         let before = Size::new((gutter.width / 2.0).ceil(), (gutter.height / 2.0).ceil());
         let after = gutter - before;
 
-        for cell in &table.cells {
-            let no_colors = [None, None];
+        // The cells in view, if the table paints its cells in their order
+        let paint_children = self.node.paint_children.borrow();
+        let paint_children = paint_children.as_deref().unwrap_or_default();
+        let in_order =
+            (table.cells.iter().map(|cell| cell.node_id)).eq(paint_children.iter().copied());
+        let mut start = 0;
+        let mut near_cells = Vec::new();
+        for (bounds, chunk) in self
+            .node
+            .paint_chunks(if in_order { paint_children } else { &[] })
+        {
+            let is_far = bounds.is_some_and(|bounds| {
+                let bounds = bounds.inflate(gutter.width * self.scale, gutter.height * self.scale);
+                self.context.is_far(bounds, self.transform, clip_rect)
+            });
+            if !is_far {
+                near_cells.extend(&table.cells[start..start + chunk.len()]);
+            }
+            start += chunk.len();
+        }
+        if !in_order {
+            near_cells.extend(&table.cells);
+        }
+
+        let no_colors = [None, None];
+        let mut last_row = None;
+        for cell in near_cells {
             let column = column_colors
                 .get(cell.column as usize)
                 .unwrap_or(&no_colors);
-            let row = row_colors.get(cell.row as usize).unwrap_or(&no_colors);
-            let mut colors = column.iter().chain(row).flatten().peekable();
+            let row = match last_row {
+                Some((row, colors)) if row == cell.row => colors,
+                _ => row_color(cell.row),
+            };
+            last_row = Some((cell.row, row));
+            let mut colors = column.iter().chain(&row).flatten().peekable();
             if colors.peek().is_none() {
                 continue;
             }
             let Some(mut rect) = cell_rect(cell.node_id) else {
                 continue;
             };
-            if let Some(bounds) = bounds {
+            if let Some(bounds) = *bounds {
                 rect = Rect::new(
                     rect.x0 - before.width,
                     rect.y0 - before.height,

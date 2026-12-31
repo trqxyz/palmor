@@ -420,6 +420,16 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
             * node.transform().as_deref().copied().unwrap_or_default()
     }
 
+    /// Whether nothing in the bounds is inside of the clip rectangle
+    fn is_far(&self, bounds: Rect, transform: Affine, clip_rect: Rect) -> bool {
+        let to_screen = Affine::translate((-self.initial_x, -self.initial_y)) * transform;
+        let bounds = to_screen.transform_rect_bbox(bounds).inflate(1.0, 1.0);
+        bounds.x1 < clip_rect.x0
+            || bounds.x0 > clip_rect.x1
+            || bounds.y1 < clip_rect.y0
+            || bounds.y0 > clip_rect.y1
+    }
+
     /// Scroll the contents in the node's own coordinate space, inside its CSS transform.
     fn scrolled_transform(&self, node: &Node, transform: Affine) -> Affine {
         transform.pre_translate(Vec2 {
@@ -967,7 +977,7 @@ impl<'dom, 'a> BlitzDomPainter<'dom, 'a> {
                             cx.draw_background(scene);
                             cx.draw_inset_box_shadow(scene);
                         }
-                        cx.draw_table_row_backgrounds(scene);
+                        cx.draw_table_row_backgrounds(scene, clip_rect);
                         cx.draw_collapsed_borders(scene);
                         if paints_own_box {
                             cx.draw_border_around_legend(scene);
@@ -1681,7 +1691,16 @@ impl ElementCx<'_, '_> {
             } else {
                 SmallVec::new()
             };
-            for child_id in children {
+            let near_children = self
+                .node
+                .paint_chunks(children)
+                .filter(|(bounds, _)| {
+                    bounds.is_none_or(|bounds| {
+                        !(self.context).is_far(bounds, parent_style_transform, clip_rect)
+                    })
+                })
+                .flat_map(|(_, chunk)| chunk);
+            for child_id in near_children {
                 if hidden_boxes.contains(child_id) {
                     continue;
                 }

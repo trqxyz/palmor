@@ -26,6 +26,7 @@ mod clipboard;
 mod comment_layout;
 mod composition_events;
 mod container_queries;
+mod crowded_boxes;
 mod cursor_inheritance;
 mod custom_widget_layout;
 mod detached_attribute;

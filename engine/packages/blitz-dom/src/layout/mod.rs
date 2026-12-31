@@ -37,6 +37,7 @@ pub(crate) mod damage;
 pub(crate) mod inline;
 pub(crate) mod list;
 pub(crate) mod multicol;
+pub(crate) mod paint_index;
 pub(crate) mod paint_tree;
 pub(crate) mod replaced;
 pub(crate) mod round;
