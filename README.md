@@ -5,13 +5,13 @@ English · [Русский](README.ru.md)
 Lightweight desktop apps with HTML and CSS. The logic is JavaScript, Rust, or both. No WebView and no bundled Chromium: pages are drawn by our own engine, based on [Blitz](https://github.com/DioxusLabs/blitz).
 
 <!-- headline -->
-**25 MB of memory and a start in 33 ms**, next to 207 MB and 170 ms for Tauri, 226 MB and 175 ms for Electron.
+**24 MB of memory and a start in 33 ms**, next to 207 MB and 170 ms for Tauri, 226 MB and 175 ms for Electron.
 <!-- /headline -->
 
 <!-- stats -->
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/stats-dark.png">
-  <img alt="Simple app (memory, MB, start, ms, size with libraries, MB): palmor 25, 33, 27; Blitz 30, 37, 29; egui 34, 29, 9; GTK 4 37, 107, 60; Slint 39, 54, 20; Qt Quick 42, 69, 217; Flutter 68, 88, 80; Tauri 207, 170, 206; Electron 226, 175, 286. Table of 10,000 rows (memory, MB, start, ms, update, ms): palmor, list 28, 41, 4; egui 35, 31, 4; Slint 43, 60, 4; GTK 4 49, 139, 4; Qt Quick 53, 78, 4; Flutter 73, 94, 11; palmor, all rows 247, 688, 75; Blitz 248, 663, 375; Tauri 363, 511, 48; Electron 394, 428, 54." src="docs/images/stats-light.png">
+  <img alt="Simple app (memory, MB, start, ms, size with libraries, MB): palmor 24, 33, 27; Blitz 30, 37, 29; egui 34, 29, 9; GTK 4 37, 107, 60; Slint 39, 54, 20; Qt Quick 42, 69, 217; Flutter 68, 88, 80; Tauri 207, 170, 206; Electron 226, 175, 286. Table of 10,000 rows (memory, MB, start, ms, update, ms): palmor, list 28, 40, 4; egui 35, 31, 4; Slint 43, 60, 4; GTK 4 49, 139, 4; Qt Quick 53, 78, 4; Flutter 73, 94, 11; palmor, all rows 247, 689, 76; Blitz 248, 663, 375; Tauri 363, 511, 48; Electron 394, 428, 54." src="docs/images/stats-light.png">
 </picture>
 <!-- /stats -->
 
