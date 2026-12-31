@@ -183,6 +183,29 @@ pub(crate) fn parse_svg(
     crate::node::SvgImageData::from_data(source, &options, &resolvers)
 }
 
+impl crate::BaseDocument {
+    /// An SVG as it is shown at a size in CSS pixels. `inline` tells an `<svg>` in the document
+    /// from an image.
+    #[cfg(feature = "svg")]
+    pub fn svg_of_size(
+        &self,
+        svg: &crate::node::SvgImageData,
+        (width, height): (f32, f32),
+        inline: bool,
+    ) -> Arc<usvg::Tree> {
+        let images = inline.then_some((&self.url, &self.image_cache));
+        let parse = |source: &str| parse_svg(source.as_bytes(), &self.font_ctx, images);
+        // An image that has a size is that large and then stretched
+        let is_stretched =
+            !inline && svg.intrinsic_width().is_some() && svg.intrinsic_height().is_some();
+        svg.fluid
+            .as_ref()
+            .filter(|_| !is_stretched && width > 0.0 && height > 0.0)
+            .and_then(|fluid| fluid.tree_for((width, height), parse))
+            .unwrap_or_else(|| svg.tree.clone())
+    }
+}
+
 /// A loaded image as an image usvg can render
 #[cfg(feature = "svg")]
 fn svg_image_kind(image: &crate::node::ImageData) -> Option<usvg::ImageKind> {

@@ -633,6 +633,9 @@ impl ElementCx<'_, '_> {
             false,
         );
 
+        let size = (bg_size.width as f32, bg_size.height as f32);
+        let tree = self.context.dom.svg_of_size(svg, size, false);
+
         let bg_pos = compute_layer_position(
             layer,
             frame_w - bg_size.width as f32,
@@ -665,7 +668,7 @@ impl ElementCx<'_, '_> {
 
         if x.count == 1 && y.count == 1 {
             self.context
-                .draw_svg_image(scene, &svg.tree, transform * viewport);
+                .draw_svg_image(scene, &tree, transform * viewport);
             return;
         }
 
@@ -682,7 +685,7 @@ impl ElementCx<'_, '_> {
         let (period_x, period_y) = (period(&x), period(&y));
         let mut tile = anyrender::Scene::new();
         tile.push_clip_layer(peniko::Fill::NonZero, Affine::IDENTITY, &image_rect);
-        anyrender_svg::render_svg_tree(&mut tile, &svg.tree, viewport);
+        anyrender_svg::render_svg_tree(&mut tile, &tree, viewport);
         tile.pop_layer();
         let pattern = anyrender::Pattern::new(tile, Rect::new(0.0, 0.0, period_x, period_y));
         scene.fill(

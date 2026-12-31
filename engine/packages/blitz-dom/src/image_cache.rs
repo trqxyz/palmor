@@ -31,6 +31,7 @@ impl ImageCache {
             ImageData::Svg(image) => WeakImage::Svg {
                 tree: std::sync::Arc::downgrade(&image.tree),
                 intrinsic_dimensions: image.intrinsic_dimensions,
+                fluid: image.fluid.as_ref().map(std::sync::Arc::downgrade),
             },
             ImageData::None => return,
         };
@@ -54,6 +55,7 @@ enum WeakImage {
     Svg {
         tree: Weak<usvg::Tree>,
         intrinsic_dimensions: SvgIntrinsicDimensions,
+        fluid: Option<Weak<crate::node::FluidSvg>>,
     },
 }
 
@@ -74,9 +76,11 @@ impl WeakImage {
             Self::Svg {
                 tree,
                 intrinsic_dimensions,
+                fluid,
             } => ImageData::Svg(SvgImageData {
                 tree: tree.upgrade()?,
                 intrinsic_dimensions: *intrinsic_dimensions,
+                fluid: fluid.as_ref().and_then(Weak::upgrade),
             }),
         })
     }

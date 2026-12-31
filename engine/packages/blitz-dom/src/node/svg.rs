@@ -1,6 +1,6 @@
 //! SVG image data and CSS intrinsic sizing for SVG.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use usvg::roxmltree;
 
@@ -22,8 +22,6 @@ pub struct SvgIntrinsicDimensions {
     /// Whether the root declared a `viewBox` with a zero width or height,
     /// which disables rendering of the element per the SVG spec.
     pub degenerate_view_box: bool,
-    /// The size of the picture that they result in
-    pub resolved: (f32, f32),
 }
 
 impl SvgIntrinsicDimensions {
@@ -64,7 +62,6 @@ impl SvgIntrinsicDimensions {
             view_box,
             preserve_aspect_ratio,
             degenerate_view_box,
-            resolved: (0.0, 0.0),
         }
     }
 }
@@ -83,6 +80,66 @@ pub struct SvgImageData {
     pub tree: Arc<usvg::Tree>,
     /// The dimensions declared on the root `<svg>` element.
     pub intrinsic_dimensions: SvgIntrinsicDimensions,
+    /// Set if the content depends on the size the picture is shown at
+    pub(crate) fluid: Option<Arc<FluidSvg>>,
+}
+
+/// A picture and the size it is made for
+type SizedTree = ((f32, f32), Arc<usvg::Tree>);
+
+/// An SVG without a `viewBox` that has percentages in it. usvg takes 100x100 for them unless the
+/// root has a size, whatever its options say, so such a picture is parsed for each size.
+#[derive(Debug)]
+pub(crate) struct FluidSvg {
+    /// The source up to the attributes of the root and from there on, without the `width` and
+    /// `height` of the root
+    source: (Box<str>, Box<str>),
+    last: Mutex<Option<SizedTree>>,
+}
+
+impl FluidSvg {
+    fn new(doc: &roxmltree::Document) -> Self {
+        let root = doc.root_element();
+        let range = root.range();
+        let mut source = doc.input_text()[range.clone()].to_string();
+        let sizes = root
+            .attributes()
+            .filter(|attr| attr.namespace().is_none() && matches!(attr.name(), "width" | "height"))
+            .map(|attr| attr.range().start - range.start..attr.range().end - range.start);
+        let mut sizes: Vec<_> = sizes.collect();
+        sizes.sort_by_key(|range| std::cmp::Reverse(range.start));
+        for range in sizes {
+            source.replace_range(range, "");
+        }
+        let name_end = source
+            .find(|c: char| c.is_ascii_whitespace() || matches!(c, '/' | '>'))
+            .unwrap_or(source.len());
+        let rest = source.split_off(name_end);
+        Self {
+            source: (source.into(), rest.into()),
+            last: Mutex::new(None),
+        }
+    }
+
+    /// The picture for a size in CSS pixels
+    pub(crate) fn tree_for(
+        &self,
+        size: (f32, f32),
+        parse: impl FnOnce(&str) -> Result<SvgImageData, usvg::Error>,
+    ) -> Option<Arc<usvg::Tree>> {
+        let mut last = self.last.lock().unwrap();
+        if let Some((last_size, tree)) = &*last
+            && *last_size == size
+        {
+            return Some(tree.clone());
+        }
+        let (width, height) = size;
+        let (start, rest) = &self.source;
+        let source = format!("{start} width=\"{width}\" height=\"{height}\"{rest}");
+        let tree = parse(&source).ok()?.tree;
+        *last = Some((size, tree.clone()));
+        Some(tree)
+    }
 }
 
 impl SvgImageData {
@@ -114,13 +171,13 @@ impl SvgImageData {
         let doc = roxmltree::Document::parse_with_options(text, xml_options)
             .map_err(usvg::Error::ParsingFailed)?;
         let tree = usvg::Tree::from_xmltree(&doc, options, resolvers)?;
-        let size = tree.size();
+        let intrinsic_dimensions = SvgIntrinsicDimensions::from_xmltree(&doc);
+        let is_fluid = intrinsic_dimensions.view_box.is_none() && text.contains('%');
+        let fluid = is_fluid.then(|| FluidSvg::new(&doc));
         Ok(Self {
             tree: Arc::new(tree),
-            intrinsic_dimensions: SvgIntrinsicDimensions {
-                resolved: (size.width(), size.height()),
-                ..SvgIntrinsicDimensions::from_xmltree(&doc)
-            },
+            intrinsic_dimensions,
+            fluid: fluid.map(Arc::new),
         })
     }
 
@@ -132,7 +189,7 @@ impl SvgImageData {
             .intrinsic_dimensions
             .width
             .is_some_and(|len| len.unit != LengthUnit::Percent);
-        declared.then_some(self.intrinsic_dimensions.resolved.0)
+        declared.then(|| self.tree.size().width())
     }
 
     /// The intrinsic height in CSS px, present only when the root `<svg>`
@@ -143,7 +200,7 @@ impl SvgImageData {
             .intrinsic_dimensions
             .height
             .is_some_and(|len| len.unit != LengthUnit::Percent);
-        declared.then_some(self.intrinsic_dimensions.resolved.1)
+        declared.then(|| self.tree.size().height())
     }
 
     /// The aspect ratio of the root `<svg>`'s `viewBox`, if it declares one.

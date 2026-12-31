@@ -217,8 +217,6 @@ impl BaseDocument {
                 break;
             }
         }
-        #[cfg(feature = "svg")]
-        self.fit_svgs_to_their_boxes();
         self.clamp_viewport_scroll();
         self.clamp_scroll_animation();
         self.queue_scrollend_events();
@@ -291,37 +289,6 @@ impl BaseDocument {
         timer.record_time("subdocs");
 
         timer.print_times(&format!("Resolve({}): ", self.id()));
-    }
-
-    /// Percentages inside of an `<svg>` without a `viewBox` refer to its box, which is only known
-    /// after the layout.
-    #[cfg(feature = "svg")]
-    fn fit_svgs_to_their_boxes(&mut self) {
-        let outdated: Vec<_> = self
-            .svgs_with_percentages
-            .iter()
-            .filter_map(|(id, made_for)| {
-                let layout = self.nodes.get(*id)?.final_layout();
-                let size = (layout.content_box_width(), layout.content_box_height());
-                (size != *made_for && size.0 > 0.0 && size.1 > 0.0).then_some((*id, size))
-            })
-            .collect();
-        for (id, size) in outdated {
-            self.svgs_with_percentages.insert(id, size);
-            let source = self.nodes[id].svg_source_of_size(size.0, size.1);
-            let images = Some((&self.url, &self.image_cache));
-            let Ok(fitted) = crate::util::parse_svg(source.as_bytes(), &self.font_ctx, images)
-            else {
-                continue;
-            };
-            // What the element declares stays, the layout depends on it
-            if let Some(element) = self.nodes[id].element_data_mut()
-                && let crate::node::SpecialElementData::Image(image) = &mut element.special_data
-                && let crate::node::ImageData::Svg(svg) = &mut **image
-            {
-                svg.tree = fitted.tree;
-            }
-        }
     }
 
     /// Update the transform of one node, without what `position: sticky` adds to it.

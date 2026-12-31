@@ -1790,6 +1790,11 @@ impl ElementCx<'_, '_> {
         let viewport =
             svg_viewport_affine(svg, paint_size.width, paint_size.height, self.scale, inline);
         let transform = self.transform * Affine::translate(Vec2 { x, y }) * viewport;
+        let size = (
+            paint_size.width / self.scale as f32,
+            paint_size.height / self.scale as f32,
+        );
+        let tree = self.context.dom.svg_of_size(svg, size, inline);
 
         // An inline `<svg>`'s `transform` attribute is applied inside the tree, so its
         // viewport clip is left to `overflow`.
@@ -1801,7 +1806,7 @@ impl ElementCx<'_, '_> {
                 x_offset.px(),
                 y_offset.px(),
                 |scene| {
-                    self.draw_svg_image(scene, &svg.tree, transform);
+                    self.draw_svg_image(scene, &tree, transform);
                 },
             );
             return;
@@ -1827,7 +1832,7 @@ impl ElementCx<'_, '_> {
             None,
             None,
             |scene| {
-                self.draw_svg_image(scene, &svg.tree, transform);
+                self.draw_svg_image(scene, &tree, transform);
             },
         );
     }

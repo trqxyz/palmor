@@ -1,6 +1,7 @@
 //! Sizes of pictures without a size of their own and of the boxes around them, as in Chromium
 
 use blitz_dom::DocumentConfig;
+use blitz_dom::node::ImageData;
 use blitz_html::HtmlDocument;
 use blitz_test_harness::Harness;
 use blitz_traits::shell::{ColorScheme, Viewport};
@@ -91,13 +92,13 @@ fn percentages_in_an_svg_refer_to_its_box() {
     // The right and bottom end of what is drawn
     let end = |page: &Harness<HtmlDocument>, selector: &str| {
         let id = page.doc.query_selector(selector).unwrap().unwrap();
-        let element = page.doc.get_node(id).unwrap().element_data().unwrap();
-        let bounds = element
-            .svg_data()
-            .unwrap()
-            .root()
-            .abs_bounding_box()
-            .unwrap();
+        let node = page.doc.get_node(id).unwrap();
+        let Some(ImageData::Svg(svg)) = node.element_data().unwrap().image_data() else {
+            panic!("no picture");
+        };
+        let size = node.final_layout().size;
+        let tree = page.doc.svg_of_size(svg, (size.width, size.height), true);
+        let bounds = tree.root().abs_bounding_box().unwrap();
         (bounds.right(), bounds.bottom())
     };
     assert_eq!(end(&page, "#box svg"), (100.0, 80.0));
