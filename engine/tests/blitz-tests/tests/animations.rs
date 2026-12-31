@@ -369,3 +369,32 @@ fn composited_animations_match_the_cascade() {
     at(&mut document, 4000);
     check(&document, "#moved", 1.0, None);
 }
+
+/// The values of an animation go away with it, at once and also for a pseudo-element.
+#[test]
+fn cancelled_animation_leaves_no_values() {
+    let html = r#"
+        <style>
+          @keyframes grow { from { width: 300px; } to { width: 300px; } }
+          #box, #box::before { width: 100px; height: 10px; }
+          #box::before { content: ""; display: block; }
+          .on, .on::before { animation: grow 10s; }
+        </style>
+        <div id="box" class="on"></div>
+    "#;
+    let mut doc = HtmlDocument::from_html(html, DocumentConfig::default());
+    let id = doc.get_element_by_id("box").unwrap();
+    let widths = |doc: &HtmlDocument| {
+        let node = doc.get_node(id).unwrap();
+        let before = doc.get_node(node.before().unwrap()).unwrap();
+        (node.final_layout().size.width, before.final_layout().size.width)
+    };
+    doc.resolve_at_time_origin();
+    doc.resolve_frame(Timestamp::from_duration(Duration::from_secs(1)));
+    assert_eq!(widths(&doc), (300.0, 300.0));
+
+    doc.mutate()
+        .set_attribute(id, blitz_dom::qual_name!("class"), "");
+    doc.resolve_frame(Timestamp::from_duration(Duration::from_secs(2)));
+    assert_eq!(widths(&doc), (100.0, 100.0));
+}
