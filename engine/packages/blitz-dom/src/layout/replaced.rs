@@ -187,8 +187,17 @@ pub fn compute_replaced_layout(
                 // A ratio-only replaced element stretches to fit the width it is laid out
                 // in: the available width if definite, else (under a max-content constraint)
                 // its containing block, per CSS2 §10.3.2.
-                // It has no width of its own, so it adds nothing to a box that shrinks to fit.
+                // It has no width of its own, so it adds nothing to a box that shrinks to fit,
+                // unless it has a percentage of that: then it counts with the default width, as
+                // in browsers.
+                let is_part_of_unknown =
+                    parent_size.width.is_none() && style.size().width.into_raw().uses_percentage();
                 let width = match available_space.width {
+                    AvailableSpace::Definite(_) | AvailableSpace::MaxContent
+                        if is_part_of_unknown =>
+                    {
+                        default_size.width
+                    }
                     AvailableSpace::Definite(width) => width,
                     AvailableSpace::MaxContent => parent_size.width.unwrap_or(0.0),
                     AvailableSpace::MinContent => 0.0,

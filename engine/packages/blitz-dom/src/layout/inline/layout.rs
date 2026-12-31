@@ -470,7 +470,7 @@ impl LayoutPassState<'_> {
     }
 
     /// Whether an inline box is a picture that has a ratio but no size, like an `<svg>` with only
-    /// a `viewBox`
+    /// a `viewBox`, or a part of the size of what it is in
     fn is_fluid_picture(&self, box_id: u64) -> bool {
         let node = &self.nodes[NodeId::from_u64(box_id)];
         #[cfg(feature = "svg")]
@@ -478,8 +478,10 @@ impl LayoutPassState<'_> {
             node.element_data().and_then(|el| el.image_data())
         {
             let size = node.layout_style().size();
-            return size.width.is_auto()
-                && size.height.is_auto()
+            let depends =
+                |size: taffy::Dimension| size.is_auto() || size.into_raw().uses_percentage();
+            return depends(size.width)
+                && depends(size.height)
                 && svg.intrinsic_width().is_none()
                 && svg.intrinsic_height().is_none()
                 && svg.viewbox_aspect_ratio().is_some();
@@ -489,7 +491,7 @@ impl LayoutPassState<'_> {
     }
 
     /// The width of a box that shrinks to fit its content, if that has to be known before the
-    /// content is laid out: a picture without a size adds nothing to it, but fills it.
+    /// content is laid out: a picture without a size adds little or nothing to it, but fills it.
     fn width_around_fluid_pictures(
         &mut self,
         node_id: NodeId,
@@ -690,13 +692,18 @@ impl LayoutPassState<'_> {
                 }),
         };
 
+        let perform_layout = inputs.run_mode == RunMode::PerformLayout;
+        let horizontal_measure = !perform_layout && inputs.axis == RequestedAxis::Horizontal;
+        // A width that depends on the content is not there yet for percentages
+        let has_width = !horizontal_measure || known_dimensions.width.or(node_size.width).is_some();
+
         // Compute size of inline boxes
         let child_inputs = taffy::tree::LayoutInput {
             known_dimensions: Size::NONE,
             available_space,
             sizing_mode: SizingMode::InherentSize,
             parent_size: Size {
-                width: available_space.width.into_option(),
+                width: available_space.width.into_option().filter(|_| has_width),
                 // Anonymous blocks do not establish the containing block for percentages.
                 height: if self.nodes[node_id].is_anonymous() {
                     parent_size.height
@@ -709,9 +716,6 @@ impl LayoutPassState<'_> {
             vertical_margins_are_collapsible: taffy::Line::FALSE,
             ..inputs
         };
-
-        let perform_layout = inputs.run_mode == RunMode::PerformLayout;
-        let horizontal_measure = !perform_layout && inputs.axis == RequestedAxis::Horizontal;
 
         // Update inline boxes
         let inline_box_count = inline_layout.layout.inline_boxes().len();
