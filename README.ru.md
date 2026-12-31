@@ -21,17 +21,28 @@
 Где palmor проигрывает: рисует процессор, поэтому 500 анимированных элементов занимают 100 % одного ядра (Tauri 10 %, Electron 26 %).
 <!-- /note -->
 
-[Все замеры и как они сделаны](https://trqxyz.github.io/palmor/ru.html)
+[Сайт и документация](https://trqxyz.github.io/palmor/ru.html) · [Все замеры и как они сделаны](https://trqxyz.github.io/palmor/report/ru.html)
 
 ![Список из 10 000 задач: прокрутка, поиск, просмотр задачи, переход на тёмную тему](docs/images/demo.gif)
 
 Это [`examples/issues`](examples/issues): около 100 строк на JavaScript, запись сделана в palmor.
 
-**Ранняя версия, Linux с Wayland.** Работают HTML и CSS с flexbox, grid, анимациями и переходами, формы, React и Preact, команды на Rust, обновление окна при правке файлов. [Что пока не работает](#ограничения).
+**Ранняя версия для Linux с Wayland, macOS и Windows.** Работают HTML и CSS с flexbox, grid, анимациями и переходами, формы, Canvas 2D, React и Preact, команды на Rust, окна выбора файлов, обновление окна при правке файлов. Звук, видео и WebAssembly включаются отдельно. [Что пока не работает](#ограничения).
 
 ## Быстрый старт
 
-Нужны Linux с Wayland, Rust 1.96 или новее, компилятор C, `pkg-config`, `fontconfig` и `libxkbcommon`.
+Нужны Rust 1.96 или новее и компилятор C. Для Linux ещё нужны Wayland, `pkg-config`, `fontconfig` и `libxkbcommon`.
+
+Создать своё приложение:
+
+```sh
+cargo install --git https://github.com/trqxyz/palmor palmor-cli
+palmor new my-app        # с --rust: без JavaScript
+cd my-app
+cargo run
+```
+
+Или посмотреть примеры. Готовые программы лежат в [релизах](https://github.com/trqxyz/palmor/releases).
 
 ```sh
 git clone https://github.com/trqxyz/palmor
@@ -129,9 +140,11 @@ rows.refresh(); // после изменения данных
 
 На Rust: `cx.query("#rows").list(10_000, |i| format!("<li>Строка {i}</li>"))`.
 
-### Своё приложение
+### Сборка пакета
 
-Проще всего создать папку в `examples/`: она сразу войдёт в сборку. Для отдельного проекта укажите путь к `crates/palmor` и скопируйте к себе раздел `[patch.crates-io]` из [`Cargo.toml`](Cargo.toml) этого репозитория: palmor использует исправленные версии нескольких библиотек из `vendor/`.
+`palmor build` складывает пакеты в `dist/`: `.deb` и `.tar.gz` на Linux, `.app` в `.zip` на macOS, `.zip` на Windows. Приложение для macOS не подписано. `palmor check` запускает приложение без окна и сообщает об ошибках.
+
+Если вы начинаете не с `palmor new`, скопируйте в свой `Cargo.toml` раздел `[patch.crates-io]` из нового приложения: palmor использует исправленные версии нескольких библиотек.
 
 ### Возможности Cargo
 
@@ -140,12 +153,14 @@ rows.refresh(); // после изменения данных
 | `js` | да | JavaScript. Без неё движка JS в программе нет совсем |
 | `cpu` | да | Рисование процессором: меньше памяти, быстрее запуск |
 | `gpu` | нет | Рисование видеокартой |
-| `accessibility` | да | Программы чтения с экрана |
+| `accessibility` | да | Программы чтения с экрана на macOS и Windows. На Linux пока ничего не делает |
 | `http` | нет | `fetch`, картинки и стили из сети |
+| `media` | нет | `<audio>` и `<video>`: MP3, AAC, FLAC, Vorbis, WAV, H.264 в MP4. Для сборки на Linux нужен `libasound2-dev` или `alsa-lib` |
+| `wasm` | нет | `WebAssembly`, переводится в машинный код. Добавляет около 14 МБ |
 
 ## JavaScript и Rust
 
-JavaScript работает в QuickJS, это интерпретатор без JIT: он экономит память, но считает намного медленнее, чем V8 и Rust. Для интерфейса этого хватает, а тяжёлые вычисления лучше перенести в команды на Rust.
+JavaScript работает в QuickJS, это интерпретатор без JIT: он экономит память, но считает намного медленнее, чем V8 и Rust. Для интерфейса этого хватает, а тяжёлые вычисления лучше перенести в команды на Rust или в WebAssembly.
 
 <!-- languages -->
 <picture>
@@ -158,7 +173,7 @@ JavaScript работает в QuickJS, это интерпретатор без
 
 ## Ограничения
 
-- Нет Canvas 2D, WebGL, видео, звука, Shadow DOM, Web Workers и 3D-преобразований. Полный список: [docs/COMPAT.md](docs/COMPAT.md).
+- Нет WebGL, Shadow DOM, Web Workers и 3D-преобразований. У видео нет встроенных кнопок. Полный список: [docs/COMPAT.md](docs/COMPAT.md).
 - Некоторые страницы немного отличаются от Chromium: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 - Пакеты npm нужно собрать в один файл, например с Vite или esbuild.
 - Большие таблицы, где на странице все строки, тяжёлые: 10 000 строк занимают больше 200 МБ. Для них есть `list`.

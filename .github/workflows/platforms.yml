@@ -3,7 +3,7 @@ name: Platforms
 on:
   push:
     branches: [main, platforms]
-    paths-ignore: ["**.md", "docs/**", "report/**", "bench/**"]
+    paths-ignore: ["**.md", "docs/**", "report/**", "bench/**", "site/**"]
   workflow_dispatch:
 
 concurrency:

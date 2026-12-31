@@ -8,11 +8,17 @@ DOM и события (захват, всплытие, делегировани�
 
 Коллекции `children`, `childNodes`, `getElementsBy…` живые, как в браузере, `querySelectorAll` возвращает снимок.
 
-**Формы и поля.** Родной вид кнопок, флажков, переключателей, списков, ползунков, `progress` и `meter`; `accent-color`; отправка по Enter; `checkValidity`; управление с клавиатуры; `label`.
+**Формы и поля.** `<input type="file">` с системным окном выбора. Родной вид кнопок, флажков, переключателей, списков, ползунков, `progress` и `meter`; `accent-color`; отправка по Enter; `checkValidity`; управление с клавиатуры; `label`.
 
 **Окна поверх страницы.** `<dialog>` с `showModal()`, `::backdrop` и недоступностью остальной страницы; `popover`.
 
 **CSS.** Flexbox, Grid с `subgrid`, таблицы (`caption`, `rowspan`, схлопнутые рамки), `position: sticky`, container queries, `:has()`, `:focus-visible`, счётчики, `-webkit-line-clamp`, `text-overflow`, `tab-size`, все встроенные стили списков, `filter` и `backdrop-filter`, маски, `clip-path`, режимы смешивания, motion path (`offset-*`), 2D-преобразования, переходы и анимации, SVG внутри страницы со стилями документа.
+
+**Canvas 2D.** Контуры, текст, картинки, градиенты, узоры, тени, режимы смешивания, пиксели, `Path2D`, `ImageData`, `OffscreenCanvas`, `toDataURL`, `toBlob`.
+
+**Звук и видео** (возможность `media`). MP3, AAC, FLAC, Vorbis, WAV, H.264 в MP4; `play`, `pause`, `currentTime`, `volume`, `playbackRate`, `loop`, `autoplay` и события.
+
+**WebAssembly** (возможность `wasm`). `Module`, `Instance`, `Memory`, `Table`, `Global`, `instantiateStreaming`. Общая для потоков память не поддерживается.
 
 **Картинки.** PNG, JPEG, GIF, WebP, SVG; `srcset`, `sizes`, `<picture>`; текст `alt`, если картинка не загрузилась.
 
@@ -21,14 +27,15 @@ DOM и события (захват, всплытие, делегировани�
 | Чего нет | Что происходит | Чем заменить |
 |---|---|---|
 | Shadow DOM | `attachShadow` отсутствует | обычные элементы |
-| Canvas 2D, WebGL, видео и звук | элементы есть, рисования и проигрывания нет | SVG, CSS |
+| WebGL, WebGPU | `getContext` возвращает `null` | Canvas 2D, SVG, CSS |
+| Кнопки видео (`controls`), `poster`, WebM, HEVC | видео без кнопок; файл не проигрывается, приходит `error` | свои кнопки, H.264 в MP4 |
+| `ctx.filter`, SVG в `drawImage` | ничего не делают | CSS-фильтр на `<canvas>`, PNG |
 | Web Animations (`element.animate`) | метода нет | CSS-анимации и переходы, `requestAnimationFrame` |
 | `Intl`, `toLocaleString` с языком | `Intl` не определён | команда на Rust |
 | Web Workers, Service Workers | не определены | команды на Rust: они и так выполняются в отдельных потоках |
 | WebSocket, EventSource | не определены | команда на Rust и события `emit` |
 | `import "react"` без пути | понятная ошибка | сборщик (Vite, esbuild) |
 | 3D-преобразования | элемент рисуется плоским | 2D-преобразования |
-| `<input type="file">` | поле не рисуется | команда на Rust с системным окном выбора |
 | `contenteditable` | атрибут не даёт правки | `<textarea>` |
 
 ## Работает иначе

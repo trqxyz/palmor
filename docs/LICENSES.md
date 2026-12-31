@@ -10,6 +10,13 @@
 | `vendor/taffy` (DioxusLabs), изменён | MIT | |
 | `vendor/parley`, `vendor/fontique` (Linebender), изменены | Apache-2.0 OR MIT | |
 | `vendor/vello_cpu`, `vendor/anyrender_vello_cpu`, изменены | Apache-2.0 OR MIT | у второго в пакете нет файла лицензии, она указана в `Cargo.toml` |
+| `vendor/softbuffer_window_renderer`, изменён | MIT OR Apache-2.0 | |
+| `rfd`, `tauri-winrt-notification` (окна выбора и уведомления) | MIT; MIT OR Apache-2.0 | только macOS и Windows |
+| `symphonia` (звук) | MPL-2.0 | только с возможностью `media`, без изменений |
+| `cpal` (вывод звука) | Apache-2.0 | только с `media` |
+| `openh264` и OpenH264 от Cisco (видео) | BSD-2-Clause | только с `media`. Собирается из исходников, поэтому патентная лицензия Cisco на готовые файлы не действует: распространяя программу с H.264, проверьте патентные условия своей страны |
+| `re_mp4` | MIT | только с `media` |
+| `wasmtime` | Apache-2.0 WITH LLVM-exception | только с возможностью `wasm` |
 | Компоненты для тестов (`tests/pages/components/src`) | MIT | в программы не попадают, список в [SOURCES.md](../tests/pages/SOURCES.md) |
 | Шрифты для тестов (`tests/pages/fonts`) | OFL-1.1 | в программы не попадают |
 

@@ -21,19 +21,30 @@ Lower is better. Blitz, Tauri, Electron and “palmor, all rows” keep all 10,0
 Where palmor loses: it draws on the CPU, so 500 animated elements take 100 % of a core (Tauri 10 %, Electron 26 %).
 <!-- /note -->
 
-[All measurements and how they were made](https://trqxyz.github.io/palmor/)
+[Website and documentation](https://trqxyz.github.io/palmor/) · [All measurements and how they were made](https://trqxyz.github.io/palmor/report/)
 
 ![An issue tracker with 10,000 entries: scrolling, searching, opening an issue, switching to the dark theme](docs/images/demo.gif)
 
 This is [`examples/issues`](examples/issues), about 100 lines of JavaScript, recorded in palmor.
 
-**Early alpha, Linux with Wayland.** HTML and CSS with flexbox, grid, animations and transitions work, and so do forms, React and Preact, Rust commands, and hot reload. [What does not work yet](#limits).
+**Early alpha for Linux with Wayland, macOS and Windows.** HTML and CSS with flexbox, grid, animations and transitions work, and so do forms, Canvas 2D, React and Preact, Rust commands, file dialogs, and hot reload. Sound, video and WebAssembly are optional. [What does not work yet](#limits).
 
 [![CI](https://github.com/trqxyz/palmor/actions/workflows/ci.yml/badge.svg)](https://github.com/trqxyz/palmor/actions/workflows/ci.yml)
 
 ## Quick start
 
-You need Linux with Wayland, Rust 1.96 or newer, a C compiler, `pkg-config`, `fontconfig` and `libxkbcommon`.
+You need Rust 1.96 or newer and a C compiler. Linux also needs Wayland, `pkg-config`, `fontconfig` and `libxkbcommon`.
+
+Make your own app:
+
+```sh
+cargo install --git https://github.com/trqxyz/palmor palmor-cli
+palmor new my-app        # with --rust: no JavaScript
+cd my-app
+cargo run
+```
+
+Or try the examples. They are also ready to run in the [releases](https://github.com/trqxyz/palmor/releases).
 
 ```sh
 git clone https://github.com/trqxyz/palmor
@@ -131,9 +142,11 @@ rows.refresh(); // after the data has changed
 
 In Rust: `cx.query("#rows").list(10_000, |i| format!("<li>Item {i}</li>"))`.
 
-### Your own app
+### Package it
 
-The simplest way is a new folder in `examples/`: it becomes part of the build at once. For a separate project, point to `crates/palmor` and copy the `[patch.crates-io]` section of this repository's [`Cargo.toml`](Cargo.toml) into yours: palmor uses fixed versions of several libraries from `vendor/`.
+`palmor build` puts packages into `dist/`: a `.deb` and a `.tar.gz` on Linux, an `.app` in a `.zip` on macOS, a `.zip` on Windows. The macOS app is not signed. `palmor check` runs the app without a window and reports errors.
+
+If you do not start with `palmor new`, copy the `[patch.crates-io]` section of a new app into your `Cargo.toml`: palmor uses fixed versions of several libraries.
 
 ### Cargo features
 
@@ -142,12 +155,14 @@ The simplest way is a new folder in `examples/`: it becomes part of the build at
 | `js` | yes | JavaScript. Without it there is no JS engine in the binary at all |
 | `cpu` | yes | Drawing on the CPU: less memory, faster start |
 | `gpu` | no | Drawing on the GPU |
-| `accessibility` | yes | Screen readers |
+| `accessibility` | yes | Screen readers on macOS and Windows. Does nothing on Linux yet |
 | `http` | no | `fetch`, images and styles from the network |
+| `media` | no | `<audio>` and `<video>`: MP3, AAC, FLAC, Vorbis, WAV, H.264 in MP4. Linux needs `libasound2-dev` or `alsa-lib` to build it |
+| `wasm` | no | `WebAssembly`, compiled to machine code. Adds about 14 MB |
 
 ## JavaScript and Rust
 
-JavaScript runs in QuickJS, an interpreter without a JIT: it saves memory but computes much slower than V8 and Rust. That is enough for a user interface; move heavy computation into Rust commands.
+JavaScript runs in QuickJS, an interpreter without a JIT: it saves memory but computes much slower than V8 and Rust. That is enough for a user interface; move heavy computation into Rust commands or WebAssembly.
 
 <!-- languages -->
 <picture>
@@ -160,7 +175,7 @@ To repeat the measurements: `bench/run.sh`. The raw data is in [`bench/results`]
 
 ## Limits
 
-- No Canvas 2D, WebGL, video, audio, Shadow DOM, Web Workers, or 3D transforms. Full list (in Russian): [docs/COMPAT.md](docs/COMPAT.md).
+- No WebGL, Shadow DOM, Web Workers, or 3D transforms. Video has no built-in controls. Full list (in Russian): [docs/COMPAT.md](docs/COMPAT.md).
 - Some pages look slightly different than in Chromium: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) (in Russian).
 - Bundle npm packages into one file, for example with Vite or esbuild.
 - Large tables with every row in the page are heavy: 10,000 rows take more than 200 MB. Use `list` for them.
