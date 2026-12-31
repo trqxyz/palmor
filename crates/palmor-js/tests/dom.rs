@@ -1033,6 +1033,27 @@ fn animates_from_scripts() {
     p.run("c.cancel()");
     p.frame();
     p.eq("[box.offsetWidth, c.playState]", json!([100, "idle"]));
+    // A start time starts an animation, also in the future. This is how Motion does it.
+    p.run("log.length = 0; const d = new Animation(new KeyframeEffect(box, { width: ['100px', '300px'] }, { duration: 100, fill: 'both', easing: 'linear' })); d.onfinish = () => log.push('end'); d.startTime = performance.now() + 100");
+    p.frame();
+    p.advance(50);
+    p.frame();
+    p.eq(
+        "[box.offsetWidth, d.playState, Math.round(d.currentTime)]",
+        json!([100, "running", -50]),
+    );
+    p.advance(100);
+    p.frame();
+    p.eq(
+        "[box.offsetWidth, Math.round(performance.now() - d.startTime)]",
+        json!([200, 50]),
+    );
+    p.advance(100);
+    p.frame();
+    p.eq(
+        "[box.offsetWidth, d.playState, log.join()]",
+        json!([300, "finished", "end"]),
+    );
 }
 
 #[test]

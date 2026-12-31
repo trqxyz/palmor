@@ -47,7 +47,12 @@
         #promise() { this.finished = new Promise((ok, no) => { this.#ok = ok; this.#no = no; }); this.finished.catch(() => {}); }
         get #end() { const t = this.effect?.$t; return t ? Math.max(0, t.delay + this.effect.$once * t.iterations + t.endDelay) : 0; }
         get playState() { return this.#state; }
-        get startTime() { return this.#start; } set startTime(v) { this.#start = v; this.$apply(); }
+        get startTime() { return this.#state === "running" || this.#state === "finished" ? this.#start - this.#held / (this.#rate || 1) * (this.#state === "running") : null; }
+        // Also starts it, or stops it with `null`
+        set startTime(v) {
+            if (v === null) { if (this.#state !== "idle") this.pause(); return; }
+            if (this.#state === "finished") this.#promise(); this.#start = Number(v); this.#held = 0; this.#state = "running"; this.$apply();
+        }
         get currentTime() { return this.#state === "idle" ? null : this.#state === "running" ? Math.min((performance.now() - this.#start) * this.#rate + this.#held, this.#rate < 0 ? Infinity : this.#end) : this.#held; }
         set currentTime(v) { if (v === null) return; this.#held = Number(v); this.#start = performance.now(); if (this.#state === "idle") this.#state = "paused"; if (this.#state === "finished" && this.#held < this.#end) { this.#state = "running"; this.#promise(); } this.$apply(); }
         get playbackRate() { return this.#rate; } set playbackRate(v) { const now = this.currentTime; this.#rate = Number(v); if (now !== null) this.currentTime = now; }
