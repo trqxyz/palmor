@@ -874,3 +874,48 @@ fn many_canvas_operations_stay_in_order() {
         json!([[4999 % 256, 0, 0, 255], 5]),
     );
 }
+
+#[cfg(feature = "wasm")]
+#[test]
+fn web_assembly_works_both_ways() {
+    let code = wat::parse_str(
+        r#"(module
+            (import "page" "log" (func $log (param i32 f64)))
+            (import "page" "make" (func $make (result externref)))
+            (memory (export "memory") 1 3)
+            (table (export "table") 2 funcref)
+            (global (export "count") (mut i32) (i32.const 5))
+            (func $add (export "add") (param i32 i32) (result i32) (i32.add (local.get 0) (local.get 1)))
+            (func (export "big") (param i64) (result i64) (i64.mul (local.get 0) (i64.const 2)))
+            (func (export "say") (call $log (i32.const -1) (f64.const 1.5)))
+            (func (export "write") (i32.store8 (i32.const 3) (i32.const 77)))
+            (func (export "more") (result i32) (memory.grow (i32.const 1)))
+            (func (export "same") (param externref) (result externref) (local.get 0))
+            (func (export "made") (result externref) (call $make))
+            (func (export "stop") (unreachable))
+            (func (export "two") (result i32 f64) (i32.const 1) (f64.const 2))
+            (elem (i32.const 0) $add))"#,
+    )
+    .unwrap();
+    let mut p = page("");
+    p.run(&format!("const code = new Uint8Array({code:?}); const log = [], thing = {{ a: 1 }}; let e; const page = {{ log: (...a) => log.push(a), make: () => thing }}; const m = new WebAssembly.Module(code); e = new WebAssembly.Instance(m, {{ page }}).exports; const thrown = (f) => {{ try {{ f(); return 'ok'; }} catch (e) {{ return e.name + ': ' + e.message; }} }};"));
+    p.eq("[e.add(2, 3), e.add(2 ** 31 - 1, 1), e.add('4', { valueOf: () => 1.9 }), String(e.big(-4n)), e.two()]", json!([5, -2147483648i64, 5, "-8", [1, 2]]));
+    p.eq("[e.say(), log]", json!([null, [[-1, 1.5]]]));
+    // Shared memory, and a buffer that ends when it grows
+    p.run("const old = e.memory.buffer; new Uint8Array(old)[4] = 5; e.write()");
+    p.eq(
+        "[...new Uint8Array(e.memory.buffer, 2, 3), e.memory.buffer === old, e.more(), old.byteLength, e.memory.buffer.byteLength, new Uint8Array(e.memory.buffer)[3], e.memory.grow(1), e.more()]",
+        json!([0, 77, 5, true, 1, 0, 131072, 77, 2, -1]),
+    );
+    p.eq("[e.same(thing) === thing, e.same(null), e.same(undefined) === undefined, e.made() === thing]", json!([true, null, true, true]));
+    p.eq("[e.table.get(0) === e.add, e.table.get(1), e.table.length, e.count.value, (e.count.value = 7, e.count.value)]", json!([true, null, 2, 5, 7]));
+    p.eq("[thrown(e.stop), thrown(() => new WebAssembly.Module(new Uint8Array(4))).slice(0, 13), thrown(() => new WebAssembly.Instance(m, { page: {} })).slice(0, 10), thrown(() => e.big(1)), WebAssembly.validate(code)]", json!(["RuntimeError: wasm `unreachable` instruction executed", "CompileError:", "LinkError:", "TypeError: a BigInt is needed", true]));
+    // What the page throws goes through, and the page can call back
+    p.run("page.log = () => { throw new RangeError('mine'); }; const f = new WebAssembly.Instance(m, { page }).exports; page.log = (a) => log.push(e.add(a, 10)); const h = new WebAssembly.Instance(m, { page }).exports; h.say()");
+    p.eq(
+        "[thrown(f.say), log.at(-1), f.add(1, 1)]",
+        json!(["RangeError: mine", 9, 2]),
+    );
+    // Many values of the page do not pile up
+    p.run("for (let i = 0; i < 20000; i++) e.same({ i })");
+}

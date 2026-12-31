@@ -161,6 +161,7 @@ lazy(["CSSStyleSheet", "StyleSheet", "StyleSheetList", "CSSRule", "CSSRuleList",
 lazy(["DOMPoint", "DOMPointReadOnly", "DOMRect", "DOMRectReadOnly", "DOMRectList", "DOMQuad", "DOMMatrix", "DOMMatrixReadOnly", "WebKitCSSMatrix", "SVGMatrix"], () => { g.__blitz_parse_transform = n.parseTransform; n.evalInternal("geometry"); });
 lazy(["CanvasRenderingContext2D", "CanvasGradient", "CanvasPattern", "TextMetrics", "ImageData", "Path2D", "ImageBitmap", "OffscreenCanvas", "createImageBitmap"], () => { g.__blitz_canvas = n; n.evalInternal("canvas"); delete g.__blitz_canvas; });
 n.canvasFlush = () => {};
+if (n.hasWasm()) lazy(["WebAssembly"], () => { g.__blitz_wasm = n.wasm(); n.evalInternal("wasm"); delete g.__blitz_wasm; });
 g.CSS = {
     supports: (a, b) => n.cssSupports(String(a), b === undefined ? null : String(b)),
     registerProperty(d) { const e = n.registerProperty(String(d.name), d.syntax ?? "*", !!d.inherits, d.initialValue ?? null); if (e) throw new DOMException(e[1], e[0]); },

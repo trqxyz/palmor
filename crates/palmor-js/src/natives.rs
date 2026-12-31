@@ -1095,10 +1095,24 @@ fn platform<'js>(ctx: &Ctx<'js>, shared: &Rc<Shared>, t: &Object<'js>) -> Result
             let code = match &*name {
                 "geometry" => GEOMETRY_JS,
                 "canvas" => CANVAS_JS,
+                #[cfg(feature = "wasm")]
+                "wasm" => crate::runtime::WASM_JS,
                 _ => STYLESHEETS_JS,
             };
             eval_script(&ctx, &s, code, &format!("palmor:{name}"));
         };
+        // The functions for `wasm.js`, or null without the feature
+        wasm = |s, ctx: Ctx<'js>| as Result<Value<'js>> => {
+            #[cfg(feature = "wasm")]
+            {
+                let state = palmor_wasm::State::new();
+                *s.wasm.borrow_mut() = Some(state.clone());
+                palmor_wasm::table(&ctx, &state).map(Object::into_value)
+            }
+            #[cfg(not(feature = "wasm"))]
+            Ok(Value::new_null(ctx))
+        };
+        hasWasm = |s| cfg!(feature = "wasm");
         listen = |s, kind: String| { s.listened.borrow_mut().insert(kind); };
         now = |s| s.clock.now().as_secs_f64() * 1000.0;
         setTimer = |s, id: u32, ms: f64| s.set_timer(id, ms);

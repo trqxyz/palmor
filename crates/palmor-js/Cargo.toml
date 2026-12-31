@@ -9,8 +9,11 @@ publish.workspace = true
 [features]
 # Play `<audio>` and `<video>`
 media = ["dep:palmor-media"]
+# `WebAssembly`, compiled to machine code
+wasm = ["dep:palmor-wasm"]
 
 [dependencies]
+palmor-wasm = { path = "../palmor-wasm", optional = true }
 palmor-media = { path = "../palmor-media", optional = true }
 palmor-canvas = { path = "../palmor-canvas" }
 blitz-dom = { workspace = true, features = ["file-input"] }
@@ -31,3 +34,4 @@ keyboard-types = "0.8"
 blitz-html = { workspace = true }
 blitz-dom = { workspace = true, features = ["system-fonts"] }
 serde_json = "1"
+wat = "1"

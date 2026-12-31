@@ -1,0 +1,11 @@
+[package]
+name = "palmor-wasm"
+description = "The WebAssembly object of JavaScript"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rquickjs = "0.15"
+wasmtime = { version = "52", default-features = false, features = ["cranelift", "runtime", "std", "gc", "gc-drc"] }

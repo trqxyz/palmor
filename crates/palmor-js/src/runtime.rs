@@ -32,6 +32,8 @@ pub(crate) const STYLESHEETS_JS: &str = concat!(
     include_str!("js/stylesheets.js"),
     "\n})();\n"
 );
+#[cfg(feature = "wasm")]
+pub(crate) const WASM_JS: &str = include_str!("js/wasm.js");
 pub(crate) const CANVAS_JS: &str = include_str!("js/canvas.js");
 pub(crate) const GEOMETRY_JS: &str = include_str!("js/geometry.js");
 const PALMOR_MODULE: &str = "const p = globalThis.__palmor;\nexport const { invoke, listen, once, emit, appWindow, fs, dialog, notify, run, list } = p;\nexport default p;\n";
@@ -214,6 +216,9 @@ pub(crate) struct Shared {
     pub removed: RefCell<Vec<NodeId>>,
     pub inserted: RefCell<Vec<NodeId>>,
     pub canvases: RefCell<crate::canvas::Canvases>,
+    /// Set when the page uses `WebAssembly`
+    #[cfg(feature = "wasm")]
+    pub wasm: RefCell<Option<Rc<palmor_wasm::State>>>,
     #[cfg(feature = "media")]
     pub media: RefCell<crate::media::Players>,
 }
@@ -381,7 +386,13 @@ pub struct JsRuntime {
 impl Drop for JsRuntime {
     fn drop(&mut self) {
         // The saved handle must go before the runtime that owns it
-        self.context.with(|_| self.shared.entry.borrow_mut().take());
+        self.context.with(|_ctx| {
+            self.shared.entry.borrow_mut().take();
+            #[cfg(feature = "wasm")]
+            if let Some(wasm) = self.shared.wasm.borrow_mut().take() {
+                wasm.clear(&_ctx);
+            }
+        });
     }
 }
 
@@ -420,6 +431,8 @@ impl JsRuntime {
             removed: RefCell::default(),
             inserted: RefCell::default(),
             canvases: RefCell::default(),
+            #[cfg(feature = "wasm")]
+            wasm: RefCell::default(),
             #[cfg(feature = "media")]
             media: RefCell::default(),
         });
