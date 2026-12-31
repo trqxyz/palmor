@@ -442,6 +442,9 @@ pub struct BaseDocument {
     pub(crate) has_active_animations: bool,
     /// Whether there is a `<canvas>` element in the DOM (so we should re-render every frame)
     pub(crate) has_canvas: bool,
+    /// `<audio>` and `<video>` elements that came into the document, for an embedder that
+    /// plays them
+    pub(crate) new_media: Vec<NodeId>,
     /// Whether there are subdocuments that are animating (so we should re-render every frame)
     pub(crate) subdoc_is_animating: bool,
 
@@ -689,6 +692,7 @@ impl BaseDocument {
             has_active_animations: false,
             subdoc_is_animating: false,
             has_canvas: false,
+            new_media: Vec::new(),
             sub_document_nodes: HashSet::new(),
             sticky_boxes: Vec::new(),
             query_containers: HashMap::new(),
@@ -4095,15 +4099,20 @@ impl BaseDocument {
         }
     }
 
-    /// Show these pixels in a `<canvas>`. Returns false if the node is not one.
-    pub fn set_canvas_image(&mut self, node_id: NodeId, image: RasterImageData) -> bool {
+    /// The `<audio>` and `<video>` elements that came into the document since the last call
+    pub fn take_new_media(&mut self) -> Vec<NodeId> {
+        std::mem::take(&mut self.new_media)
+    }
+
+    /// Show these pixels in a `<canvas>` or `<video>`. Returns false if the node is neither.
+    pub fn set_element_pixels(&mut self, node_id: NodeId, image: RasterImageData) -> bool {
         let Some(node) = self.nodes.get_mut(node_id) else {
             return false;
         };
         let Some(element) = node.element_data_mut() else {
             return false;
         };
-        if element.name.local != local_name!("canvas") {
+        if ![local_name!("canvas"), local_name!("video")].contains(&element.name.local) {
             return false;
         }
         let old = element.raster_image_data().map(|i| (i.width, i.height));
