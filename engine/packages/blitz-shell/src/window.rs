@@ -10,10 +10,11 @@ use crate::input::ViewInputState;
 use anyrender::WindowRenderer;
 use blitz_dom::Document;
 use blitz_paint::paint_scene;
+#[cfg(feature = "accessibility")]
+use blitz_traits::events::{BlitzPointerEvent, BlitzPointerId, MouseEventButtons};
 use blitz_traits::events::{
-    BlitzPointerEvent, BlitzPointerId, BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase,
-    BlitzWheelSource, KeyState, MouseEventButton, MouseEventButtons, PointerCoords, UiEvent,
-    UiEventData,
+    BlitzWheelDelta, BlitzWheelEvent, BlitzWheelPhase, BlitzWheelSource, KeyState,
+    MouseEventButton, PointerCoords, UiEvent, UiEventData,
 };
 use blitz_traits::shell::Viewport;
 use blitz_traits::time::Timestamp;
