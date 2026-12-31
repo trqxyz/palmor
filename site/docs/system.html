@@ -1,0 +1,36 @@
+<p>The page starts with no access to files, the network or other programs. Allow only what the app needs. This limits JavaScript and the page; your Rust code is not limited.</p>
+<pre>
+use palmor::Permissions;
+
+App::new("com.example.notes").permissions(
+    Permissions::none()
+        .read("/usr/share/dict")
+        .write("/tmp/notes")
+        .network("https://api.example.com") // needs the feature `http`
+        .run("git")
+        .open_links()
+        .notifications(),
+)
+</pre>
+<h2>File dialogs</h2>
+<p>The user's choice is a permission by itself: the chosen file can be read and written.</p>
+<pre>
+import { dialog, fs } from "palmor";
+
+const [path] = await dialog.open({
+  title: "Open a note",
+  filters: { Text: ["txt", "md"] },
+});
+if (path) editor.value = await fs.readText(path);
+
+const target = await dialog.save({ name: "note.txt" });
+if (target) await fs.write(target, editor.value);
+</pre>
+<p><code>&lt;input type="file"&gt;</code> works too, and Rust has <code>palmor::FileDialog</code>.</p>
+<h2>Notifications and programs</h2>
+<pre>
+import { notify, run } from "palmor";
+
+await notify("Finished", "All notes are saved");
+const { code, stdout, stderr } = await run("git", ["status", "--short"]);
+</pre>

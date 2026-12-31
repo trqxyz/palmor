@@ -1,0 +1,21 @@
+<p>palmor is an early alpha and not a browser. This is what you may miss.</p>
+<div class="scroll"><table>
+<thead><tr><th>Missing</th><th>Use instead</th></tr></thead>
+<tr><td>WebGL, WebGPU</td><td>Canvas 2D, SVG, CSS</td></tr>
+<tr><td>Shadow DOM</td><td>Normal elements. Custom elements work.</td></tr>
+<tr><td>Web Workers, Service Workers</td><td><a href="commands.html">Rust commands</a>, which run on other threads</td></tr>
+<tr><td>3D transforms</td><td>2D transforms. A 3D one is drawn flat.</td></tr>
+<tr><td><code>element.animate()</code></td><td>CSS animations and transitions, <code>requestAnimationFrame</code></td></tr>
+<tr><td><code>Intl</code></td><td>A Rust command</td></tr>
+<tr><td>WebSocket, EventSource</td><td>A Rust command and <a href="commands.html">events</a></td></tr>
+<tr><td><code>contenteditable</code></td><td><code>&lt;textarea&gt;</code></td></tr>
+<tr><td>Video controls, WebM, HEVC</td><td>Own buttons, MP4 with H.264</td></tr>
+</table></div>
+<h2>Speed</h2>
+<ul>
+<li>JavaScript has no JIT. Heavy computation belongs in Rust commands or WebAssembly.</li>
+<li>Pages are drawn on the CPU. Large areas that move all the time keep a core busy; the feature <code>gpu</code> moves that work to the graphics card.</li>
+<li>A table with all 10,000 rows in the page takes more than 200 MB. Use <a href="lists.html"><code>list</code></a>.</li>
+</ul>
+<h2>Differences from Chromium</h2>
+<p>Most pages look the same, some differ by a few pixels. The <a href="../report/index.html#compatibility">report</a> shows the pages side by side, and <a href="https://github.com/trqxyz/palmor/blob/main/docs/KNOWN_ISSUES.md">the list of known problems</a> (in Russian) names each one.</p>

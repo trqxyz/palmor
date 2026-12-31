@@ -8,6 +8,7 @@
 <meta property="og:title" content="palmor: measurements and comparison">
 <meta property="og:description" content="Desktop apps with HTML and CSS, without a WebView: memory, start time and speed next to nine other frameworks.">
 <meta property="og:image" content="https://raw.githubusercontent.com/trqxyz/palmor/main/docs/images/stats-light.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
 :root{color-scheme:light;--bg:#fff;--fg:#111;--dim:#595959;--line:#d9d9d9;--bar:#bdbdbd;--green:#00703a}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111;--fg:#f2f2f2;--dim:#a8a8a8;--line:#333;--bar:#5c5c5c;--green:#3ddc84}}
@@ -52,7 +53,7 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 <button id="theme" type="button">Dark theme</button>
 </header>
 <main>
-<p>palmor runs desktop apps made with HTML and CSS without a WebView. This report shows how much memory they use, how fast they are, and how exactly they draw pages. <a href="https://github.com/trqxyz/palmor">Source code</a> · <a href="ru.html" lang="ru">Русский</a></p>
+<p>palmor runs desktop apps made with HTML and CSS without a WebView. This report shows how much memory they use, how fast they are, and how exactly they draw pages. <a href="../index.html">About palmor</a> · <a href="https://github.com/trqxyz/palmor">Source code</a> · <a href="ru.html" lang="ru">Русский</a></p>
 <nav>
 <a href="#summary">Summary</a><a href="#frameworks">Frameworks</a><a href="#languages">Languages</a><a href="#optimisation">Before and after</a><a href="#compatibility">Compatibility</a><a href="#method">Method</a><a href="#limits">Limits</a>
 </nav>
@@ -77,7 +78,7 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 <h2 id="languages">Languages</h2>
 <p>The same algorithms with the same answer. The numbers do not add up to “the speed of a language”: they are the time of five particular tasks.</p>
 <div class="scroll"><table><caption>Five tasks in different languages</caption><thead><tr><th scope="col">Language</th><th scope="col" class="n">Number loop, ms<small>lower is better</small></th><th scope="col" class="n">Sorting, ms<small>lower is better</small></th><th scope="col" class="n">Parsing JSON, ms<small>lower is better</small></th><th scope="col" class="n">Strings, ms<small>lower is better</small></th><th scope="col" class="n">Hash map, ms<small>lower is better</small></th></tr></thead><tbody><tr class=ours><th scope="row">JS in palmor</th><td class="n">142.39<small>90.56–154.39</small><i style="width:79.0%"></i></td><td class="n">12.60<small>12.57–13.33</small><i style="width:48.3%"></i></td><td class="n">1.14<small>1.12–1.20</small><i style="width:75.0%"></i></td><td class="n">33.81<small>32.74–36.84</small><i style="width:100.0%"></i></td><td class="n">86.14<small>64.31–93.79</small><i style="width:100.0%"></i></td></tr><tr class=ours><th scope="row">Rust, called from JS in palmor</th><td class="n">13.89<small>13.86–15.51</small><i style="width:7.7%"></i></td><td class="n">1.87<small>1.86–2.22</small><i style="width:7.2%"></i></td><td class="n">0.34<small>0.34–0.37</small><i style="width:22.4%"></i></td><td class="n"><b>4.70</b><small>4.55–5.00</small><i style="width:13.9%"></i></td><td class="n">20.33<small>20.13–21.49</small><i style="width:23.6%"></i></td></tr><tr><th scope="row">Rust</th><td class="n">13.87<small>13.84–14.71</small><i style="width:7.7%"></i></td><td class="n"><b>1.82</b><small>1.81–2.31</small><i style="width:7.0%"></i></td><td class="n"><b>0.29</b><small>0.29–0.32</small><i style="width:19.3%"></i></td><td class="n">4.81<small>4.51–5.33</small><i style="width:14.2%"></i></td><td class="n">20.13<small>19.91–21.63</small><i style="width:23.4%"></i></td></tr><tr><th scope="row">C++</th><td class="n">12.41<small>12.40–13.03</small><i style="width:6.9%"></i></td><td class="n">7.10<small>7.08–7.58</small><i style="width:27.2%"></i></td><td class="n">1.52<small>1.48–1.80</small><i style="width:100.0%"></i></td><td class="n">6.98<small>6.04–7.30</small><i style="width:20.6%"></i></td><td class="n"><b>17.19</b><small>16.69–18.60</small><i style="width:20.0%"></i></td></tr><tr><th scope="row">Go</th><td class="n"><b>12.40</b><small>11.91–12.85</small><i style="width:6.9%"></i></td><td class="n">9.38<small>9.30–10.10</small><i style="width:35.9%"></i></td><td class="n">0.99<small>0.81–1.26</small><i style="width:65.1%"></i></td><td class="n">9.40<small>8.60–11.79</small><i style="width:27.8%"></i></td><td class="n">19.85<small>18.89–23.17</small><i style="width:23.0%"></i></td></tr><tr><th scope="row">JS in Node (V8)</th><td class="n">12.92<small>12.90–14.65</small><i style="width:7.2%"></i></td><td class="n">7.36<small>7.31–8.49</small><i style="width:28.2%"></i></td><td class="n">0.73<small>0.64–1.54</small><i style="width:47.6%"></i></td><td class="n">15.29<small>14.80–19.21</small><i style="width:45.2%"></i></td><td class="n">18.84<small>18.19–20.81</small><i style="width:21.9%"></i></td></tr><tr><th scope="row">Python</th><td class="n">180.23<small>156.71–194.99</small><i style="width:100.0%"></i></td><td class="n">26.11<small>25.86–26.79</small><i style="width:100.0%"></i></td><td class="n">0.81<small>0.78–1.92</small><i style="width:52.9%"></i></td><td class="n">14.18<small>13.61–17.24</small><i style="width:41.9%"></i></td><td class="n">58.19<small>55.67–61.04</small><i style="width:67.6%"></i></td></tr></tbody></table></div>
-<p>JavaScript in palmor runs in QuickJS, an interpreter without a JIT. It saves memory but computes many times slower than V8. Heavy computation belongs into Rust commands. The row “Rust, called from JS” includes the transfer of the data in both directions; one empty call takes 7.9&nbsp;µs.</p>
+<p>JavaScript in palmor runs in QuickJS, an interpreter without a JIT. It saves memory but computes many times slower than V8. Heavy computation belongs in Rust commands or WebAssembly. The row “Rust, called from JS” includes the transfer of the data in both directions; one empty call takes 7.9&nbsp;µs.</p>
 
 <h2 id="optimisation">Before and after</h2>
 <div class="scroll"><table><caption>Before and after</caption><thead><tr><th scope="col"></th><th scope="col" class="n">Memory of the counter, MB<small>lower is better</small></th><th scope="col" class="n">First frame, ms<small>lower is better</small></th><th scope="col" class="n">Scrolling p95, ms<small>lower is better</small></th><th scope="col" class="n">Click p95, ms<small>lower is better</small></th><th scope="col" class="n">CPU when idle, %<small>lower is better</small></th><th scope="col" class="n">File, MB<small>lower is better</small></th></tr></thead><tbody><tr><th scope="row">Before</th><td class="n">24.6</td><td class="n"><b>31</b></td><td class="n"><b>2.29</b></td><td class="n"><b>4.1</b></td><td class="n"><b>0.0</b></td><td class="n"><b>22.3</b></td></tr><tr class=ours><th scope="row">After</th><td class="n"><b>24.5</b></td><td class="n"><b>31</b></td><td class="n">2.33</td><td class="n"><b>4.1</b></td><td class="n"><b>0.0</b></td><td class="n">22.4</td></tr></tbody></table></div>
@@ -94,12 +95,12 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 <ul>
 <li>Computer: AMD Ryzen 5 7500F 6-Core Processor; 31 GB of memory; Advanced Micro Devices, Inc. [AMD/ATI] Navi 21 [Radeon RX 6900 XT] (rev c0); CachyOS; Linux 7.3.8-1-cachyos; Mesa 3:26.3.2-1; rustc 1.100.1 (20ddd0171 2026-11-25).</li>
 <li>Languages: g++ (GCC) 16.2.1 20261122; go version go1.27.5-X:nodwarf5 linux/amd64; v22.14.0; Python 3.14.10; rustc 1.100.1 (20ddd0171 2026-11-25). Rust: LTO, C++: <code>-O3</code>. JSON is parsed by <code>serde_json</code> and <code>nlohmann/json</code>, in the other languages by the standard library.</li>
-<li>All builds are release builds. The windows open in a separate, invisible sway compositor at 240&nbsp;Hz, so a frame is never shorter than 4.2&nbsp;ms.</li>
+<li>All builds are release builds. The windows open in a separate, invisible sway compositor set to 240&nbsp;Hz. Its clock counts whole milliseconds, so it shows a frame every 4&nbsp;ms, and no app can change the screen more often.</li>
 <li>Memory: the sum of the PSS of all processes of the app after 10 seconds of rest, 20 runs. Six groups of frameworks that share no large libraries were measured at the same time; a control run one by one gave the same for palmor and 4&nbsp;% more for Electron. Libraries that the desktop itself uses (Qt, Mesa) are shared with it, and the app is charged only its part.</li>
 <li>Video memory: the counters of the amdgpu driver in <code>/proc/&lt;pid&gt;/fdinfo</code>. palmor and Blitz draw on the CPU, so theirs is zero.</li>
 <li>First frame: from the start of the process until the green button is on the screen, measured in the same way for all. Warm start: the files are in memory, 20 runs. Cold start: before each run the files of the app and its libraries are dropped from the disk cache, except those that the desktop is using.</li>
 <li>Click: from the press until the first change of the screen under the button, 20 clicks.</li>
-<li>Frames: the time between changes of the screen, over 5 runs of 2 seconds. CPU: 100&nbsp;% is one busy core.</li>
+<li>Frames, in the comparison with other frameworks: the time between changes of the screen, over 5 runs of 2 seconds. Frames, scrolling and animation in “Before and after”: the time that palmor needs to draw one frame, measured inside the app, so it can be shorter than 4&nbsp;ms. CPU: 100&nbsp;% is one busy core.</li>
 <li>Time is measured only while other programs leave the CPU idle.</li>
 <li>Languages: 20 runs with 6 repeats each, the first two are dropped as a warm-up.</li>
 <li>The raw data is in <code>bench/results</code>, <code>bench/report.py</code> makes the tables from it. To repeat everything: <code>bench/run.sh</code>.</li>
@@ -107,12 +108,12 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 
 <h2 id="limits">Limits</h2>
 <ul>
-<li>Measured on one computer with Linux and Wayland. Windows and macOS have not been tried.</li>
-<li>No Canvas 2D, WebGL, video, audio, Shadow DOM, Web Workers, 3D transforms or file inputs.</li>
+<li>Measured on one computer with Linux and Wayland.</li>
+<li>No WebGL, Shadow DOM, Web Workers or 3D transforms. Sound, video and WebAssembly are optional features and are not in the measured apps.</li>
 <li>npm packages have to be bundled into one file, for example with Vite or esbuild.</li>
 <li>JavaScript runs without a JIT.</li>
 </ul>
-<footer>2026-12-31 00:52</footer>
+<footer>Measured on 2026-12-31 00:52. palmor is open source, MIT or Apache-2.0: <a href="https://github.com/trqxyz/palmor">GitHub</a></footer>
 </main>
 <script>
 const root = document.documentElement, button = document.querySelector("#theme");

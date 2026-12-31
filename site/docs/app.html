@@ -1,0 +1,34 @@
+<pre>
+use palmor::{App, Window, assets};
+
+fn main() -> Result<(), palmor::Error> {
+    App::new("com.example.notes")
+        .window(Window::new("Notes").size(900, 600).min_size(400, 300).remember_size())
+        .assets(assets!("ui"))
+        .script("app.js")
+        .run()
+}
+</pre>
+<p>The name in <code>App::new</code> identifies the app. <code>localStorage</code> and the size of the window are kept in a folder with this name.</p>
+<h2>App</h2>
+<div class="scroll"><table>
+<tr><th><code>assets(assets!("ui"))</code></th><td>The folder with the page. It starts with <code>index.html</code>, or with the file given to <code>index</code>.</td></tr>
+<tr><th><code>html("…")</code></th><td>A page from a string, without a folder</td></tr>
+<tr><th><code>script("app.js")</code></th><td>Runs a script as a module. A <code>&lt;script&gt;</code> in the page works too.</td></tr>
+<tr><th><code>commands(…)</code></th><td>Rust functions for JavaScript, see <a href="commands.html">Commands and events</a></td></tr>
+<tr><th><code>on(…)</code>, <code>ready(…)</code></th><td>Handlers in Rust, see <a href="rust.html">Logic in Rust</a></td></tr>
+<tr><th><code>manage(value)</code></th><td>A value that commands and handlers share</td></tr>
+<tr><th><code>permissions(…)</code></th><td>What the page may reach, see <a href="system.html">Files, dialogs, permissions</a></td></tr>
+<tr><th><code>single_instance(…)</code></th><td>Run only one copy. Starting the app again brings its window back and hands over the arguments.</td></tr>
+</table></div>
+<h2>Window</h2>
+<div class="scroll"><table>
+<tr><th><code>size</code>, <code>min_size</code></th><td>In CSS pixels</td></tr>
+<tr><th><code>remember_size()</code></th><td>Open with the size that the window had when it was closed</td></tr>
+<tr><th><code>resizable(false)</code></th><td>A fixed size</td></tr>
+<tr><th><code>decorations(false)</code></th><td>No title bar of the system. Draw your own and call <code>appWindow.startDragging()</code> on it.</td></tr>
+<tr><th><code>transparent(true)</code></th><td>The desktop shows through where the page draws nothing</td></tr>
+</table></div>
+<p>The page follows the light or dark theme of the system through <code>prefers-color-scheme</code>.</p>
+<h2>Find mistakes</h2>
+<p>Errors of JavaScript and everything from <code>console</code> appear in the terminal. <code>palmor check</code> runs the app for a moment without a window and reports errors; <code>palmor check --shot page.png</code> also saves a picture of the page.</p>

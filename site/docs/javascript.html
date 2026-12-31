@@ -1,0 +1,18 @@
+<p>The page has the usual <code>document</code>, events, <code>fetch</code>, timers, <code>localStorage</code> and modules. What palmor adds comes from the module <code>palmor</code>:</p>
+<pre>
+import { invoke, listen, emit, list, dialog, fs, notify, run, appWindow } from "palmor";
+</pre>
+<div class="scroll"><table>
+<tr><th><code>invoke(name, args)</code></th><td>Calls a Rust function, see <a href="commands.html">Commands and events</a></td></tr>
+<tr><th><code>listen</code>, <code>once</code>, <code>emit</code></th><td>Events between Rust and JavaScript</td></tr>
+<tr><th><code>list(box, options)</code></th><td>A long list, see <a href="lists.html">Long lists</a></td></tr>
+<tr><th><code>dialog</code>, <code>fs</code>, <code>notify</code>, <code>run</code></th><td>The system, see <a href="system.html">Files, dialogs, permissions</a></td></tr>
+<tr><th><code>appWindow</code></th><td><code>setTitle</code>, <code>minimize</code>, <code>toggleMaximize</code>, <code>close</code>, <code>startDragging</code>, <code>setDecorations</code></td></tr>
+</table></div>
+<h2>npm packages</h2>
+<p>palmor does not look into <code>node_modules</code>. Bundle everything into one file, for example with esbuild, and keep <code>palmor</code> outside of the bundle:</p>
+<pre>
+npx esbuild src/main.jsx --bundle --format=esm --external:palmor --outfile=ui/app.js
+</pre>
+<h2>Speed</h2>
+<p>JavaScript runs in QuickJS, an interpreter without a JIT. It starts at once and takes little memory, but a loop with numbers is about ten times slower than in Node. This is enough for a user interface. Move heavy computation into <a href="commands.html">Rust commands</a> or into <a href="media.html">WebAssembly</a>. <a href="../report/index.html#languages">Measurements</a>.</p>

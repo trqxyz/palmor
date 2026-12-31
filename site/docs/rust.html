@@ -1,0 +1,44 @@
+<p>Without JavaScript the program is smaller: turn the feature <code>js</code> off, and there is no JavaScript engine in it at all.</p>
+<pre>
+palmor = { git = "https://github.com/trqxyz/palmor", default-features = false, features = ["cpu"] }
+</pre>
+<h2>Handle events</h2>
+<pre>
+App::new("com.example.todo")
+    .assets(assets!("ui"))
+    .on("#form", "submit", |cx| {
+        cx.prevent_default();
+        let text = cx.query("#new").value();
+        cx.query("#items").append_html(&format!("<li>{}</li>", Element::escape(&text)));
+    })
+    .on("#items li", "click", |cx| {
+        cx.current().remove();
+    })
+    .run()
+</pre>
+<p><code>on</code> takes a selector, so it also works for elements that appear later. <code>ready</code> runs once when the page is there.</p>
+<h2>The context: Cx</h2>
+<div class="scroll"><table>
+<tr><th><code>query</code>, <code>query_all</code></th><td>Elements by selector</td></tr>
+<tr><th><code>target()</code>, <code>current()</code></th><td>Where the event happened, and the element that matched the selector</td></tr>
+<tr><th><code>key()</code>, <code>pointer()</code></th><td>The key, or the position of the pointer</td></tr>
+<tr><th><code>prevent_default()</code>, <code>stop_propagation()</code></th><td>As in the browser</td></tr>
+<tr><th><code>state::&lt;T&gt;()</code></th><td>The value given to <code>App::manage</code></td></tr>
+<tr><th><code>after</code>, <code>every</code></th><td>Timers</td></tr>
+<tr><th><code>spawn(work, done)</code></th><td><code>work</code> runs on another thread, <code>done</code> gets its result and can change the page</td></tr>
+<tr><th><code>handle()</code></th><td>For your own threads: <code>handle.run(|cx| …)</code> runs in the window</td></tr>
+<tr><th><code>set_title</code>, <code>close</code></th><td>The window</td></tr>
+</table></div>
+<h2>Elements</h2>
+<div class="scroll"><table>
+<tr><th><code>text</code>, <code>set_text</code></th><td>The text</td></tr>
+<tr><th><code>set_html</code>, <code>append_html</code></th><td>HTML. Pass text from outside through <code>Element::escape</code>.</td></tr>
+<tr><th><code>attr</code>, <code>set_attr</code>, <code>remove_attr</code></th><td>Attributes</td></tr>
+<tr><th><code>has_class</code>, <code>set_class(name, on)</code></th><td>Classes</td></tr>
+<tr><th><code>set_style(property, value)</code></th><td>One CSS property</td></tr>
+<tr><th><code>value</code>, <code>checked</code>, <code>focus</code></th><td>Forms, with <code>set_value</code> and <code>set_checked</code></td></tr>
+<tr><th><code>query</code>, <code>closest</code>, <code>parent</code></th><td>Other elements</td></tr>
+<tr><th><code>list(count, row)</code></th><td><a href="lists.html">Long lists</a></td></tr>
+<tr><th><code>rect</code>, <code>remove</code>, <code>exists</code></th><td>The place in the window, removal, and whether the element is there</td></tr>
+</table></div>
+<p>An element that does not exist ignores changes and reads as empty. Test with <code>exists()</code>.</p>

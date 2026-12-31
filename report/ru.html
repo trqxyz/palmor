@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>palmor: замеры и сравнение</title>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>
 :root{color-scheme:light;--bg:#fff;--fg:#111;--dim:#595959;--line:#d9d9d9;--bar:#bdbdbd;--green:#00703a}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111;--fg:#f2f2f2;--dim:#a8a8a8;--line:#333;--bar:#5c5c5c;--green:#3ddc84}}
@@ -48,7 +49,7 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 <button id="theme" type="button">Тёмная тема</button>
 </header>
 <main>
-<p>palmor запускает десктопные приложения на HTML и CSS без WebView. Здесь собрано, сколько они занимают памяти, как быстро работают и насколько точно рисуют страницы. <a href="https://github.com/trqxyz/palmor">Исходный код</a> · <a href="index.html" lang="en">English</a></p>
+<p>palmor запускает десктопные приложения на HTML и CSS без WebView. Здесь собрано, сколько они занимают памяти, как быстро работают и насколько точно рисуют страницы. <a href="../ru.html">О проекте</a> · <a href="https://github.com/trqxyz/palmor">Исходный код</a> · <a href="index.html" lang="en">English</a></p>
 <nav>
 <a href="#summary">Вывод</a><a href="#frameworks">Фреймворки</a><a href="#languages">Языки</a><a href="#optimisation">До и после</a><a href="#compatibility">Совместимость</a><a href="#method">Методика</a><a href="#limits">Ограничения</a>
 </nav>
@@ -73,7 +74,7 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 <h2 id="languages">Языки</h2>
 <p>Одни и те же алгоритмы с одинаковым ответом. Числа не складываются в «скорость языка»: это время пяти конкретных задач.</p>
 <div class="scroll"><table><caption>Пять задач на разных языках</caption><thead><tr><th scope="col">Язык</th><th scope="col" class="n">Числовой цикл, мс<small>меньше — лучше</small></th><th scope="col" class="n">Сортировка, мс<small>меньше — лучше</small></th><th scope="col" class="n">Разбор JSON, мс<small>меньше — лучше</small></th><th scope="col" class="n">Строки, мс<small>меньше — лучше</small></th><th scope="col" class="n">Хеш-таблица, мс<small>меньше — лучше</small></th></tr></thead><tbody><tr class=ours><th scope="row">JS в palmor</th><td class="n">142,39<small>90,56–154,39</small><i style="width:79.0%"></i></td><td class="n">12,60<small>12,57–13,33</small><i style="width:48.3%"></i></td><td class="n">1,14<small>1,12–1,20</small><i style="width:75.0%"></i></td><td class="n">33,81<small>32,74–36,84</small><i style="width:100.0%"></i></td><td class="n">86,14<small>64,31–93,79</small><i style="width:100.0%"></i></td></tr><tr class=ours><th scope="row">Rust, вызов из JS в palmor</th><td class="n">13,89<small>13,86–15,51</small><i style="width:7.7%"></i></td><td class="n">1,87<small>1,86–2,22</small><i style="width:7.2%"></i></td><td class="n">0,34<small>0,34–0,37</small><i style="width:22.4%"></i></td><td class="n"><b>4,70</b><small>4,55–5,00</small><i style="width:13.9%"></i></td><td class="n">20,33<small>20,13–21,49</small><i style="width:23.6%"></i></td></tr><tr><th scope="row">Rust</th><td class="n">13,87<small>13,84–14,71</small><i style="width:7.7%"></i></td><td class="n"><b>1,82</b><small>1,81–2,31</small><i style="width:7.0%"></i></td><td class="n"><b>0,29</b><small>0,29–0,32</small><i style="width:19.3%"></i></td><td class="n">4,81<small>4,51–5,33</small><i style="width:14.2%"></i></td><td class="n">20,13<small>19,91–21,63</small><i style="width:23.4%"></i></td></tr><tr><th scope="row">C++</th><td class="n">12,41<small>12,40–13,03</small><i style="width:6.9%"></i></td><td class="n">7,10<small>7,08–7,58</small><i style="width:27.2%"></i></td><td class="n">1,52<small>1,48–1,80</small><i style="width:100.0%"></i></td><td class="n">6,98<small>6,04–7,30</small><i style="width:20.6%"></i></td><td class="n"><b>17,19</b><small>16,69–18,60</small><i style="width:20.0%"></i></td></tr><tr><th scope="row">Go</th><td class="n"><b>12,40</b><small>11,91–12,85</small><i style="width:6.9%"></i></td><td class="n">9,38<small>9,30–10,10</small><i style="width:35.9%"></i></td><td class="n">0,99<small>0,81–1,26</small><i style="width:65.1%"></i></td><td class="n">9,40<small>8,60–11,79</small><i style="width:27.8%"></i></td><td class="n">19,85<small>18,89–23,17</small><i style="width:23.0%"></i></td></tr><tr><th scope="row">JS в Node (V8)</th><td class="n">12,92<small>12,90–14,65</small><i style="width:7.2%"></i></td><td class="n">7,36<small>7,31–8,49</small><i style="width:28.2%"></i></td><td class="n">0,73<small>0,64–1,54</small><i style="width:47.6%"></i></td><td class="n">15,29<small>14,80–19,21</small><i style="width:45.2%"></i></td><td class="n">18,84<small>18,19–20,81</small><i style="width:21.9%"></i></td></tr><tr><th scope="row">Python</th><td class="n">180,23<small>156,71–194,99</small><i style="width:100.0%"></i></td><td class="n">26,11<small>25,86–26,79</small><i style="width:100.0%"></i></td><td class="n">0,81<small>0,78–1,92</small><i style="width:52.9%"></i></td><td class="n">14,18<small>13,61–17,24</small><i style="width:41.9%"></i></td><td class="n">58,19<small>55,67–61,04</small><i style="width:67.6%"></i></td></tr></tbody></table></div>
-<p>JS в palmor выполняет QuickJS. Это интерпретатор без JIT: он экономит память, но считает в разы медленнее V8. Тяжёлые вычисления стоит выносить в команды на Rust. В строке «Rust, вызов из JS» уже учтена передача данных туда и обратно; один пустой вызов занимает 7,9&nbsp;мкс.</p>
+<p>JS в palmor выполняет QuickJS. Это интерпретатор без JIT: он экономит память, но считает в разы медленнее V8. Тяжёлые вычисления стоит выносить в команды на Rust или в WebAssembly. В строке «Rust, вызов из JS» уже учтена передача данных туда и обратно; один пустой вызов занимает 7,9&nbsp;мкс.</p>
 
 <h2 id="optimisation">До и после</h2>
 <div class="scroll"><table><caption>Цели этапа</caption><thead><tr><th scope="col"></th><th scope="col" class="n">Память счётчика, МБ<small>меньше — лучше</small></th><th scope="col" class="n">Первый кадр, мс<small>меньше — лучше</small></th><th scope="col" class="n">Прокрутка p95, мс<small>меньше — лучше</small></th><th scope="col" class="n">Щелчок p95, мс<small>меньше — лучше</small></th><th scope="col" class="n">Процессор в покое, %<small>меньше — лучше</small></th><th scope="col" class="n">Файл, МБ<small>меньше — лучше</small></th></tr></thead><tbody><tr><th scope="row">До</th><td class="n">24,6</td><td class="n"><b>31</b></td><td class="n"><b>2,29</b></td><td class="n"><b>4,1</b></td><td class="n"><b>0,0</b></td><td class="n"><b>22,3</b></td></tr><tr class=ours><th scope="row">После</th><td class="n"><b>24,5</b></td><td class="n"><b>31</b></td><td class="n">2,33</td><td class="n"><b>4,1</b></td><td class="n"><b>0,0</b></td><td class="n">22,4</td></tr></tbody></table></div>
@@ -90,12 +91,12 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 <ul>
 <li>Компьютер: AMD Ryzen 5 7500F 6-Core Processor; 31 ГБ памяти; Advanced Micro Devices, Inc. [AMD/ATI] Navi 21 [Radeon RX 6900 XT] (rev c0); CachyOS; Linux 7.3.8-1-cachyos; Mesa 3:26.3.2-1; rustc 1.100.1 (20ddd0171 2026-11-25).</li>
 <li>Языки: g++ (GCC) 16.2.1 20261122; go version go1.27.5-X:nodwarf5 linux/amd64; v22.14.0; Python 3.14.10; rustc 1.100.1 (20ddd0171 2026-11-25). Rust: LTO, C++: <code>-O3</code>. JSON разбирают <code>serde_json</code> и <code>nlohmann/json</code>, в остальных языках стандартная библиотека.</li>
-<li>Все сборки релизные. Окна открываются в отдельном невидимом композиторе sway с частотой 240 Гц, поэтому кадр не бывает короче 4,2&nbsp;мс.</li>
+<li>Все сборки релизные. Окна открываются в отдельном невидимом композиторе sway с частотой 240 Гц. Его часы считают целые миллисекунды, поэтому он показывает кадр каждые 4&nbsp;мс, и чаще ни одно приложение изменить экран не может.</li>
 <li>Память: сумма PSS всех процессов приложения через 10 секунд покоя, 20 запусков. Одновременно измерялись шесть групп фреймворков без общих больших библиотек; контрольный замер по одному дал для palmor то же самое, а для Electron на 4&nbsp;% больше. Библиотеки, которыми уже пользуется рабочий стол (Qt, Mesa), делятся с ним, и приложению достаётся только его доля.</li>
 <li>Видеопамять: счётчики драйвера amdgpu в <code>/proc/&lt;pid&gt;/fdinfo</code>. palmor и Blitz рисуют на процессоре, поэтому у них ноль.</li>
 <li>Первый кадр: от запуска процесса до появления зелёной кнопки на экране, одинаково у всех. Тёплый старт: файлы уже в памяти, 20 запусков. Холодный: перед каждым запуском файлы приложения и его библиотек убраны из кэша диска, кроме тех, что занял рабочий стол.</li>
 <li>Щелчок: от нажатия до первого изменения экрана под кнопкой, 20 щелчков.</li>
-<li>Кадры: промежутки между изменениями экрана за 5 запусков по 2 секунды. Процессор: 100&nbsp;% — одно занятое ядро.</li>
+<li>Кадры в сравнении с другими фреймворками: промежутки между изменениями экрана за 5 запусков по 2 секунды. Кадры, прокрутка и анимация в разделе «До и после»: время, за которое palmor рисует один кадр, измеренное внутри приложения, поэтому оно бывает меньше 4&nbsp;мс. Процессор: 100&nbsp;% — одно занятое ядро.</li>
 <li>Время измеряется, только когда другие программы не занимают процессор.</li>
 <li>Языки: 20 запусков, в каждом по 6 повторов, первые два отброшены как разогрев.</li>
 <li>Сырые данные лежат в <code>bench/results</code>, таблицы собирает <code>bench/report.py</code>. Повторить всё: <code>bench/run.sh</code>.</li>
@@ -103,12 +104,12 @@ footer{margin:64px 0 40px;color:var(--dim);font-size:14px}
 
 <h2 id="limits">Ограничения</h2>
 <ul>
-<li>Измерено на одном компьютере, под Linux и Wayland. Windows и macOS не проверялись.</li>
-<li>Нет Canvas 2D, WebGL, видео, звука, Shadow DOM, Web Workers, 3D-преобразований и поля выбора файла.</li>
+<li>Измерено на одном компьютере, под Linux и Wayland.</li>
+<li>Нет WebGL, Shadow DOM, Web Workers и 3D-преобразований. Звук, видео и WebAssembly включаются отдельно, в измеренных приложениях их нет.</li>
 <li>Npm-пакеты нужно собирать в один файл, например с помощью Vite или esbuild.</li>
 <li>JS работает без JIT.</li>
 </ul>
-<footer>2026-12-31 00:52</footer>
+<footer>Измерено 2026-12-31 00:52. palmor — открытый проект, MIT или Apache-2.0: <a href="https://github.com/trqxyz/palmor">GitHub</a></footer>
 </main>
 <script>
 const root = document.documentElement, button = document.querySelector("#theme");

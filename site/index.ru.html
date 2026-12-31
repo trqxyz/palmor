@@ -1,0 +1,58 @@
+palmor: приложения на HTML и CSS без WebView
+Лёгкие настольные приложения на HTML и CSS. Логика на JavaScript, Rust или на обоих. Без WebView и встроенного Chromium.
+<main class="home">
+<section class="hero">
+<h1>Настольные приложения на HTML и CSS. Без WebView.</h1>
+<p>palmor рисует страницу своим движком, поэтому простое приложение занимает {{palmor-js.memory}} МБ памяти и открывается за {{palmor-js.start}} мс. Логику можно писать на JavaScript, Rust или на обоих.</p>
+<div class="actions"><a class="action main" href="docs/index.html">Начать</a><a class="action" href="https://github.com/trqxyz/palmor">Открыть на GitHub</a></div>
+</section>
+<img class="shot" src="demo.gif" width="900" height="600" alt="Список из 10 000 задач: прокрутка, поиск, открытие задачи, тёмная тема">
+
+<h2>Лёгкий, потому что внутри нет браузера</h2>
+<p>Одно и то же приложение, измерено одинаково на одном компьютере. Меньше — лучше. <a href="report/ru.html">Все измерения</a>, включая те, где palmor проигрывает.</p>
+<div class="charts">{{charts}}</div>
+
+<h2>Страница обычная, как в вебе</h2>
+<p>Элементы, селекторы и события работают привычно. Язык для логики выбираете вы.</p>
+<div class="codes">
+<section><h3>JavaScript</h3>
+<pre>
+import { invoke } from "palmor";
+
+const button = document.querySelector("#save");
+button.addEventListener("click", async () => {
+  // Тяжёлую работу можно оставить в Rust
+  const size = await invoke("save", { text: note.value });
+  status.textContent = `Сохранено байт: ${size}`;
+});
+</pre></section>
+<section><h3>Rust, без движка JavaScript в программе</h3>
+<pre>
+App::new("com.example.counter")
+    .window(Window::new("Счётчик").size(420, 300))
+    .assets(assets!("ui"))
+    .on("#add", "click", move |cx| {
+        n += 1;
+        cx.query("#value").set_text(n);
+    })
+    .run()
+</pre></section>
+</div>
+
+<h2>Что внутри</h2>
+<div class="points">
+<section><h3>Современный CSS</h3><p>Flexbox, grid с subgrid, container queries, <code>:has()</code>, переходы, анимации, фильтры и маски.</p></section>
+<section><h3>React и другие</h3><p>React, Preact и другие библиотеки работают после сборки через Vite или esbuild.</p></section>
+<section><h3>Списки на 10 000 строк</h3><p>Встроенный <code>list</code> создаёт только видимые строки.</p></section>
+<section><h3>Canvas, звук и видео</h3><p>Canvas 2D встроен. MP3, FLAC, MP4 с H.264 и WebAssembly включаются отдельно.</p></section>
+<section><h3>Функции системы</h3><p>Выбор файлов, уведомления, запуск в одном экземпляре, окно запоминает размер.</p></section>
+<section><h3>Закрыто по умолчанию</h3><p>Файлы, сеть и другие программы доступны странице только с вашего разрешения.</p></section>
+<section><h3>Быстрые правки</h3><p>Сохраните файл страницы, и окно сразу обновится.</p></section>
+<section><h3>Пакеты</h3><p><code>palmor build</code> делает .deb и .tar.gz на Linux, .app на macOS и .zip на Windows.</p></section>
+<section><h3>Три системы</h3><p>Linux с Wayland, macOS и Windows.</p></section>
+</div>
+
+<h2>Проект ранний</h2>
+<p>palmor — ранняя альфа, и его интерфейс может измениться. Это не браузер: нет WebGL, Shadow DOM и Web Workers, а JavaScript работает без JIT. Прежде чем выбрать palmor, <a href="docs/limits.html">посмотрите, чего нет</a> (на английском).</p>
+<div class="actions"><a class="action main" href="docs/index.html">Сделать первое приложение</a></div>
+</main>

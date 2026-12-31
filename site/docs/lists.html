@@ -1,0 +1,24 @@
+<p><code>list</code> creates only the rows in view, so 10,000 rows cost about as much as 30. All rows must have the same height.</p>
+<h2>JavaScript</h2>
+<pre>
+import { list } from "palmor";
+
+const rows = list(document.querySelector("#rows"), {
+  count: items.length,
+  row(i, el = document.createElement("li")) { // `el` is a row that went out of view
+    el.textContent = items[i].name;
+    return el;
+  },
+});
+
+items.push({ name: "New" });
+rows.count = items.length;  // the number of rows has changed
+rows.refresh();             // the data has changed
+rows.scrollTo(500);
+</pre>
+<h2>Rust</h2>
+<pre>
+let list = cx.query("#rows").list(10_000, |i| format!("<li>Item {i}</li>"));
+list.scroll_to(500);
+</pre>
+<p>The element itself scrolls, so give it a height and <code>overflow: auto</code>. For a table, use the <code>tbody</code> of a scrolling box.</p>

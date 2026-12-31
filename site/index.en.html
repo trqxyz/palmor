@@ -1,0 +1,58 @@
+palmor: desktop apps with HTML and CSS, without a WebView
+Lightweight desktop apps with HTML and CSS. Logic in JavaScript, Rust, or both. No WebView and no bundled Chromium.
+<main class="home">
+<section class="hero">
+<h1>Desktop apps with HTML and CSS. No WebView.</h1>
+<p>palmor draws the page with its own engine, so a simple app takes {{palmor-js.memory}} MB of memory and opens in {{palmor-js.start}} ms. Write the logic in JavaScript, Rust, or both.</p>
+<div class="actions"><a class="action main" href="docs/index.html">Get started</a><a class="action" href="https://github.com/trqxyz/palmor">View on GitHub</a></div>
+</section>
+<img class="shot" src="demo.gif" width="900" height="600" alt="An issue tracker with 10,000 entries: scrolling, searching, opening an issue, switching to the dark theme">
+
+<h2>Light, because there is no browser inside</h2>
+<p>The same app, measured in the same way on one computer. Lower is better. <a href="report/index.html">All measurements</a>, also those where palmor loses.</p>
+<div class="charts">{{charts}}</div>
+
+<h2>The page is a normal web page</h2>
+<p>Elements, selectors and events work as you know them. Pick the language for the logic.</p>
+<div class="codes">
+<section><h3>JavaScript</h3>
+<pre>
+import { invoke } from "palmor";
+
+const button = document.querySelector("#save");
+button.addEventListener("click", async () => {
+  // Heavy work can stay in Rust
+  const size = await invoke("save", { text: note.value });
+  status.textContent = `${size} bytes saved`;
+});
+</pre></section>
+<section><h3>Rust, without a JavaScript engine in the program</h3>
+<pre>
+App::new("com.example.counter")
+    .window(Window::new("Counter").size(420, 300))
+    .assets(assets!("ui"))
+    .on("#add", "click", move |cx| {
+        n += 1;
+        cx.query("#value").set_text(n);
+    })
+    .run()
+</pre></section>
+</div>
+
+<h2>What is in it</h2>
+<div class="points">
+<section><h3>Modern CSS</h3><p>Flexbox, grid with subgrid, container queries, <code>:has()</code>, transitions, animations, filters and masks.</p></section>
+<section><h3>React and friends</h3><p>React, Preact and other libraries run after bundling with Vite or esbuild.</p></section>
+<section><h3>Lists with 10,000 rows</h3><p>The built-in <code>list</code> creates only the rows in view.</p></section>
+<section><h3>Canvas, sound and video</h3><p>Canvas 2D is built in. MP3, FLAC, MP4 with H.264 and WebAssembly are optional features.</p></section>
+<section><h3>Desktop functions</h3><p>File dialogs, notifications, a single running copy, a window that remembers its size.</p></section>
+<section><h3>Closed by default</h3><p>The page reaches files, the network and other programs only after you allow it.</p></section>
+<section><h3>Fast changes</h3><p>Save a file of the page and the window reloads at once.</p></section>
+<section><h3>Packages</h3><p><code>palmor build</code> makes a .deb and a .tar.gz on Linux, an .app on macOS and a .zip on Windows.</p></section>
+<section><h3>Three systems</h3><p>Linux with Wayland, macOS and Windows.</p></section>
+</div>
+
+<h2>An early alpha</h2>
+<p>The interface may still change. palmor is not a browser: there is no WebGL, no Shadow DOM and no Web Workers, and JavaScript runs without a JIT. <a href="docs/limits.html">See what is missing</a> before you choose it.</p>
+<div class="actions"><a class="action main" href="docs/index.html">Make your first app</a></div>
+</main>

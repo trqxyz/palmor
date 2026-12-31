@@ -1,0 +1,46 @@
+<p>A command is a Rust function that JavaScript calls.</p>
+<pre>
+#[palmor::command]
+fn word_count(text: String) -> usize {
+    text.split_whitespace().count()
+}
+
+// App::new(…).commands(palmor::commands![word_count])
+</pre>
+<pre>
+import { invoke } from "palmor";
+const words = await invoke("word_count", { text: "one two three" });
+</pre>
+<p>Commands run on other threads, so a slow one does not stop the window. Arguments and results are anything that <code>serde</code> can convert. If the function returns a <code>Result</code> with an error, the promise is rejected.</p>
+<h2>Shared values</h2>
+<pre>
+#[derive(Default)]
+struct Notes(Mutex<Vec<String>>);
+
+#[palmor::command]
+fn add_note(text: String, notes: palmor::State<Notes>) -> usize {
+    let mut notes = notes.0.lock().unwrap();
+    notes.push(text);
+    notes.len()
+}
+
+// App::new(…).manage(Notes::default()).commands(palmor::commands![add_note])
+</pre>
+<h2>Binary data</h2>
+<p><code>palmor::Bytes</code> takes an <code>ArrayBuffer</code> or a <code>Uint8Array</code> and arrives in JavaScript as an <code>ArrayBuffer</code>, without a detour through JSON.</p>
+<h2>Events</h2>
+<p>Rust can speak first, from any thread:</p>
+<pre>
+let app = App::new("com.example.download");
+let handle = app.handle();
+std::thread::spawn(move || {
+    for percent in 0..=100 {
+        handle.emit("progress", percent);
+    }
+});
+</pre>
+<pre>
+import { listen, emit } from "palmor";
+const stop = listen("progress", (percent) => { bar.value = percent; });
+emit("cancel"); // arrives in App::listen("cancel", |cx, payload| …)
+</pre>

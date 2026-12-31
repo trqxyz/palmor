@@ -8,6 +8,7 @@
 <meta property="og:title" content="palmor: measurements and comparison">
 <meta property="og:description" content="Desktop apps with HTML and CSS, without a WebView: memory, start time and speed next to nine other frameworks.">
 <meta property="og:image" content="https://raw.githubusercontent.com/trqxyz/palmor/main/docs/images/stats-light.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <style>{{style}}</style>
 </head>
 <body>
@@ -16,7 +17,7 @@
 <button id="theme" type="button">Dark theme</button>
 </header>
 <main>
-<p>palmor runs desktop apps made with HTML and CSS without a WebView. This report shows how much memory they use, how fast they are, and how exactly they draw pages. <a href="https://github.com/trqxyz/palmor">Source code</a> · <a href="ru.html" lang="ru">Русский</a></p>
+<p>palmor runs desktop apps made with HTML and CSS without a WebView. This report shows how much memory they use, how fast they are, and how exactly they draw pages. <a href="../index.html">About palmor</a> · <a href="https://github.com/trqxyz/palmor">Source code</a> · <a href="ru.html" lang="ru">Русский</a></p>
 <nav>
 <a href="#summary">Summary</a><a href="#frameworks">Frameworks</a><a href="#languages">Languages</a><a href="#optimisation">Before and after</a><a href="#compatibility">Compatibility</a><a href="#method">Method</a><a href="#limits">Limits</a>
 </nav>
@@ -41,7 +42,7 @@
 <h2 id="languages">Languages</h2>
 <p>The same algorithms with the same answer. The numbers do not add up to “the speed of a language”: they are the time of five particular tasks.</p>
 {{languages}}
-<p>JavaScript in palmor runs in QuickJS, an interpreter without a JIT. It saves memory but computes many times slower than V8. Heavy computation belongs into Rust commands. The row “Rust, called from JS” includes the transfer of the data in both directions; one empty call takes {{call}}&nbsp;µs.</p>
+<p>JavaScript in palmor runs in QuickJS, an interpreter without a JIT. It saves memory but computes many times slower than V8. Heavy computation belongs in Rust commands or WebAssembly. The row “Rust, called from JS” includes the transfer of the data in both directions; one empty call takes {{call}}&nbsp;µs.</p>
 
 <h2 id="optimisation">Before and after</h2>
 {{targets}}
@@ -58,12 +59,12 @@
 <ul>
 <li>Computer: {{machine}}.</li>
 <li>Languages: {{versions}}. Rust: LTO, C++: <code>-O3</code>. JSON is parsed by <code>serde_json</code> and <code>nlohmann/json</code>, in the other languages by the standard library.</li>
-<li>All builds are release builds. The windows open in a separate, invisible sway compositor at 240&nbsp;Hz, so a frame is never shorter than 4.2&nbsp;ms.</li>
+<li>All builds are release builds. The windows open in a separate, invisible sway compositor set to 240&nbsp;Hz. Its clock counts whole milliseconds, so it shows a frame every 4&nbsp;ms, and no app can change the screen more often.</li>
 <li>Memory: the sum of the PSS of all processes of the app after 10 seconds of rest, {{runs}} runs. Six groups of frameworks that share no large libraries were measured at the same time; a control run one by one gave the same for palmor and 4&nbsp;% more for Electron. Libraries that the desktop itself uses (Qt, Mesa) are shared with it, and the app is charged only its part.</li>
 <li>Video memory: the counters of the amdgpu driver in <code>/proc/&lt;pid&gt;/fdinfo</code>. palmor and Blitz draw on the CPU, so theirs is zero.</li>
 <li>First frame: from the start of the process until the green button is on the screen, measured in the same way for all. Warm start: the files are in memory, {{runs}} runs. Cold start: before each run the files of the app and its libraries are dropped from the disk cache, except those that the desktop is using.</li>
 <li>Click: from the press until the first change of the screen under the button, {{runs}} clicks.</li>
-<li>Frames: the time between changes of the screen, over 5 runs of 2 seconds. CPU: 100&nbsp;% is one busy core.</li>
+<li>Frames, in the comparison with other frameworks: the time between changes of the screen, over 5 runs of 2 seconds. Frames, scrolling and animation in “Before and after”: the time that palmor needs to draw one frame, measured inside the app, so it can be shorter than 4&nbsp;ms. CPU: 100&nbsp;% is one busy core.</li>
 <li>Time is measured only while other programs leave the CPU idle.</li>
 <li>Languages: {{runs}} runs with 6 repeats each, the first two are dropped as a warm-up.</li>
 <li>The raw data is in <code>bench/results</code>, <code>bench/report.py</code> makes the tables from it. To repeat everything: <code>bench/run.sh</code>.</li>
@@ -72,11 +73,11 @@
 <h2 id="limits">Limits</h2>
 <ul>
 <li>Measured on one computer with Linux and Wayland.</li>
-<li>No Canvas 2D, WebGL, video, audio, Shadow DOM, Web Workers, 3D transforms or file inputs.</li>
+<li>No WebGL, Shadow DOM, Web Workers or 3D transforms. Sound, video and WebAssembly are optional features and are not in the measured apps.</li>
 <li>npm packages have to be bundled into one file, for example with Vite or esbuild.</li>
 <li>JavaScript runs without a JIT.</li>
 </ul>
-<footer>{{date}}</footer>
+<footer>Measured on {{date}}. palmor is open source, MIT or Apache-2.0: <a href="https://github.com/trqxyz/palmor">GitHub</a></footer>
 </main>
 <script>{{script}}</script>
 </body>

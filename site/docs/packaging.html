@@ -1,0 +1,18 @@
+<pre>
+palmor build
+</pre>
+<p>This makes a release build and puts packages for the current system into <code>dist/</code>:</p>
+<div class="scroll"><table>
+<tr><th>Linux</th><td>A <code>.deb</code> for Debian and Ubuntu, and a <code>.tar.gz</code> to unpack into <code>~/.local</code>. Both contain a menu entry and the icon.</td></tr>
+<tr><th>macOS</th><td>An <code>.app</code> in a <code>.zip</code>. It is not signed, so macOS warns before the first start.</td></tr>
+<tr><th>Windows</th><td>The program in a <code>.zip</code>. It has no icon of its own yet.</td></tr>
+</table></div>
+<p>Each system builds its own package. The settings are in <code>Cargo.toml</code>:</p>
+<pre>
+[package.metadata.palmor]
+id = "com.example.notes"   # the same as in App::new
+name = "Notes"
+icon = "icon.svg"
+categories = ["Utility"]
+</pre>
+<p>What follows <code>--</code> goes to cargo: <code>palmor build -- --features media</code>.</p>

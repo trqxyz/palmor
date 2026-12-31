@@ -1,0 +1,15 @@
+<h2>Canvas</h2>
+<p><code>canvas.getContext("2d")</code> has paths, text, pictures, gradients, patterns, shadows, blending and access to the pixels. <code>Path2D</code>, <code>ImageData</code> and <code>OffscreenCanvas</code> are there too. <code>ctx.filter</code> and SVG pictures in <code>drawImage</code> do nothing. There is no WebGL.</p>
+<h2>Sound and video</h2>
+<p>Turn on the feature <code>media</code>. On Linux the build needs the ALSA library: <code>libasound2-dev</code> or <code>alsa-lib</code>.</p>
+<pre>
+palmor = { git = "https://github.com/trqxyz/palmor", features = ["media"] }
+</pre>
+<p><code>&lt;audio&gt;</code> and <code>&lt;video&gt;</code> play MP3, AAC, FLAC, Vorbis and WAV, and H.264 in MP4 files. Control them from JavaScript with <code>play()</code>, <code>pause()</code>, <code>currentTime</code>, <code>volume</code> and the usual events. The attribute <code>controls</code> shows nothing yet, so draw your own buttons. WebM and HEVC do not play.</p>
+<h2>WebAssembly</h2>
+<p>Turn on the feature <code>wasm</code>. Modules are compiled to machine code, so a loop with numbers that takes 650 ms in JavaScript takes 10 ms. Memory is shared with JavaScript without copying. The program grows by about 14 MB.</p>
+<pre>
+const { instance } = await WebAssembly.instantiateStreaming(fetch("sum.wasm"), {});
+instance.exports.run(10_000_000);
+</pre>
+<p>One call from JavaScript into WebAssembly takes about 0.3 µs, so give it large pieces of work.</p>
